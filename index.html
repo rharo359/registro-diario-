@@ -381,9 +381,9 @@ function avisoPeriodo(aba){
     msg(`Nenhum dado em ${periodoTexto()}. Último dia lançado: ${dmyDe(dias[dias.length-1])} — use "Tudo" ou escolha outro período.`);
 }
 
-// ===== SUPABASE (nuvem) - JÁ CONFIGURADO =====
+// ===== SUPABASE (nuvem) - CHAVE PÚBLICA CORRIGIDA =====
 const SUPABASE_URL = 'https://wvixbelwuynjcixlwgkc.supabase.co';
-const SUPABASE_KEY = 'sb_secret_Ky2TRa-E2MfeHBitbw0fUw_pJ5hdvjZ'; 
+const SUPABASE_KEY = 'sb_publishable_-ai_MLRvUSNBvLnFRkDNpg_QkBg6xMr'; 
 
 let sb = null, user = null, currentAba = 'visao', carregadoPara = null;
 
@@ -989,14 +989,11 @@ async function conectarBanco() {
     
     msg('☁ Conectando ao banco de dados...');
     
-    // Aqui ele usa as variáveis que estão lá em cima (SUPABASE_URL e SUPABASE_KEY)
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     
-    // Finge que somos um usuário local para o sistema não travar
     user = { id: 'admin', email: 'admin@local' };
     carregadoPara = 'admin';
     
-    // Carrega os dados da nuvem na hora
     await loadCloud(true);
     msg('✅ Conectado ao banco de dados.');
 }
