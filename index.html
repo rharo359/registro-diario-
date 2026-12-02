@@ -25,13 +25,13 @@ main{max-width:1400px;margin:0 auto;padding:18px 20px 60px}
 .wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:6px 9px;text-align:right;border-bottom:1px solid var(--bd)}
 th{color:var(--mu);font-weight:600;font-size:12px}th:first-child,td:first-child,td.l,th.l{text-align:left}
 .ok{color:var(--ok)}.wa{color:var(--wa);font-weight:600}.ba{color:var(--ba);font-weight:700}
-.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600}.tag.s{background:var(--okb);color:var(--ok)}.tag.n{background:var(--bab);color:var(--ba)}.tag.m{background:var(--wab);color:var(--wa)}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600}.tag.s{background:var(--okb);color:var(--ok)}.tag.n{background:var(--bab);color:var(--ba)}.tag.m{background:var(--wab);color:var(--wa)}.tag.ed{background:#e0e7ff;color:#3730a3}
 #drop{border:2px dashed var(--bd);border-radius:14px;padding:60px 20px;text-align:center;color:var(--mu);margin-top:20px;cursor:pointer}#drop.hot{border-color:var(--ac);color:var(--ac)}
 #msg{font-size:13px;color:var(--mu);margin-bottom:10px;font-weight:bold}
 canvas{max-height:300px}
 .hide{display:none!important}
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:min(480px,92vw);padding:20px}
-input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="datetime-local"], select { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid var(--bd); border-radius: 6px; background:var(--bg); color:var(--tx);}
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="datetime-local"], input[type="month"], select { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid var(--bd); border-radius: 6px; background:var(--bg); color:var(--tx);}
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 20px;}
 .store-card { background: var(--card); border: 1px solid var(--bd); border-radius: 12px; padding: 15px; cursor: pointer; transition: 0.2s; }
 .store-card:hover { border-color: var(--ac); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
@@ -53,6 +53,9 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 .periodo input{width:auto;margin:0;padding:6px 8px}
 .mini{padding:5px 10px;font-size:12px}
 .tag.m{cursor:default}
+.filtro-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:15px; background:var(--bg); padding:10px; border-radius:8px;}
+.filtro-bar input, .filtro-bar select { margin-bottom:0; width:auto; }
+.obs-input { width: 200px !important; padding: 4px 8px !important; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -69,12 +72,10 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
     <button class="mini" onclick="atalhoPeriodo('mes')">Este mês</button>
     <button class="mini" onclick="atalhoPeriodo('tudo')">Tudo</button>
   </div>
-  <button id="bLoad" class="hide">↻ Puxar da nuvem</button>
   <button id="bImp" class="pri">📂 Anexar planilha do dia</button>
   <button id="bDias" onclick="abrirDias()">🗓 Dias lançados</button>
   <button id="bSave" class="hide" disabled>☁ Salvar na nuvem</button>
   <button id="bCfg" title="Configurar Supabase">⚙</button>
-  <button id="bUser" title="Conta" class="hide">🔒 Entrar</button>
   <input type="file" id="file" accept=".xlsx,.xls" class="hide" multiple>
 </header>
 
@@ -89,7 +90,13 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 <main>
   <div id="msg"></div>
   <div id="drop" class="hide">Arraste a planilha <b>RELATORIO_DIA_…xlsx</b> aqui.</div>
+  
+  <!-- ABA PAINEL FINANCEIRO -->
   <div id="abaFin" class="hide">
+    <div class="filtro-bar">
+        <div><label>Mês de Referência</label><input type="month" id="finMesRef" onchange="renderFinanceiras()"></div>
+        <div><label>Filtrar Loja</label><select id="finFiltroLoja" onchange="renderFinanceiras()"><option value="">Todas as Lojas</option></select></div>
+    </div>
     <div class="grid kpis" id="kpisFin"></div>
     <div class="fin-box">
         <h2 style="text-align:center; margin-bottom: 20px;">Participação no Valor Recebido</h2>
@@ -130,6 +137,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
     </div>
   </div>
 
+  <!-- ABA CONTROLE GERAL -->
   <div id="abaControle" class="hide">
     <div id="resumoMensal">
         <div class="grid-cards" id="cardsLojas"></div>
@@ -170,6 +178,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
     </div>
   </div>
 
+  <!-- ABA VISÃO GERAL -->
   <div id="abaVisao" class="hide">
     <div class="grid two">
         <div class="card"><h2>📈 Controle Geral (Tabelas)</h2><div class="wrap" id="tControle"></div></div>
@@ -180,21 +189,46 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
       <div class="card"><h2>Bruto por Loja e Modalidade</h2><canvas id="c1"></canvas></div>
       <div class="card"><h2>Mix por Modalidade</h2><canvas id="c2"></canvas></div>
     </div>
-    <div class="card"><h2>Maquininha × Sistema</h2><div class="wrap" id="t1"></div></div>
+    
+    <!-- MAQUININHA X SISTEMA COM FILTRO E OBS -->
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:15px;">
+            <h2 style="margin:0;">Maquininha × Sistema</h2>
+            <select id="filtroLojaMaq" onchange="renderVisao()" style="width:200px; margin:0;">
+                <option value="">Todas as Lojas</option>
+            </select>
+        </div>
+        <div class="wrap" id="t1"></div>
+        
+        <!-- CONSOLIDADO DE DIFERENÇAS -->
+        <div style="margin-top:20px; border-top:2px dashed var(--bd); padding-top:15px;">
+            <h3>Consolidado de Diferenças (Filtro Atual)</h3>
+            <table style="width:100%; max-width:600px; margin-top:10px;">
+                <tr><th class="l">Tipo</th><th>Diferença Acumulada</th></tr>
+                <tr><td class="l">Crédito</td><td id="consCred"></td></tr>
+                <tr><td class="l">Débito</td><td id="consDeb"></td></tr>
+                <tr><td class="l">PIX</td><td id="consPix"></td></tr>
+                <tr style="font-weight:bold; background:var(--bg);"><td class="l">TOTAL GERAL</td><td id="consTotal"></td></tr>
+            </table>
+        </div>
+    </div>
+    
     <div class="card"><h2>Conciliação com Extrato</h2><div class="wrap" id="t2"></div></div>
   </div>
 
+  <!-- ABA FLUXO DE CAIXA -->
   <div id="abaFluxo" class="hide">
     <div class="card">
       <h2>💰 Fluxo de Caixa e Ajustes (Visão Global)</h2>
       <div style="display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap;align-items:center;">
-        <select id="selLojaCaixa" style="width:200px;"></select>
+        <select id="selLojaCaixa" style="width:200px;" onchange="renderFluxo()"></select>
         <button class="pri" onclick="abrirModalDeposito()">➕ Lançar Depósito (Caixa)</button>
       </div>
       <div class="wrap" id="tCaixaHistorico"></div>
     </div>
   </div>
 
+  <!-- ABA CONTROLE PIX -->
   <div id="abaPix" class="hide">
     <div class="card">
       <h2>💠 Controle de PIX por Chave</h2>
@@ -210,6 +244,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
   </div>
 </main>
 
+<!-- MODAIS -->
 <dialog id="dlgDeposito">
   <h2>Lançar Depósito (Caixa)</h2>
   <label>Loja</label><input type="text" id="depLoja" readonly style="background:var(--bg);">
@@ -219,6 +254,17 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
     <button onclick="$('#dlgDeposito').close()">Cancelar</button>
     <button class="pri" onclick="salvarDeposito()">Salvar</button>
   </div>
+</dialog>
+
+<dialog id="dlgEditarCaixa">
+    <h2>Editar Saldos do Caixa</h2>
+    <p style="font-size:12px; color:var(--mu);">Deixe em branco para usar o valor original da planilha.</p>
+    <label>Saldo Inicial Manual (R$)</label><input type="number" id="edCaixaIni" step="0.01" placeholder="Automático">
+    <label>Saldo Final Manual (R$)</label><input type="number" id="edCaixaFim" step="0.01" placeholder="Automático">
+    <div style="text-align:right; margin-top:15px;">
+        <button onclick="$('#dlgEditarCaixa').close()">Cancelar</button>
+        <button class="pri" onclick="salvarEdicaoCaixa()">Salvar Ajuste</button>
+    </div>
 </dialog>
 
 <dialog id="dlgVincularDimo">
@@ -246,12 +292,11 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 
 <dialog id="dlgRecebimento">
   <h2>Adicionar recebimento</h2>
-  <p style="color:var(--mu);font-size:12px;margin-top:0">Lance um recebimento de qualquer dia, sem precisar da planilha.</p>
   <label>Data do recebimento</label><input type="date" id="rcData">
   <label>Financeira</label>
   <select id="rcFin" onchange="$('#rcLojaBox').classList.toggle('hide', this.value!=='DIMO')"><option value="DIMO">DIMO</option><option value="PARCELEX">PARCELEX</option></select>
   <label>Valor recebido (R$)</label><input type="number" id="rcValor" step="0.01" min="0">
-  <div id="rcLojaBox"><label>Loja (opcional — dá para vincular depois)</label><select id="rcLoja"></select></div>
+  <div id="rcLojaBox"><label>Loja (opcional)</label><select id="rcLoja"></select></div>
   <div style="text-align:right; margin-top:15px;">
     <button onclick="$('#dlgRecebimento').close()">Cancelar</button>
     <button class="pri" onclick="salvarRecebimento()">Salvar</button>
@@ -260,7 +305,6 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 
 <dialog id="dlgDias" style="width:min(560px,94vw)">
   <h2>🗓 Dias lançados</h2>
-  <p style="color:var(--mu);font-size:12px;margin-top:0">Cada dia só entra uma vez. Para enviar de novo a planilha de um dia, apague esse dia aqui antes. Os vínculos de DIMO/PARCELEX, depósitos e PIX são mantidos.</p>
   <div class="wrap" id="listaDias"></div>
   <div id="avisoSemData" style="margin-top:10px"></div>
   <div style="text-align:right; margin-top:15px;"><button onclick="$('#dlgDias').close()">Fechar</button></div>
@@ -268,20 +312,9 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 
 <dialog id="dlg">
   <h2>Configuração do Supabase</h2>
-  <p style="color:var(--mu);font-size:12px;margin-top:0">Supabase → Project Settings → API. Use a <b>Project URL</b> e a chave <b>anon / publishable</b> (nunca a service_role).</p>
   <label>Project URL</label><input type="text" id="cUrl" placeholder="https://xxxx.supabase.co">
   <label>Anon / Publishable key</label><input type="text" id="cKey">
   <div style="text-align:right"><button onclick="$('#dlg').close()">Cancelar</button> <button id="cOk" class="pri">Salvar Configuração</button></div>
-</dialog>
-
-<dialog id="dlgLogin">
-  <h2>🔒 Entrar</h2>
-  <form id="frmLogin" onsubmit="event.preventDefault();doLogin()">
-    <label>E-mail</label><input type="email" id="lgEmail" autocomplete="username" required>
-    <label>Senha</label><input type="password" id="lgPass" autocomplete="current-password" required>
-    <div id="lgErr" class="ba" style="min-height:18px;font-size:13px"></div>
-    <div style="text-align:right;margin-top:10px"><button type="submit" class="pri" id="lgOk">Entrar</button></div>
-  </form>
 </dialog>
 
 <script>
@@ -292,16 +325,19 @@ const pct=n=>(+n||0).toFixed(2).replace('.',',') + '%';
 const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const COL=['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2'];
 let D=null,charts={};
+
+// Estados Novos
 let depositos = JSON.parse(store.get('depositos_caixa')||'[]'); 
 let listaPix = JSON.parse(store.get('lista_pix')||'[]'); 
 let vendasParcelex = JSON.parse(store.get('vendas_parcelex')||'{}'); 
 let vendasDimo = JSON.parse(store.get('vendas_dimo')||'{}'); 
 let recebManuais = JSON.parse(store.get('recebimentos_manuais')||'[]'); 
+let edicoesCaixa = JSON.parse(store.get('edicoes_caixa')||'{}'); // { "loja_data": { ini: 100, fim: 200 } }
+let obsMaq = JSON.parse(store.get('obs_maquininha')||'{}'); // { "loja_data": "Texto" }
 
 const msg=t=>$('#msg').textContent=t||'';
 const N=v=>typeof v==='number'?v:parseFloat(String(v).replace(',','.'))||0;
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-
 const pad2=n=>String(n).padStart(2,'0');
 const localYMD=(d=new Date())=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
 const diasAtras=n=>{const d=new Date();d.setDate(d.getDate()-n);return localYMD(d)};
@@ -381,28 +417,24 @@ function avisoPeriodo(aba){
     msg(`Nenhum dado em ${periodoTexto()}. Último dia lançado: ${dmyDe(dias[dias.length-1])} — use "Tudo" ou escolha outro período.`);
 }
 
-// ===== SUPABASE (nuvem) - CHAVE PÚBLICA CORRIGIDA =====
+// ===== SUPABASE =====
 const SUPABASE_URL = 'https://wvixbelwuynjcixlwgkc.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_-ai_MLRvUSNBvLnFRkDNpg_QkBg6xMr'; 
 
-let sb = null, user = null, currentAba = 'visao', carregadoPara = null;
+let sb = null, user = { id: 'admin', email: 'admin@local' }, currentAba = 'visao', carregadoPara = 'admin';
 
 function cfg(){ return { url: SUPABASE_URL || store.get('sb_url'), key: SUPABASE_KEY || store.get('sb_key') }; }
 function openCfg(){ const c = cfg(); $('#cUrl').value = c.url; $('#cKey').value = c.key; $('#dlg').showModal(); }
-
-$('#cOk').onclick = () => {
-    store.set('sb_url', $('#cUrl').value.trim());
-    store.set('sb_key', $('#cKey').value.trim());
-    $('#dlg').close();
-    location.reload();
-};
+$('#cOk').onclick = () => { store.set('sb_url', $('#cUrl').value.trim()); store.set('sb_key', $('#cKey').value.trim()); $('#dlg').close(); location.reload(); };
 
 const STATE = {
-    depositos_caixa: { get: () => depositos,       set: v => { depositos = v; },       vazio: [] },
-    lista_pix:       { get: () => listaPix,        set: v => { listaPix = v; },        vazio: [] },
-    vendas_parcelex: { get: () => vendasParcelex,  set: v => { vendasParcelex = v; },  vazio: {} },
-    vendas_dimo:     { get: () => vendasDimo,      set: v => { vendasDimo = v; },      vazio: {} },
-    recebimentos_manuais: { get: () => recebManuais, set: v => { recebManuais = v; }, vazio: [] }
+    depositos_caixa: { get: () => depositos,       set: v => { depositos = v; } },
+    lista_pix:       { get: () => listaPix,        set: v => { listaPix = v; } },
+    vendas_parcelex: { get: () => vendasParcelex,  set: v => { vendasParcelex = v; } },
+    vendas_dimo:     { get: () => vendasDimo,      set: v => { vendasDimo = v; } },
+    recebimentos_manuais: { get: () => recebManuais, set: v => { recebManuais = v; } },
+    edicoes_caixa:   { get: () => edicoesCaixa,    set: v => { edicoesCaixa = v; } },
+    obs_maquininha:  { get: () => obsMaq,          set: v => { obsMaq = v; } }
 };
 const isEmpty = v => Array.isArray(v) ? !v.length : !Object.keys(v || {}).length;
 
@@ -411,178 +443,21 @@ async function cloudSet(key, value){
     const { error } = await sb.from('app_state').upsert({ key, value, updated_at: new Date().toISOString() });
     if(error) msg('❌ Não consegui salvar na nuvem: ' + error.message);
 }
-
 function persist(key, value){ store.set(key, JSON.stringify(value)); cloudSet(key, value); }
 
-function userBtn(){}
-function updateUserBtn(){}
-async function doLogin(){}
-
-function entrou(u){
-    user = u;
-    if(carregadoPara === u.id) return;
-    carregadoPara = u.id;
-    if(!D) carregarCache();
-    setTimeout(() => loadCloud(true), 0);
-}
-
-function carregarCache(){
-    try {
-        const t = JSON.parse(store.get('dados_historicos_salvos') || 'null');
-        if(t && Object.keys(t).length) {
-            D = { tabs: t };
-            $('#drop').classList.add('hide');
-            mudarAba(currentAba === 'visao' ? 'controle' : currentAba);
-            return true;
-        }
-    } catch(e) {}
-    return false;
-}
-function guardarCache(){ if(D) store.set('dados_historicos_salvos', JSON.stringify(D.tabs)); }
-
-function clean(v){return typeof v==='string'?v.trim():v}
-
-let importando = false;
-async function importFile(files){
-  files = [...(files||[])];
-  if(!files.length || importando) return;
-  importando = true;
-  try {
-    msg('Conferindo os dias já lançados na nuvem...');
-    await loadCloud(true);
-    const base = {}; if(D) for(const k in D.tabs) base[k] = D.tabs[k].slice();
-    const existentes = new Set(diasNosDados(base));
-    const adicionados = [], bloqueados = [], erros = [];
-    let linhasNovas = 0;
-
-    for(const f of files){
-      try {
-        const wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
-        const tabs = {};
-        wb.SheetNames.forEach(n=>{tabs[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}).map(r=>r.map(clean)).filter(r=>r.some(c=>c!==''))});
-
-        const cols = {}, diasArq = new Set();
-        for(const n in tabs){ cols[n] = colunaData(tabs[n]); if(cols[n]>=0) tabs[n].slice(1).forEach(r=>{const d=ymdDe(r[cols[n]]); if(d) diasArq.add(d)}); }
-        const diasBloq = [...diasArq].filter(d=>existentes.has(d));
-        const diasNovos = [...diasArq].filter(d=>!existentes.has(d));
-        const diaUnico = diasArq.size===1 ? [...diasArq][0] : '';
-        let addArq = 0;
-
-        for(const n in tabs){
-          const rows = tabs[n]; if(!rows.length) continue;
-          const header = rows[0], dados = rows.slice(1), col = cols[n];
-          const jaTem = new Set((base[n]||[]).map(r => JSON.stringify(r)));
-          let novas;
-          if(col>=0){
-            novas = dados.filter(r => { const d = ymdDe(r[col]); if(d) return !existentes.has(d); return !temTotal(r) && !jaTem.has(JSON.stringify(r)); });
-          } else if(diaUnico){
-            novas = existentes.has(diaUnico) ? [] : dados.map(r => r.concat([TAG + diaUnico]));
-          } else {
-            novas = dados.filter(r => !jaTem.has(JSON.stringify(r)));
-          }
-          if(!base[n]) base[n] = [header].concat(novas); else base[n] = base[n].concat(novas);
-          addArq += novas.length;
-        }
-        linhasNovas += addArq;
-        if(addArq>0){ diasNovos.forEach(d=>{existentes.add(d); adicionados.push(d)}); }
-        diasBloq.forEach(d=>{ if(!bloqueados.includes(d)) bloqueados.push(d) });
-        if(!diasArq.size && addArq===0) erros.push(f.name + ': nada novo para lançar.');
-      } catch(e) { erros.push(f.name + ': ' + e.message); }
-    }
-
-    const fmt = arr => [...new Set(arr)].sort().map(dmyDe).join(', ');
-    let texto = '';
-    if(linhasNovas>0){
-      D = { tabs: base };
-      guardarCache();
-      $('#drop').classList.add('hide');
-      const ds = [...new Set(adicionados)].sort();
-      if(ds.length) setPeriodo(ds[0], ds[ds.length-1]);
-      else mudarAba(currentAba === 'visao' ? 'controle' : currentAba);
-      const ok = await save();
-      texto = ok ? `✅ Dia(s) lançado(s) e salvo(s) na nuvem: ${fmt(adicionados)||'ok'}.` : '⚠ Os dados entraram aqui, mas não consegui salvar na nuvem.';
-    }
-    if(bloqueados.length) texto += (texto?' ':'') + `⛔ Já estava lançado, não foi duplicado: ${fmt(bloqueados)}. Para reenviar, apague o dia em "🗓 Dias lançados".`;
-    if(erros.length) texto += (texto?' ':'') + '⚠ ' + erros.join(' | ');
-    msg(texto || 'Nada novo para lançar.');
-  } finally { importando = false; }
-}
-
 async function save(){
-    if(!sb) { openCfg(); return false; }
-    if(!D) { msg('Nenhum dado para salvar. Anexe uma planilha primeiro.'); return false; }
-    msg('☁ Salvando na nuvem...');
+    if(!sb) return false;
     const agora = new Date().toISOString();
     const rows = Object.entries(D.tabs).map(([nome, dados]) => ({ key: 'aba:' + nome, value: dados, updated_at: agora }));
     const { error } = await sb.from('app_state').upsert(rows);
     if(error) { msg('❌ Erro ao salvar: ' + error.message); return false; }
-    $('#bSave').disabled = true;
     return true;
 }
 
-function resumoDias(){
-    const cont = {}; let semData = 0;
-    const tabs = D ? D.tabs : {};
-    for(const n in tabs){
-        const rows = tabs[n]; if(!rows || rows.length<2) continue;
-        const col = colunaData(rows);
-        rows.slice(1).forEach(r => { const d = diaDaLinha(r,col); if(d) cont[d] = (cont[d]||0)+1; else if(col<0) semData++; });
-    }
-    return { cont, semData };
-}
-function abrirDias(){ renderDias(); $('#dlgDias').showModal(); }
-function renderDias(){
-    const { cont, semData } = resumoDias();
-    const dias = Object.keys(cont).sort().reverse();
-    $('#listaDias').innerHTML = `<table><tr><th class="l">Dia</th><th>Linhas</th><th>Ação</th></tr>${
-        dias.map(d=>`<tr><td>${dmyDe(d)}</td><td>${cont[d]}</td><td><button onclick="apagarDia('${d}')" style="color:var(--ba);padding:3px 10px;font-size:12px;">🗑 Apagar dia</button></td></tr>`).join('')
-        || '<tr><td colspan="3" style="text-align:center;color:var(--mu)">Nenhum dia lançado.</td></tr>'}</table>`;
-    $('#avisoSemData').innerHTML = semData>0
-        ? `<span style="color:var(--mu);font-size:12px">Há ${semData} linha(s) antigas sem data (de importações anteriores a esta versão) que só aparecem em "Tudo". </span><button onclick="apagarSemData()" style="font-size:12px;padding:3px 10px;color:var(--ba)">Apagar essas linhas</button>`
-        : '';
-}
-async function apagarDia(ymd){
-    if(!confirm(`Apagar TODAS as informações da planilha do dia ${dmyDe(ymd)}?\n\nDepois você poderá enviar a planilha desse dia de novo.`)) return;
-    await loadCloud(true);
-    if(!D) return;
-    const novo = {};
-    for(const n in D.tabs){
-        const rows = D.tabs[n]; if(!rows.length){ novo[n] = rows; continue; }
-        const col = colunaData(rows);
-        novo[n] = [rows[0]].concat(rows.slice(1).filter(r => diaDaLinha(r,col) !== ymd));
-    }
-    D = { tabs: novo }; guardarCache();
-    const ok = await save();
-    msg(ok ? `🗑 Dia ${dmyDe(ymd)} apagado.` : '⚠ Apaguei aqui, mas não consegui salvar na nuvem.');
-    renderDias(); mudarAba(currentAba);
-}
-async function apagarSemData(){
-    if(!confirm('Apagar as linhas antigas sem data? (só afeta abas que não têm data por linha)')) return;
-    await loadCloud(true);
-    if(!D) return;
-    const novo = {};
-    for(const n in D.tabs){
-        const rows = D.tabs[n]; if(!rows.length){ novo[n] = rows; continue; }
-        const col = colunaData(rows);
-        novo[n] = col>=0 ? rows : [rows[0]].concat(rows.slice(1).filter(r => diaDaLinha(r,-1)));
-    }
-    D = { tabs: novo }; guardarCache();
-    const ok = await save();
-    msg(ok ? '🗑 Linhas antigas sem data apagadas.' : '⚠ Apaguei aqui, mas não consegui salvar na nuvem.');
-    renderDias(); mudarAba(currentAba);
-}
-
-let cargaAtual = null;
-function loadCloud(silent){
-    silent = silent === true;
-    if(!sb) return openCfg();
-    if(cargaAtual) return cargaAtual;
-    cargaAtual = _loadCloud(silent).finally(() => { cargaAtual = null; });
-    return cargaAtual;
-}
-async function _loadCloud(silent){
+async function loadCloud(silent){
+    if(!sb) return;
     const tinhaDados = !!D;
-    if(!tinhaDados) msg('☁ Carregando seus dados...');
+    if(!tinhaDados) msg('☁ Carregando dados...');
     const { data, error } = await sb.from('app_state').select('key,value');
     if(error) return msg('❌ Erro: ' + error.message);
 
@@ -591,35 +466,32 @@ async function _loadCloud(silent){
 
     for(const k in STATE) {
         const st = STATE[k];
-        if(nuvem[k] !== undefined && !(isEmpty(nuvem[k]) && !isEmpty(st.get()))) { st.set(nuvem[k]); store.set(k, JSON.stringify(nuvem[k])); }
-        else if(!isEmpty(st.get())) cloudSet(k, st.get());
+        if(nuvem[k] !== undefined) { st.set(nuvem[k]); store.set(k, JSON.stringify(nuvem[k])); }
     }
 
     if(Object.keys(tabs).length) {
         D = { tabs };
-        guardarCache();
         $('#drop').classList.add('hide');
-        $('#bSave').disabled = true;
         if(!silent || !tinhaDados) msg('');
-        mudarAba(currentAba === 'visao' ? 'controle' : currentAba);
+        mudarAba(currentAba);
     } else if(!D) {
         $('#drop').classList.remove('hide');
-        msg('Ainda não há dados. Anexe a planilha do dia para começar.');
+        msg('Anexe a planilha para começar.');
     }
 }
 
 const T=(n)=>{const k=D&&Object.keys(D.tabs).find(k=>k.startsWith(n+'.'));return k?D.tabs[k]:[]};
 const B=n=>T(n).slice(1);
 const dif=v=>{const n=N(v),a=Math.abs(n);return`<span class="${a<.005?'ok':a<1?'wa':'ba'}">${a<.005?'—':brl(n)}</span>`};
-function chart(id,cfg){if(charts[id])charts[id].destroy();Chart.defaults.color=css('--mu');Chart.defaults.borderColor=css('--bd');charts[id]=new Chart($(id),cfg)}
-function table(head,rows,fn){return`<table><tr>${head.map((h,i)=>`<th class="${i?'':'l'}">${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${head.map((_,i)=>`<td>${fn(r,i)}</td>`).join('')}</tr>`).join('')}</table>`}
+
+/* ===== FLUXO DE CAIXA ===== */
+let editCaixaLoja='', editCaixaData='';
 
 function renderFluxo(){
   if(!D) return;
   const t5 = B(5); 
   const lojas = [...new Set(t5.map(r => r[1]))].filter(l => l).sort();
-  const sel = $('#selLojaCaixa'); 
-  const valorAnterior = sel.value;
+  const sel = $('#selLojaCaixa'); const valorAnterior = sel.value;
   sel.innerHTML = '<option value="">Todas as lojas</option>' + lojas.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
   if(valorAnterior) sel.value = valorAnterior;
   const lojaFiltro = sel.value;
@@ -643,35 +515,63 @@ function renderFluxo(){
       dias.forEach((dataFormatada, index) => {
           const dataStr = dataFormatada.split('-').reverse().join('/');
           const valorFinalDia = dadosLoja[loja][dataFormatada];
-          let saldoInicial = (index === 0) ? 0 : saldoAnterior;
-          let entradaDia = valorFinalDia - saldoInicial;
+          
+          let saldoInicialCalc = (index === 0) ? 0 : saldoAnterior;
           let depositoLancado = depositos.filter(d => d.loja === loja && d.data === dataFormatada).reduce((s,d) => s + d.valor, 0);
-          let saldoFinalReal = valorFinalDia - depositoLancado;
-          saldoAnterior = saldoFinalReal;
+          let saldoFinalCalc = valorFinalDia - depositoLancado;
+          
+          // Verifica edições manuais
+          const chaveEdit = `${loja}_${dataFormatada}`;
+          const edit = edicoesCaixa[chaveEdit] || {};
+          
+          const saldoInicialExib = edit.ini !== undefined && edit.ini !== '' ? N(edit.ini) : saldoInicialCalc;
+          const saldoFinalExib = edit.fim !== undefined && edit.fim !== '' ? N(edit.fim) : saldoFinalCalc;
+          
+          const isEdited = (edit.ini !== undefined && edit.ini !== '') || (edit.fim !== undefined && edit.fim !== '');
+          
+          saldoAnterior = saldoFinalExib;
 
-          if(noPeriodo(dataFormatada)) {
-              if(!lojaFiltro || loja === lojaFiltro) {
-                  temDados = true;
-                  html += `<tr>
-                      <td>${esc(dataStr)}</td><td>${esc(loja)}</td><td>${brl(saldoInicial)}</td>
-                      <td class="${entradaDia >= 0 ? 'ok' : 'ba'}">${entradaDia > 0 ? '+ '+brl(entradaDia) : (entradaDia < 0 ? brl(entradaDia) : '—')}</td>
-                      <td class="ba">${depositoLancado > 0 ? '- '+brl(depositoLancado) : '—'}</td>
-                      <td><b>${brl(saldoFinalReal)}</b></td>
-                      <td><button onclick="abrirModalDeposito('${loja}', '${dataFormatada}')" style="padding:2px 8px;font-size:11px;">Lançar Dep.</button></td>
-                  </tr>`;
-              }
+          if(noPeriodo(dataFormatada) && (!lojaFiltro || loja === lojaFiltro)) {
+              temDados = true;
+              html += `<tr>
+                  <td>${esc(dataStr)}</td><td>${esc(loja)}</td>
+                  <td>${brl(saldoInicialExib)} ${edit.ini !== undefined && edit.ini !== '' ? '<span class="tag ed">Editado</span>' : ''}</td>
+                  <td class="${valorFinalDia - saldoInicialCalc >= 0 ? 'ok' : 'ba'}">${valorFinalDia - saldoInicialCalc > 0 ? '+ '+brl(valorFinalDia - saldoInicialCalc) : brl(valorFinalDia - saldoInicialCalc)}</td>
+                  <td class="ba">${depositoLancado > 0 ? '- '+brl(depositoLancado) : '—'}</td>
+                  <td><b>${brl(saldoFinalExib)}</b> ${edit.fim !== undefined && edit.fim !== '' ? '<span class="tag ed">Editado</span>' : ''}</td>
+                  <td>
+                    <button onclick="abrirEditarCaixa('${loja}', '${dataFormatada}')" style="padding:2px 8px;font-size:11px; background:transparent; border:1px solid var(--bd);">✏️ Editar</button>
+                    <button onclick="abrirModalDeposito('${loja}', '${dataFormatada}')" style="padding:2px 8px;font-size:11px;">Lançar Dep.</button>
+                  </td>
+              </tr>`;
           }
       });
   });
-
   if(!temDados) html += '<tr><td colspan="7" style="text-align:center;color:#999;">Nenhum dado encontrado.</td></tr>';
   html += '</table>'; 
   $('#tCaixaHistorico').innerHTML = html;
 }
 
+function abrirEditarCaixa(loja, data) {
+    editCaixaLoja = loja; editCaixaData = data;
+    const chave = `${loja}_${data}`;
+    const e = edicoesCaixa[chave] || {};
+    $('#edCaixaIni').value = e.ini !== undefined ? e.ini : '';
+    $('#edCaixaFim').value = e.fim !== undefined ? e.fim : '';
+    $('#dlgEditarCaixa').showModal();
+}
+function salvarEdicaoCaixa() {
+    const chave = `${editCaixaLoja}_${editCaixaData}`;
+    const ini = $('#edCaixaIni').value; const fim = $('#edCaixaFim').value;
+    if(ini === '' && fim === '') delete edicoesCaixa[chave];
+    else edicoesCaixa[chave] = { ini, fim };
+    persist('edicoes_caixa', edicoesCaixa);
+    $('#dlgEditarCaixa').close(); renderFluxo();
+}
+
 function abrirModalDeposito(loja, dataYMD) {
     const selLoja = loja || $('#selLojaCaixa').value; 
-    if(!selLoja) return alert('Por favor, selecione uma loja no filtro acima primeiro.');
+    if(!selLoja) return alert('Selecione uma loja no filtro primeiro.');
     $('#depLoja').value = selLoja; $('#depData').value = dataYMD || localYMD(); $('#depValor').value = ''; $('#dlgDeposito').showModal();
 }
 function salvarDeposito() {
@@ -680,11 +580,21 @@ function salvarDeposito() {
     depositos.push({ loja, data, valor }); persist('depositos_caixa', depositos); $('#dlgDeposito').close(); renderFluxo(); 
 }
 
+/* ===== PAINEL FINANCEIRO ===== */
+let dimoChaveTemp = '';
 let finTempData = '';
 let finTempValor = 0;
-let dimoChaveTemp = '';
 
 function renderFinanceiras() {
+    // Preenche filtros
+    const mesRef = $('#finMesRef').value;
+    const fLoja = $('#finFiltroLoja').value;
+    const lojas = lojasNomes;
+    if($('#finFiltroLoja').options.length <= 1) {
+        $('#finFiltroLoja').innerHTML = '<option value="">Todas as Lojas</option>' + lojas.map(l => `<option value="${l}">${l}</option>`).join('');
+        $('#finMesRef').value = new Date().toISOString().slice(0, 7); // YYYY-MM
+    }
+
     const t6 = B(6);
     let totalDimo = 0, vendasDimoTotal = 0;
     let totalParcelex = 0, vendasParcelexTotal = 0;
@@ -696,6 +606,21 @@ function renderFinanceiras() {
     const iData = col('data', 0), iFin = col('financeira', 1), iVal = col('valor', 6);
 
     const processar = (data, financeira, valor, chaveVenda, manualId) => {
+        // Filtro de Mês Ref
+        const dYmd = ymdDe(data);
+        if(mesRef && !dYmd.startsWith(mesRef)) return;
+        
+        // Filtro de Loja
+        if(fLoja) {
+            let lojaItem = '';
+            if(financeira === 'DIMO') lojaItem = vendasDimo[chaveVenda] || '';
+            else if(financeira === 'PARCELEX') {
+                const det = vendasParcelex[chaveVenda] || [];
+                if(!det.some(d => d.loja === fLoja)) return; 
+            }
+            if(financeira === 'DIMO' && lojaItem !== fLoja) return;
+        }
+
         if(financeira === 'DIMO') {
             totalDimo += valor; vendasDimoTotal += 1;
             const lojaSalva = vendasDimo[chaveVenda] || '';
@@ -708,6 +633,7 @@ function renderFinanceiras() {
             const detalhes = vendasParcelex[chaveVenda] || [];
             let qtdNesteLancamento = 0;
             detalhes.forEach(d => {
+                if(fLoja && d.loja !== fLoja) return; 
                 qtdNesteLancamento += d.qtd;
                 if(!parcPorLoja[d.loja]) parcPorLoja[d.loja] = { valor:0, qtd:0 };
                 parcPorLoja[d.loja].valor += d.valor; parcPorLoja[d.loja].qtd += d.qtd;
@@ -723,12 +649,10 @@ function renderFinanceiras() {
         const financeira = finRaw.includes('DIMO') ? 'DIMO' : finRaw.includes('PARCELEX') ? 'PARCELEX' : finRaw;
         const valor = N(r[iVal]);
         if(String(data).toUpperCase().includes('TOTAL')) return;
-        if(!noPeriodo(ymdDe(data))) return;
         processar(data, financeira, valor, `${data}_${valor}`, null);
     });
     
     recebManuais.forEach(m => {
-        if(!noPeriodo(m.data)) return;
         processar(dmyDe(m.data), m.financeira, N(m.valor), 'm_' + m.id, m.id);
     });
     lancamentos.sort((a,b) => (ymdDe(a.data)||'').localeCompare(ymdDe(b.data)||''));
@@ -740,8 +664,8 @@ function renderFinanceiras() {
     $('#kpisFin').innerHTML = [
         ['Total Recebido', brl(totalGeral), periodoTexto()],
         ['Total de Atendimentos', (vendasDimoTotal + vendasParcelexTotal) + ' Vendas', 'DIMO + PARCELEX'],
-        ['DIMO (Faturamento)', brl(totalDimo), `${vendasDimoTotal} atendimentos`],
-        ['PARCELEX (Faturamento)', brl(totalParcelex), `${vendasParcelexTotal} atendimentos`]
+        ['DIMO', brl(totalDimo), `${vendasDimoTotal} atendimentos`],
+        ['PARCELEX', brl(totalParcelex), `${vendasParcelexTotal} atendimentos`]
     ].map(k=>`<div class="card kpi"><small>${k[0]}</small><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
 
     if(totalGeral > 0) {
@@ -751,9 +675,7 @@ function renderFinanceiras() {
             <div class="fin-bar-dimo" style="width: ${pctDimo}%;">${pct(pctDimo)}</div>
             <div class="fin-bar-parcelex" style="width: ${pctParc}%;">${pct(pctParc)}</div>
         `;
-    } else {
-        $('#barraParticipacao').innerHTML = '';
-    }
+    } else { $('#barraParticipacao').innerHTML = ''; }
 
     $('#txtFatDimo').innerText = brl(totalDimo);
     $('#txtVendasDimo').innerText = vendasDimoTotal;
@@ -840,21 +762,13 @@ function abrirRecebimento(){
 function salvarRecebimento(){
     const data = $('#rcData').value, financeira = $('#rcFin').value, valor = N($('#rcValor').value), loja = $('#rcLoja').value;
     if(!data || valor <= 0) return alert('Preencha a data e um valor maior que zero.');
-    const h6 = T(6)[0] || [];
-    const idx = (n, d) => { const i = h6.findIndex(x => String(x).toLowerCase().includes(n)); return i >= 0 ? i : d; };
-    const iData = idx('data',0), iFin = idx('financeira',1), iVal = idx('valor',6);
-    const dup = B(6).some(r => ymdDe(r[iData]) === data && String(r[iFin]).toUpperCase().includes(financeira) && Math.abs(N(r[iVal]) - valor) < 0.005)
-             || recebManuais.some(m => m.data === data && m.financeira === financeira && Math.abs(N(m.valor) - valor) < 0.005);
-    if(dup && !confirm(`Já existe um recebimento ${financeira} de ${brl(valor)} em ${dmyDe(data)}. Lançar mesmo assim?`)) return;
     const id = 'm' + Date.now();
     recebManuais.push({ id, data, financeira, valor });
     persist('recebimentos_manuais', recebManuais);
     if(financeira === 'DIMO' && loja){ vendasDimo['m_' + id] = loja; persist('vendas_dimo', vendasDimo); }
     $('#dlgRecebimento').close();
-    if(!noPeriodo(data)) setPeriodo(data, data);
-    else renderFinanceiras();
+    renderFinanceiras();
     if(financeira === 'PARCELEX') abrirVendasParc('m_' + id, dmyDe(data), valor);
-    msg('✅ Recebimento lançado.');
 }
 function removerRecebimento(id){
     if(!confirm('Excluir este recebimento lançado manualmente?')) return;
@@ -865,6 +779,7 @@ function removerRecebimento(id){
     renderFinanceiras();
 }
 
+/* ===== CONTROLE GERAL ===== */
 let dadosControleGeral = {}; 
 const isCred = m => /CR[ÉE]DITO|PARCELADO/.test(m);
 
@@ -926,22 +841,87 @@ function abrirDetalheLoja(nome) {
     $('#theadBand').innerHTML = thB; $('#tbodyBand').innerHTML = tbB;
 }
 
+/* ===== VISÃO GERAL ===== */
 function renderVisao(){
-  if(!D)return;
+  if(!D) return;
+  
+  // Preenche filtro de lojas da Maquininha
+  const fLojaMaq = $('#filtroLojaMaq');
+  if(fLojaMaq.options.length <= 1) {
+      fLojaMaq.innerHTML = '<option value="">Todas as Lojas</option>' + lojasNomes.map(l => `<option value="${l}">${l}</option>`).join('');
+  }
+  const lojaSel = fLojaMaq.value;
+
   const t3=B(3).filter(r=>r[0]!==''&&noPeriodo(ymdDe(r[1]))),t1=B(1).filter(r=>noPeriodo(ymdDe(r[0]))),t5=B(5).filter(r=>noPeriodo(ymdDe(r[0])));
   const t2=B(2).filter(r=>!String(r[0]).startsWith('>>')).filter(r=>{const d=diaDaLinha(r,-1);return d?noPeriodo(d):semLimite()});
+  
   const totalBruto = t3.reduce((s,r)=>s+N(r[6]),0), totalLiq = t3.reduce((s,r)=>s+N(r[7]),0), totalTaxa = t3.reduce((s,r)=>s+N(r[8]),0);
+  
   $('#tControle').innerHTML = table(['Indicador', 'Valor'], [ ['Total Bruto', brl(totalBruto)], ['Total Líquido', brl(totalLiq)], ['Total de Taxas', brl(totalTaxa)], ['Transações', t3.length] ], (r,i) => i===0 ? esc(r[0]) : r[1]);
   $('#tPlano').innerHTML = table(['Modalidade', 'Total Bruto'], [...new Set(t3.map(r=>r[4]))].map(m => [m, t3.filter(r=>r[4]===m).reduce((s,r)=>s+N(r[6]),0)]), (r,i) => i===0 ? esc(r[0]) : brl(r[1]));
+  
   const dm=t1.reduce((s,r)=>s+Math.abs(N(r[4]))+Math.abs(N(r[7]))+Math.abs(N(r[10])),0), dep=t5.filter(r=>r[2]==='SIM'),depV=dep.reduce((s,r)=>s+N(r[3]),0);
   $('#kpis').innerHTML=[['Bruto vendido',brl(totalBruto),t3.length+' transações'],['Líquido a receber',brl(totalLiq),''],['Taxas retidas',brl(totalTaxa),(totalBruto?totalTaxa/totalBruto*100:0).toFixed(2).replace('.',',')+'% do bruto'],['Divergência máq. × sist.',brl(dm),t1.filter(r=>[4,7,10].some(i=>Math.abs(N(r[i]))>=.005)).length+' loja(s)'],['Total a Depositar',brl(depV),dep.length+' loja(s)']].map(k=>`<div class="card kpi"><small>${k[0]}</small><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
+  
   const lojas=[...new Set(t3.map(r=>r[0]))].sort(),mods=[...new Set(t3.map(r=>r[4]))];
   chart('#c1',{type:'bar',data:{labels:lojas,datasets:mods.map((m,i)=>({label:m,backgroundColor:COL[i%6],data:lojas.map(l=>t3.filter(r=>r[0]===l&&r[4]===m).reduce((s,r)=>s+N(r[6]),0))}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}});
   chart('#c2',{type:'doughnut',data:{labels:mods,datasets:[{backgroundColor:COL,data:mods.map(m=>t3.filter(r=>r[4]===m).reduce((s,r)=>s+N(r[6]),0))}]}});
-  $('#t1').innerHTML=table(['Data','Loja','Crédito máq.','Crédito sist.','Dif.','Débito máq.','Débito sist.','Dif.','PIX máq.','PIX sist.','Dif.'],t1,(r,i)=>{ if(i < 2) return esc(r[i]); if(i === 10) { let difPixOriginal = N(r[10]); if(Math.abs(difPixOriginal) > 0.01) { const dataVendaYMD = String(r[0]).split('/').reverse().join('-'); const pixDaLoja = listaPix.filter(p => p.loja === r[1] && p.dataVenda === dataVendaYMD); const totalPixAbatido = pixDaLoja.reduce((s,p) => s + p.valor, 0); if(totalPixAbatido > 0 && difPixOriginal < 0) difPixOriginal += totalPixAbatido; } return dif(difPixOriginal); } return [4,7].includes(i)?dif(r[i]):brl(r[i]); });
+  
+  // TABELA MAQUININHA X SISTEMA
+  let filtradosT1 = t1;
+  if(lojaSel) filtradosT1 = t1.filter(r => r[1] === lojaSel);
+
+  let cCred = 0, cDeb = 0, cPix = 0;
+
+  let htmlT1 = '';
+  filtradosT1.forEach(r => {
+      const dYMD = String(r[0]).split('/').reverse().join('-');
+      const chaveObs = `${r[1]}_${dYMD}`;
+      const txtObs = obsMaq[chaveObs] || '';
+      
+      const difCred = N(r[4]);
+      const difDeb = N(r[7]);
+      let difPix = N(r[10]);
+      
+      // Abatimento de PIX manual
+      if(Math.abs(difPix) > 0.01) { 
+          const pixDaLoja = listaPix.filter(p => p.loja === r[1] && p.dataVenda === dYMD); 
+          const totalPixAbatido = pixDaLoja.reduce((s,p) => s + p.valor, 0); 
+          if(totalPixAbatido > 0 && difPix < 0) difPix += totalPixAbatido; 
+      }
+
+      cCred += difCred; cDeb += difDeb; cPix += difPix;
+
+      htmlT1 += `<tr>
+        <td>${esc(r[0])}</td>
+        <td>${esc(r[1])}</td>
+        <td>${brl(r[2])}</td><td>${brl(r[3])}</td><td>${dif(r[4])}</td>
+        <td>${brl(r[5])}</td><td>${brl(r[6])}</td><td>${dif(r[7])}</td>
+        <td>${brl(r[8])}</td><td>${brl(r[9])}</td><td>${dif(difPix)}</td>
+        <td><input type="text" class="obs-input" value="${esc(txtObs)}" placeholder="Obs..." onblur="salvarObsMaq('${r[1]}', '${dYMD}', this.value)"></td>
+      </tr>`;
+  });
+
+  $('#t1').innerHTML = `<table><tr><th>Data</th><th>Loja</th><th>Créd. máq.</th><th>Créd. sist.</th><th>Dif.</th><th>Déb. máq.</th><th>Déb. sist.</th><th>Dif.</th><th>PIX máq.</th><th>PIX sist.</th><th>Dif.</th><th>Observação</th></tr>${htmlT1 || '<tr><td colspan="12" style="text-align:center;color:#999;">Nenhum dado</td></tr>'}</table>`;
+
+  // CONSOLIDADO
+  $('#consCred').innerHTML = dif(cCred);
+  $('#consDeb').innerHTML = dif(cDeb);
+  $('#consPix').innerHTML = dif(cPix);
+  const cTotal = cCred + cDeb + cPix;
+  $('#consTotal').innerHTML = `<span class="${Math.abs(cTotal) < 0.01 ? 'ok' : 'ba'}">${brl(cTotal)}</span>`;
+
   $('#t2').innerHTML=table(['Loja','Créd. estimado','Créd. extrato','Dif.','Déb. estimado','Déb. extrato','Dif.','PIX estimado','PIX banco','Dif.'],t2,(r,i)=>i===0?esc(r[0]):[3,6,9].includes(i)?dif(r[i]):r[i]===''?'':brl(r[i]));
 }
 
+function salvarObsMaq(loja, data, texto) {
+    const chave = `${loja}_${data}`;
+    if(texto.trim() === '') delete obsMaq[chave];
+    else obsMaq[chave] = texto;
+    persist('obs_maquininha', obsMaq);
+}
+
+/* ===== PIX ===== */
 function renderPix() {
     const t5 = B(5); const lojas = [...new Set(t5.map(r => r[1]))].sort();
     const sel = $('#pixLoja'); if(sel.options.length === 0) sel.innerHTML = lojas.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
@@ -961,11 +941,115 @@ function salvarPix() {
 }
 function removerPix(id) { if(!confirm('Excluir este PIX?')) return; listaPix = listaPix.filter(p => p.id !== id); persist('lista_pix', listaPix); renderPix(); }
 
+/* ===== DIAS LANÇADOS ===== */
+function resumoDias(){
+    const cont = {}; let semData = 0;
+    const tabs = D ? D.tabs : {};
+    for(const n in tabs){
+        const rows = tabs[n]; if(!rows || rows.length<2) continue;
+        const col = colunaData(rows);
+        rows.slice(1).forEach(r => { const d = diaDaLinha(r,col); if(d) cont[d] = (cont[d]||0)+1; else if(col<0) semData++; });
+    }
+    return { cont, semData };
+}
+function abrirDias(){ renderDias(); $('#dlgDias').showModal(); }
+function renderDias(){
+    const { cont, semData } = resumoDias();
+    const dias = Object.keys(cont).sort().reverse();
+    $('#listaDias').innerHTML = `<table><tr><th class="l">Dia</th><th>Linhas</th><th>Ação</th></tr>${
+        dias.map(d=>`<tr><td>${dmyDe(d)}</td><td>${cont[d]}</td><td><button onclick="apagarDia('${d}')" style="color:var(--ba);padding:3px 10px;font-size:12px;">🗑 Apagar dia</button></td></tr>`).join('')
+        || '<tr><td colspan="3" style="text-align:center;color:var(--mu)">Nenhum dia lançado.</td></tr>'}</table>`;
+    $('#avisoSemData').innerHTML = semData>0
+        ? `<span style="color:var(--mu);font-size:12px">Há ${semData} linha(s) antigas sem data. </span><button onclick="apagarSemData()" style="font-size:12px;padding:3px 10px;color:var(--ba)">Apagar essas linhas</button>`
+        : '';
+}
+async function apagarDia(ymd){
+    if(!confirm(`Apagar TODAS as informações do dia ${dmyDe(ymd)}?`)) return;
+    await loadCloud(true);
+    if(!D) return;
+    const novo = {};
+    for(const n in D.tabs){
+        const rows = D.tabs[n]; if(!rows.length){ novo[n] = rows; continue; }
+        const col = colunaData(rows);
+        novo[n] = [rows[0]].concat(rows.slice(1).filter(r => diaDaLinha(r,col) !== ymd));
+    }
+    D = { tabs: novo };
+    const ok = await save();
+    msg(ok ? `🗑 Dia ${dmyDe(ymd)} apagado.` : '⚠ Apaguei aqui, mas não salvei na nuvem.');
+    renderDias(); mudarAba(currentAba);
+}
+
+/* ===== IMPORTAÇÃO ===== */
+let importando = false;
+async function importFile(files){
+  files = [...(files||[])];
+  if(!files.length || importando) return;
+  importando = true;
+  try {
+    msg('Conferindo os dias já lançados...');
+    await loadCloud(true);
+    const base = {}; if(D) for(const k in D.tabs) base[k] = D.tabs[k].slice();
+    const existentes = new Set(diasNosDados(base));
+    const adicionados = [], bloqueados = [], erros = [];
+    let linhasNovas = 0;
+
+    for(const f of files){
+      try {
+        const wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
+        const tabs = {};
+        wb.SheetNames.forEach(n=>{tabs[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}).map(r=>r.map(v=>typeof v==='string'?v.trim():v)).filter(r=>r.some(c=>c!==''))});
+
+        const cols = {}, diasArq = new Set();
+        for(const n in tabs){ cols[n] = colunaData(tabs[n]); if(cols[n]>=0) tabs[n].slice(1).forEach(r=>{const d=ymdDe(r[cols[n]]); if(d) diasArq.add(d)}); }
+        const diasBloq = [...diasArq].filter(d=>existentes.has(d));
+        const diasNovos = [...diasArq].filter(d=>!existentes.has(d));
+        const diaUnico = diasArq.size===1 ? [...diasArq][0] : '';
+        let addArq = 0;
+
+        for(const n in tabs){
+          const rows = tabs[n]; if(!rows.length) continue;
+          const header = rows[0], dados = rows.slice(1), col = cols[n];
+          const jaTem = new Set((base[n]||[]).map(r => JSON.stringify(r)));
+          let novas;
+          if(col>=0){
+            novas = dados.filter(r => { const d = ymdDe(r[col]); if(d) return !existentes.has(d); return !temTotal(r) && !jaTem.has(JSON.stringify(r)); });
+          } else if(diaUnico){
+            novas = existentes.has(diaUnico) ? [] : dados.map(r => r.concat([TAG + diaUnico]));
+          } else {
+            novas = dados.filter(r => !jaTem.has(JSON.stringify(r)));
+          }
+          if(!base[n]) base[n] = [header].concat(novas); else base[n] = base[n].concat(novas);
+          addArq += novas.length;
+        }
+        linhasNovas += addArq;
+        if(addArq>0){ diasNovos.forEach(d=>{existentes.add(d); adicionados.push(d)}); }
+        diasBloq.forEach(d=>{ if(!bloqueados.includes(d)) bloqueados.push(d) });
+      } catch(e) { erros.push(f.name + ': ' + e.message); }
+    }
+
+    const fmt = arr => [...new Set(arr)].sort().map(dmyDe).join(', ');
+    let texto = '';
+    if(linhasNovas>0){
+      D = { tabs: base };
+      const ds = [...new Set(adicionados)].sort();
+      if(ds.length) setPeriodo(ds[0], ds[ds.length-1]);
+      else mudarAba(currentAba);
+      const ok = await save();
+      texto = ok ? `✅ Dia(s) salvo(s): ${fmt(adicionados)||'ok'}.` : '⚠ Entrou na tela, mas falhou na nuvem.';
+    }
+    if(bloqueados.length) texto += (texto?' ':'') + `⛔ Já lançado: ${fmt(bloqueados)}.`;
+    if(erros.length) texto += (texto?' ':'') + '⚠ ' + erros.join(' | ');
+    msg(texto || 'Nada novo.');
+  } finally { importando = false; }
+}
+
+function table(head,rows,fn){return`<table><tr>${head.map((h,i)=>`<th class="${i?'':'l'}">${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${head.map((_,i)=>`<td>${fn(r,i)}</td>`).join('')}</tr>`).join('')}</table>`}
+function chart(id,cfg){if(charts[id])charts[id].destroy();Chart.defaults.color=css('--mu');Chart.defaults.borderColor=css('--bd');charts[id]=new Chart($(id),cfg)}
+
 // INICIALIZAÇÃO
 $('#bImp').onclick=()=>$('#file').click();
 $('#drop').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{ const el=e.target; importFile(el.files).finally(()=>{ el.value=''; }); };
-$('#bLoad').onclick=()=>loadCloud(true);
 $('#bSave').onclick=async()=>{ if(await save()) msg('✅ Salvo na nuvem.'); };
 $('#bCfg').onclick=openCfg;
 
@@ -977,27 +1061,18 @@ const aoMudarPeriodo = () => {
 $('#dtDe').onchange = aoMudarPeriodo;
 $('#dtAte').onchange = aoMudarPeriodo;
 $('#dtDe').value = $('#dtAte').value = localYMD();
-$('#selLojaCaixa').onchange = renderFluxo;
 
 ['dragover','dragenter'].forEach(e=>document.addEventListener(e,x=>{x.preventDefault();$('#drop').classList.add('hot')}));
 ['dragleave','drop'].forEach(e=>document.addEventListener(e,x=>{x.preventDefault();$('#drop').classList.remove('hot')}));
 document.addEventListener('drop',e=>importFile(e.dataTransfer.files));
 
-// --- CONEXÃO DIRETA COM O SUPABASE (SEM LOGIN) ---
 async function conectarBanco() {
     if(!window.supabase) { setTimeout(conectarBanco, 1000); return; }
-    
     msg('☁ Conectando ao banco de dados...');
-    
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    
-    user = { id: 'admin', email: 'admin@local' };
-    carregadoPara = 'admin';
-    
     await loadCloud(true);
-    msg('✅ Conectado ao banco de dados.');
+    msg('✅ Conectado.');
 }
-
 conectarBanco();
 
 const refrescar = () => { if(!document.hidden && !$('dialog[open]')) loadCloud(true); };
