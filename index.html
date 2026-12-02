@@ -31,7 +31,7 @@ th{color:var(--mu);font-weight:600;font-size:12px}th:first-child,td:first-child,
 canvas{max-height:300px}
 .hide{display:none!important}
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:min(480px,92vw);padding:20px}
-input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="datetime-local"], input[type="month"], select { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid var(--bd); border-radius: 6px; background:var(--bg); color:var(--tx);}
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="month"], input[type="datetime-local"], select { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid var(--bd); border-radius: 6px; background:var(--bg); color:var(--tx);}
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 20px;}
 .store-card { background: var(--card); border: 1px solid var(--bd); border-radius: 12px; padding: 15px; cursor: pointer; transition: 0.2s; }
 .store-card:hover { border-color: var(--ac); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
@@ -94,7 +94,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
   <!-- ABA PAINEL FINANCEIRO -->
   <div id="abaFin" class="hide">
     <div class="filtro-bar">
-        <div><label>Mês de Referência</label><input type="month" id="finMesRef" onchange="renderFinanceiras()"></div>
+        <div><label>Mês Ref. (Competência)</label><input type="month" id="finMesRef" onchange="renderFinanceiras()"></div>
         <div><label>Filtrar Loja</label><select id="finFiltroLoja" onchange="renderFinanceiras()"><option value="">Todas as Lojas</option></select></div>
     </div>
     <div class="grid kpis" id="kpisFin"></div>
@@ -269,19 +269,21 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 
 <dialog id="dlgVincularDimo">
   <h2>Vincular Venda DIMO</h2>
-  <label>Data</label><input type="text" id="vdData" readonly style="background:var(--bg);">
+  <label>Data do Recebimento</label><input type="text" id="vdData" readonly style="background:var(--bg);">
   <label>Valor Recebido (R$)</label><input type="text" id="vdValor" readonly style="background:var(--bg);">
+  <label>Mês de Referência (Competência)</label><input type="month" id="vdMesRef">
   <label>Selecione a Loja</label><select id="vdLoja"></select>
   <div style="text-align:right; margin-top:15px;">
     <button onclick="$('#dlgVincularDimo').close()">Cancelar</button>
-    <button class="pri" onclick="salvarVendaDimo()">Confirmar Loja</button>
+    <button class="pri" onclick="salvarVendaDimo()">Confirmar</button>
   </div>
 </dialog>
 
 <dialog id="dlgVendasParc">
   <h2>Detalhar Vendas Parcelex</h2>
-  <label>Data</label><input type="text" id="vpData" readonly style="background:var(--bg);">
+  <label>Data do Recebimento</label><input type="text" id="vpData" readonly style="background:var(--bg);">
   <label>Valor Total Recebido (R$)</label><input type="text" id="vpValor" readonly style="background:var(--bg);">
+  <label>Mês de Referência (Competência)</label><input type="month" id="vpMesRef">
   <div id="listaLojasParc" style="margin-top: 15px; border-top: 1px solid var(--bd); padding-top: 15px;"></div>
   <button onclick="adicionarCampoLojaParc()" style="font-size:12px; margin-bottom:15px; background:transparent; border:1px dashed var(--ac); color:var(--ac);">+ Adicionar Outra Loja</button>
   <div style="text-align:right; margin-top:15px;">
@@ -293,10 +295,11 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 <dialog id="dlgRecebimento">
   <h2>Adicionar recebimento</h2>
   <label>Data do recebimento</label><input type="date" id="rcData">
+  <label>Mês de Referência (Competência)</label><input type="month" id="rcMesRef">
   <label>Financeira</label>
   <select id="rcFin" onchange="$('#rcLojaBox').classList.toggle('hide', this.value!=='DIMO')"><option value="DIMO">DIMO</option><option value="PARCELEX">PARCELEX</option></select>
   <label>Valor recebido (R$)</label><input type="number" id="rcValor" step="0.01" min="0">
-  <div id="rcLojaBox"><label>Loja (opcional)</label><select id="rcLoja"></select></div>
+  <div id="rcLojaBox"><label>Loja</label><select id="rcLoja"></select></div>
   <div style="text-align:right; margin-top:15px;">
     <button onclick="$('#dlgRecebimento').close()">Cancelar</button>
     <button class="pri" onclick="salvarRecebimento()">Salvar</button>
@@ -326,14 +329,15 @@ const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}}
 const COL=['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2'];
 let D=null,charts={};
 
-// Estados Novos
+// Estados
 let depositos = JSON.parse(store.get('depositos_caixa')||'[]'); 
 let listaPix = JSON.parse(store.get('lista_pix')||'[]'); 
 let vendasParcelex = JSON.parse(store.get('vendas_parcelex')||'{}'); 
 let vendasDimo = JSON.parse(store.get('vendas_dimo')||'{}'); 
 let recebManuais = JSON.parse(store.get('recebimentos_manuais')||'[]'); 
-let edicoesCaixa = JSON.parse(store.get('edicoes_caixa')||'{}'); // { "loja_data": { ini: 100, fim: 200 } }
-let obsMaq = JSON.parse(store.get('obs_maquininha')||'{}'); // { "loja_data": "Texto" }
+let edicoesCaixa = JSON.parse(store.get('edicoes_caixa')||'{}'); 
+let obsMaq = JSON.parse(store.get('obs_maquininha')||'{}'); 
+let metasFin = JSON.parse(store.get('metas_financeiras')||'{}'); // { "chave": { mesRef: "2026-11", loja: "Castanhal" } }
 
 const msg=t=>$('#msg').textContent=t||'';
 const N=v=>typeof v==='number'?v:parseFloat(String(v).replace(',','.'))||0;
@@ -434,7 +438,8 @@ const STATE = {
     vendas_dimo:     { get: () => vendasDimo,      set: v => { vendasDimo = v; } },
     recebimentos_manuais: { get: () => recebManuais, set: v => { recebManuais = v; } },
     edicoes_caixa:   { get: () => edicoesCaixa,    set: v => { edicoesCaixa = v; } },
-    obs_maquininha:  { get: () => obsMaq,          set: v => { obsMaq = v; } }
+    obs_maquininha:  { get: () => obsMaq,          set: v => { obsMaq = v; } },
+    metas_financeiras: { get: () => metasFin,      set: v => { metasFin = v; } }
 };
 const isEmpty = v => Array.isArray(v) ? !v.length : !Object.keys(v || {}).length;
 
@@ -520,14 +525,11 @@ function renderFluxo(){
           let depositoLancado = depositos.filter(d => d.loja === loja && d.data === dataFormatada).reduce((s,d) => s + d.valor, 0);
           let saldoFinalCalc = valorFinalDia - depositoLancado;
           
-          // Verifica edições manuais
           const chaveEdit = `${loja}_${dataFormatada}`;
           const edit = edicoesCaixa[chaveEdit] || {};
           
           const saldoInicialExib = edit.ini !== undefined && edit.ini !== '' ? N(edit.ini) : saldoInicialCalc;
           const saldoFinalExib = edit.fim !== undefined && edit.fim !== '' ? N(edit.fim) : saldoFinalCalc;
-          
-          const isEdited = (edit.ini !== undefined && edit.ini !== '') || (edit.fim !== undefined && edit.fim !== '');
           
           saldoAnterior = saldoFinalExib;
 
@@ -586,14 +588,14 @@ let finTempData = '';
 let finTempValor = 0;
 
 function renderFinanceiras() {
-    // Preenche filtros
+    // Preenche filtros se estiverem vazios
+    if($('#finFiltroLoja').options.length <= 1) {
+        $('#finFiltroLoja').innerHTML = '<option value="">Todas as Lojas</option>' + lojasNomes.map(l => `<option value="${l}">${l}</option>`).join('');
+        const hoje = new Date();
+        $('#finMesRef').value = hoje.toISOString().slice(0, 7);
+    }
     const mesRef = $('#finMesRef').value;
     const fLoja = $('#finFiltroLoja').value;
-    const lojas = lojasNomes;
-    if($('#finFiltroLoja').options.length <= 1) {
-        $('#finFiltroLoja').innerHTML = '<option value="">Todas as Lojas</option>' + lojas.map(l => `<option value="${l}">${l}</option>`).join('');
-        $('#finMesRef').value = new Date().toISOString().slice(0, 7); // YYYY-MM
-    }
 
     const t6 = B(6);
     let totalDimo = 0, vendasDimoTotal = 0;
@@ -606,28 +608,29 @@ function renderFinanceiras() {
     const iData = col('data', 0), iFin = col('financeira', 1), iVal = col('valor', 6);
 
     const processar = (data, financeira, valor, chaveVenda, manualId) => {
-        // Filtro de Mês Ref
-        const dYmd = ymdDe(data);
-        if(mesRef && !dYmd.startsWith(mesRef)) return;
+        const meta = metasFin[chaveVenda] || {};
+        // Competência: usa a meta definida, se não, usa o mês da data de recebimento
+        const competencia = meta.mesRef || (ymdDe(data) ? ymdDe(data).slice(0, 7) : '');
         
-        // Filtro de Loja
+        if(mesRef && competencia !== mesRef) return;
+
+        let lojaDaVenda = meta.loja || '';
+        if(financeira === 'DIMO' && !lojaDaVenda) lojaDaVenda = vendasDimo[chaveVenda] || '';
+
         if(fLoja) {
-            let lojaItem = '';
-            if(financeira === 'DIMO') lojaItem = vendasDimo[chaveVenda] || '';
-            else if(financeira === 'PARCELEX') {
+            if(financeira === 'DIMO' && lojaDaVenda !== fLoja) return;
+            if(financeira === 'PARCELEX') {
                 const det = vendasParcelex[chaveVenda] || [];
-                if(!det.some(d => d.loja === fLoja)) return; 
+                if(!det.some(d => d.loja === fLoja) && lojaDaVenda !== fLoja) return;
             }
-            if(financeira === 'DIMO' && lojaItem !== fLoja) return;
         }
 
         if(financeira === 'DIMO') {
             totalDimo += valor; vendasDimoTotal += 1;
-            const lojaSalva = vendasDimo[chaveVenda] || '';
-            const k = lojaSalva || 'Pendente';
+            const k = lojaDaVenda || 'Pendente';
             if(!dimoPorLoja[k]) dimoPorLoja[k] = { valor:0, qtd:0 };
             dimoPorLoja[k].valor += valor; dimoPorLoja[k].qtd += 1;
-            lancamentos.push({ chaveVenda, data, financeira, valor, loja: lojaSalva, manualId });
+            lancamentos.push({ chaveVenda, data, financeira, valor, loja: lojaDaVenda, manualId });
         } else if(financeira === 'PARCELEX') {
             totalParcelex += valor;
             const detalhes = vendasParcelex[chaveVenda] || [];
@@ -662,7 +665,7 @@ function renderFinanceiras() {
     const ticketParc = vendasParcelexTotal > 0 ? totalParcelex / vendasParcelexTotal : 0;
 
     $('#kpisFin').innerHTML = [
-        ['Total Recebido', brl(totalGeral), periodoTexto()],
+        ['Total Recebido', brl(totalGeral), mesRef ? `Ref: ${mesRef}` : periodoTexto()],
         ['Total de Atendimentos', (vendasDimoTotal + vendasParcelexTotal) + ' Vendas', 'DIMO + PARCELEX'],
         ['DIMO', brl(totalDimo), `${vendasDimoTotal} atendimentos`],
         ['PARCELEX', brl(totalParcelex), `${vendasParcelexTotal} atendimentos`]
@@ -699,7 +702,7 @@ function renderFinanceiras() {
     let linhasTabela = '';
     lancamentos.forEach(l => {
         if(l.financeira === 'DIMO') {
-            let colLoja = l.loja ? `<span class="tag s">${esc(l.loja)}</span>` : `<button onclick="abrirVincularDimo('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px; border: 1px dashed var(--ac); color:var(--ac); background:transparent;">+ Adicionar</button>`;
+            let colLoja = l.loja ? `<span class="tag s">${esc(l.loja)}</span>` : `<button onclick="abrirVincularDimo('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px; border: 1px dashed var(--ac); color:var(--ac); background:transparent;">+ Adicionar Loja</button>`;
             linhasTabela += `<tr><td>${esc(l.data)}</td><td>${colLoja}</td><td>${esc(l.financeira)}</td><td class="ok">${brl(l.valor)}</td><td>1 Venda</td><td>${l.manualId ? btnManual(l.manualId) : '<span class="tag s">Automático</span>'}</td></tr>`;
         } else {
             linhasTabela += `<tr><td>${esc(l.data)}</td><td>Múltiplas</td><td>${esc(l.financeira)}</td><td class="ok">${brl(l.valor)}</td><td><b>${l.qtd > 0 ? l.qtd : '—'}</b></td><td><button onclick="abrirVendasParc('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px;">Informar</button>${l.manualId ? ' ' + btnManual(l.manualId) : ''}</td></tr>`;
@@ -711,11 +714,21 @@ function renderFinanceiras() {
 function abrirVincularDimo(chave, data, valor) {
     dimoChaveTemp = chave; $('#vdData').value = data; $('#vdValor').value = brl(valor);
     let options = '<option value="">Selecione...</option>' + lojasNomes.map(l => `<option value="${l}">${l}</option>`).join('');
-    $('#vdLoja').innerHTML = options; $('#dlgVincularDimo').showModal();
+    $('#vdLoja').innerHTML = options;
+    
+    // Preenche o mês de referência se já existir, ou usa o mês da data
+    const meta = metasFin[chave] || {};
+    $('#vdMesRef').value = meta.mesRef || (ymdDe(data) ? ymdDe(data).slice(0,7) : new Date().toISOString().slice(0,7));
+    if(meta.loja) $('#vdLoja').value = meta.loja;
+    
+    $('#dlgVincularDimo').showModal();
 }
 function salvarVendaDimo() {
-    const loja = $('#vdLoja').value; if(!loja) return alert('Selecione uma loja.');
-    vendasDimo[dimoChaveTemp] = loja; persist('vendas_dimo', vendasDimo);
+    const loja = $('#vdLoja').value; 
+    const mesRef = $('#vdMesRef').value;
+    if(!loja || !mesRef) return alert('Selecione a loja e o mês de referência.');
+    metasFin[dimoChaveTemp] = { loja, mesRef };
+    persist('metas_financeiras', metasFin);
     $('#dlgVincularDimo').close(); renderFinanceiras();
 }
 
@@ -723,6 +736,10 @@ function abrirVendasParc(chave, data, valor) {
     finTempData = chave; finTempValor = valor;
     let detalhes = vendasParcelex[chave] || [];
     $('#vpData').value = data; $('#vpValor').value = brl(valor); $('#listaLojasParc').innerHTML = ''; 
+    
+    const meta = metasFin[chave] || {};
+    $('#vpMesRef').value = meta.mesRef || (ymdDe(data) ? ymdDe(data).slice(0,7) : new Date().toISOString().slice(0,7));
+
     if(detalhes.length === 0) adicionarCampoLojaParc(); 
     else detalhes.forEach(d => adicionarCampoLojaParc(d.loja, d.qtd, d.valor));
     $('#dlgVendasParc').showModal();
@@ -744,7 +761,13 @@ function salvarVendasParc() {
         if(qtd > 0 && valor > 0) { detalhes.push({ loja, qtd, valor }); somaValores += valor; }
     }
     if (somaValores > finTempValor + 0.05) return alert(`A soma (${brl(somaValores)}) é maior que o total (${brl(finTempValor)}).`);
-    vendasParcelex[finTempData] = detalhes; persist('vendas_parcelex', vendasParcelex);
+    vendasParcelex[finTempData] = detalhes; 
+    
+    const mesRef = $('#vpMesRef').value;
+    metasFin[finTempData] = { ...metasFin[finTempData], mesRef };
+    
+    persist('vendas_parcelex', vendasParcelex);
+    persist('metas_financeiras', metasFin);
     $('#dlgVendasParc').close(); renderFinanceiras();
 }
 
@@ -754,21 +777,28 @@ function btnManual(id){
 function abrirRecebimento(){
     const ate = $('#dtAte').value;
     $('#rcData').value = (ate && $('#dtDe').value === ate) ? ate : localYMD();
+    $('#rcMesRef').value = new Date().toISOString().slice(0,7);
     $('#rcFin').value = 'DIMO'; $('#rcValor').value = '';
     $('#rcLoja').innerHTML = '<option value="">Vincular depois</option>' + lojasNomes.map(l => `<option value="${l}">${l}</option>`).join('');
     $('#rcLojaBox').classList.remove('hide');
     $('#dlgRecebimento').showModal();
 }
 function salvarRecebimento(){
-    const data = $('#rcData').value, financeira = $('#rcFin').value, valor = N($('#rcValor').value), loja = $('#rcLoja').value;
-    if(!data || valor <= 0) return alert('Preencha a data e um valor maior que zero.');
+    const data = $('#rcData').value, mesRef = $('#rcMesRef').value, financeira = $('#rcFin').value, valor = N($('#rcValor').value), loja = $('#rcLoja').value;
+    if(!data || !mesRef || valor <= 0) return alert('Preencha a data, mês e valor.');
     const id = 'm' + Date.now();
     recebManuais.push({ id, data, financeira, valor });
     persist('recebimentos_manuais', recebManuais);
-    if(financeira === 'DIMO' && loja){ vendasDimo['m_' + id] = loja; persist('vendas_dimo', vendasDimo); }
+    
+    const chave = 'm_' + id;
+    metasFin[chave] = { mesRef, loja: (financeira === 'DIMO' ? loja : undefined) };
+    persist('metas_financeiras', metasFin);
+
+    if(financeira === 'DIMO' && loja){ vendasDimo[chave] = loja; persist('vendas_dimo', vendasDimo); }
+    
     $('#dlgRecebimento').close();
     renderFinanceiras();
-    if(financeira === 'PARCELEX') abrirVendasParc('m_' + id, dmyDe(data), valor);
+    if(financeira === 'PARCELEX') abrirVendasParc(chave, dmyDe(data), valor);
 }
 function removerRecebimento(id){
     if(!confirm('Excluir este recebimento lançado manualmente?')) return;
@@ -776,6 +806,7 @@ function removerRecebimento(id){
     const k = 'm_' + id;
     if(vendasDimo[k] !== undefined){ delete vendasDimo[k]; persist('vendas_dimo', vendasDimo); }
     if(vendasParcelex[k] !== undefined){ delete vendasParcelex[k]; persist('vendas_parcelex', vendasParcelex); }
+    if(metasFin[k] !== undefined){ delete metasFin[k]; persist('metas_financeiras', metasFin); }
     renderFinanceiras();
 }
 
@@ -845,7 +876,6 @@ function abrirDetalheLoja(nome) {
 function renderVisao(){
   if(!D) return;
   
-  // Preenche filtro de lojas da Maquininha
   const fLojaMaq = $('#filtroLojaMaq');
   if(fLojaMaq.options.length <= 1) {
       fLojaMaq.innerHTML = '<option value="">Todas as Lojas</option>' + lojasNomes.map(l => `<option value="${l}">${l}</option>`).join('');
@@ -867,7 +897,6 @@ function renderVisao(){
   chart('#c1',{type:'bar',data:{labels:lojas,datasets:mods.map((m,i)=>({label:m,backgroundColor:COL[i%6],data:lojas.map(l=>t3.filter(r=>r[0]===l&&r[4]===m).reduce((s,r)=>s+N(r[6]),0))}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}});
   chart('#c2',{type:'doughnut',data:{labels:mods,datasets:[{backgroundColor:COL,data:mods.map(m=>t3.filter(r=>r[4]===m).reduce((s,r)=>s+N(r[6]),0))}]}});
   
-  // TABELA MAQUININHA X SISTEMA
   let filtradosT1 = t1;
   if(lojaSel) filtradosT1 = t1.filter(r => r[1] === lojaSel);
 
@@ -883,7 +912,6 @@ function renderVisao(){
       const difDeb = N(r[7]);
       let difPix = N(r[10]);
       
-      // Abatimento de PIX manual
       if(Math.abs(difPix) > 0.01) { 
           const pixDaLoja = listaPix.filter(p => p.loja === r[1] && p.dataVenda === dYMD); 
           const totalPixAbatido = pixDaLoja.reduce((s,p) => s + p.valor, 0); 
@@ -904,7 +932,6 @@ function renderVisao(){
 
   $('#t1').innerHTML = `<table><tr><th>Data</th><th>Loja</th><th>Créd. máq.</th><th>Créd. sist.</th><th>Dif.</th><th>Déb. máq.</th><th>Déb. sist.</th><th>Dif.</th><th>PIX máq.</th><th>PIX sist.</th><th>Dif.</th><th>Observação</th></tr>${htmlT1 || '<tr><td colspan="12" style="text-align:center;color:#999;">Nenhum dado</td></tr>'}</table>`;
 
-  // CONSOLIDADO
   $('#consCred').innerHTML = dif(cCred);
   $('#consDeb').innerHTML = dif(cDeb);
   $('#consPix').innerHTML = dif(cPix);
