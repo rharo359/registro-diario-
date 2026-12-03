@@ -22,9 +22,40 @@ main{max-width:1400px;margin:0 auto;padding:18px 20px 60px}
 .grid{display:grid;gap:12px}.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.two{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));margin-top:12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin-top:12px;min-width:0}.grid .card{margin-top:0}
 .kpi small{color:var(--mu);display:block}.kpi b{font-size:21px}.kpi span{font-size:12px;color:var(--mu)}
-.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:6px 9px;text-align:right;border-bottom:1px solid var(--bd)}
-th{color:var(--mu);font-weight:600;font-size:12px}th:first-child,td:first-child,td.l,th.l{text-align:left}
 .ok{color:var(--ok)}.wa{color:var(--wa);font-weight:600}.ba{color:var(--ba);font-weight:700}
+
+/* ===== TABELAS E CABEÇALHO FIXO (STICKY) ===== */
+.wrap {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 600px; /* Rolagem vertical dentro do container */
+}
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    white-space: nowrap;
+    position: relative;
+}
+th, td {
+    padding: 6px 9px;
+    text-align: right;
+    border-bottom: 1px solid var(--bd);
+}
+th {
+    color: var(--mu);
+    font-weight: 600;
+    font-size: 12px;
+    position: sticky;
+    top: 0;
+    background-color: var(--card);
+    z-index: 2;
+    box-shadow: 0 1px 0 var(--bd);
+}
+th:first-child, td:first-child, td.l, th.l {
+    text-align: left;
+}
+
 .tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600}.tag.s{background:var(--okb);color:var(--ok)}.tag.n{background:var(--bab);color:var(--ba)}.tag.m{background:var(--wab);color:var(--wa)}.tag.ed{background:#e0e7ff;color:#3730a3}
 #drop{border:2px dashed var(--bd);border-radius:14px;padding:60px 20px;text-align:center;color:var(--mu);margin-top:20px;cursor:pointer}#drop.hot{border-color:var(--ac);color:var(--ac)}
 #msg{font-size:13px;color:var(--mu);margin-bottom:10px;font-weight:bold}
@@ -56,6 +87,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 .filtro-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:15px; background:var(--bg); padding:10px; border-radius:8px;}
 .filtro-bar input, .filtro-bar select { margin-bottom:0; width:auto; }
 .obs-input { width: 200px !important; padding: 4px 8px !important; font-size: 12px; }
+
 /* ALERTA DE DEPÓSITO */
 .dep-alert { background: #fff7e6; border: 1px solid #f59e0b; border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
 .dep-alert .titulo { font-weight: 700; color: #a15c00; display:flex; align-items:center; gap:6px; margin-bottom:6px; }
@@ -349,8 +381,6 @@ let recebManuais = JSON.parse(store.get('recebimentos_manuais')||'[]');
 let edicoesCaixa = JSON.parse(store.get('edicoes_caixa')||'{}'); 
 let obsMaq = JSON.parse(store.get('obs_maquininha')||'{}'); 
 let metasFin = JSON.parse(store.get('metas_financeiras')||'{}');
-// NOVO: status dos alertas de depósito (pendente / feito / adiado)
-// chave: "Loja_YYYY-MM-DD" -> { status: 'pendente'|'feito'|'adiado', dataOriginal: 'YYYY-MM-DD', valorSugerido: number, dataAdiadoPara?: 'YYYY-MM-DD' }
 let alertasDeposito = JSON.parse(store.get('alertas_deposito')||'{}');
 
 const msg=t=>$('#msg').textContent=t||'';
@@ -507,32 +537,16 @@ const dif=v=>{const n=N(v),a=Math.abs(n);return`<span class="${a<.005?'ok':a<1?'
 /* ===== FLUXO DE CAIXA ===== */
 let editCaixaLoja='', editCaixaData='';
 
-// Calcula a "entrada no dia" usando o saldo inicial EDITADO (se houver)
-function entradaDoDia(loja, data, valorFinalDia, saldoAnteriorDefault){
-    const chaveEdit = `${loja}_${data}`;
-    const edit = edicoesCaixa[chaveEdit] || {};
-    const saldoInicialEfetivo = (edit.ini !== undefined && edit.ini !== '') ? N(edit.ini) : saldoAnteriorDefault;
-    return valorFinalDia - saldoInicialEfetivo;
-}
-
-// Calcula o valor sugerido de depósito: múltiplos de 50 deixando um saldo quebrado (< 500 e > 0)
 function calcularDepositoSugerido(saldo){
     if(saldo <= 500) return 0;
-    // Queremos deixar um saldo entre 1 e 499 (quebrado) e depositar múltiplo de 50
-    // Ex: saldo 1230 -> deixa 130 (quebrado), deposita 1100
-    // Ex: saldo 500.01 -> deixa 0.01? Melhor: deixa algo entre 0 e 500 que seja "quebrado"
-    // Estratégia: deixar saldo = saldo - (floor((saldo - 1) / 50) * 50) se isso der <= 500 e >= 1
-    // Se não, deixa 0 (deposita tudo em múltiplo de 50)
     const partes = Math.floor((saldo - 1) / 50);
     let deposito = partes * 50;
     let sobra = saldo - deposito;
-    // Se sobra > 500 (não deveria acontecer), ajusta
     if(sobra > 500) { deposito += 50; sobra -= 50; }
     if(sobra < 0) { deposito -= 50; sobra += 50; }
     return { deposito, sobra: +sobra.toFixed(2) };
 }
 
-// Retorna o dia mais recente de caixa da loja
 function diaMaisRecenteLoja(loja){
     const t5 = B(5);
     let ultima = '';
@@ -544,7 +558,6 @@ function diaMaisRecenteLoja(loja){
     return ultima;
 }
 
-// Retorna o saldo final efetivo (com edições) do dia mais recente da loja
 function saldoAtualLoja(loja){
     const t5 = B(5);
     const dados = {};
@@ -571,24 +584,19 @@ function saldoAtualLoja(loja){
     return { dia: ultimoDia, saldo: ultimoSaldo };
 }
 
-// Retorna quais lojas têm alerta de depósito ativo hoje (seg-qui, saldo > 500)
 function lojasComAlertaDeposito(){
     const hoje = new Date();
-    const dow = hoje.getDay(); // 1=seg, 2=ter, 3=qua, 4=qui
-    if(dow < 1 || dow > 4) return []; // só seg-qui
-    const hojeYMD = localYMD();
+    const dow = hoje.getDay();
+    if(dow < 1 || dow > 4) return [];
     const resultado = [];
-    // pega todas as lojas que têm dados de caixa
     const t5 = B(5);
     const lojasSet = new Set(t5.map(r => r[1]).filter(Boolean));
     lojasSet.forEach(loja => {
         const { dia, saldo } = saldoAtualLoja(loja);
         if(!dia || saldo <= 500) return;
-        // verifica se o alerta já foi resolvido (feito) — se sim, não mostra
         const chaveAlerta = `${loja}_${dia}`;
         const al = alertasDeposito[chaveAlerta];
         if(al && al.status === 'feito') return;
-        // Se foi "adiado", o alerta deve aparecer no dia mais recente (mesmo que já tenha sido adiado antes)
         resultado.push({ loja, dia, saldo, chaveAlerta, status: al?.status || 'pendente', valorSugerido: al?.valorSugerido });
     });
     return resultado;
@@ -612,7 +620,6 @@ function renderFluxo(){
       dadosLoja[loja][dataFormatada] = N(r[3]); 
   });
 
-  // ALERTAS DE DEPÓSITO (topo, só seg-qui, saldo > 500, dia mais recente da loja)
   const alertas = lojasComAlertaDeposito();
   let alertasHtml = '';
   if(alertas.length) {
@@ -656,13 +663,9 @@ function renderFluxo(){
           const chaveEdit = `${loja}_${dataFormatada}`;
           const edit = edicoesCaixa[chaveEdit] || {};
           
-          // Saldo inicial efetivo (editado ou calculado)
           const saldoInicialExib = (edit.ini !== undefined && edit.ini !== '') ? N(edit.ini) : ((index === 0) ? 0 : saldoAnterior);
-          
-          // CORREÇÃO: a entrada do dia usa o saldo inicial EDITADO
           const entradaDia = valorFinalDia - saldoInicialExib;
           
-          // Saldo final efetivo
           let saldoFinalExib;
           if(edit.fim !== undefined && edit.fim !== '') {
               saldoFinalExib = N(edit.fim);
@@ -708,7 +711,7 @@ function salvarEdicaoCaixa() {
     else edicoesCaixa[chave] = { ini, fim };
     persist('edicoes_caixa', edicoesCaixa);
     $('#dlgEditarCaixa').close();
-    renderFluxo(); // re-renderiza: entrada do dia já vai refletir o saldo inicial editado
+    renderFluxo(); 
 }
 
 function abrirModalDeposito(loja, dataYMD) {
@@ -723,7 +726,6 @@ function salvarDeposito() {
 }
 
 /* ===== ALERTAS DE DEPÓSITO ===== */
-// Mensagem padrão WhatsApp
 function montarMensagemDeposito(loja, dia, valorDep, saldoDeixar){
     return `Olá! 👋 Segue solicitação de depósito do caixa:\n\n` +
            `*Loja:* ${loja}\n` +
@@ -734,7 +736,6 @@ function montarMensagemDeposito(loja, dia, valorDep, saldoDeixar){
            `Por favor, realize o depósito e confirme. ✅`;
 }
 function enviarWhatsDeposito(loja, dia, valorDep){
-    // recalcula sobra
     const { saldo } = saldoAtualLoja(loja);
     const sobra = +(saldo - valorDep).toFixed(2);
     const texto = montarMensagemDeposito(loja, dia, valorDep, sobra);
@@ -744,10 +745,8 @@ function enviarWhatsDeposito(loja, dia, valorDep){
 function marcarDepositoFeito(loja, dia, inputId){
     const valor = N(document.getElementById(inputId)?.value);
     if(valor <= 0) return alert('Informe o valor do depósito realizado.');
-    // Lança o depósito automaticamente
     depositos.push({ loja, data: dia, valor });
     persist('depositos_caixa', depositos);
-    // Marca alerta como feito (mantém registro)
     const chave = `${loja}_${dia}`;
     alertasDeposito[chave] = { ...(alertasDeposito[chave]||{}), status: 'feito', valorSugerido: valor, dataOriginal: dia };
     persist('alertas_deposito', alertasDeposito);
@@ -755,8 +754,6 @@ function marcarDepositoFeito(loja, dia, inputId){
     renderFluxo();
 }
 function marcarDepositoNaoFeito(loja, dia){
-    // Marca como adiado — o alerta vai aparecer no dia mais recente da loja (não no dia antigo)
-    // Guardamos apenas que o alerta do dia X foi adiado; o cálculo de alertas sempre usa o dia mais recente
     const chave = `${loja}_${dia}`;
     alertasDeposito[chave] = { ...(alertasDeposito[chave]||{}), status: 'adiado', dataOriginal: dia };
     persist('alertas_deposito', alertasDeposito);
@@ -965,7 +962,6 @@ function abrirRecebimento(){
 function salvarRecebimento(){
     const data = $('#rcData').value, mesRef = $('#rcMesRef').value, financeira = $('#rcFin').value, valor = N($('#rcValor').value), loja = $('#rcLoja').value;
     if(!data || !mesRef || valor <= 0) return alert('Preencha a data, mês e valor.');
-    // Duplicidade só vale para planilhas (aba 6), não para lançamentos manuais — NÃO bloqueia aqui
     const id = 'm' + Date.now();
     recebManuais.push({ id, data, financeira, valor });
     persist('recebimentos_manuais', recebManuais);
