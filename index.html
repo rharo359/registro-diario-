@@ -56,6 +56,17 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 .filtro-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:15px; background:var(--bg); padding:10px; border-radius:8px;}
 .filtro-bar input, .filtro-bar select { margin-bottom:0; width:auto; }
 .obs-input { width: 200px !important; padding: 4px 8px !important; font-size: 12px; }
+/* ALERTA DE DEPÓSITO */
+.dep-alert { background: #fff7e6; border: 1px solid #f59e0b; border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+.dep-alert .titulo { font-weight: 700; color: #a15c00; display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+.dep-alert .info { color: var(--tx); margin-bottom:8px; }
+.dep-alert .info b { color: #a15c00; }
+.dep-alert .acoes { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.dep-alert .acoes button { font-size:12px; padding:5px 10px; }
+.dep-alert .acoes .btn-wa { background:#25d366; border-color:#25d366; color:#fff; font-weight:600; }
+.dep-alert .acoes .btn-ok { background:var(--ok); border-color:var(--ok); color:#fff; font-weight:600; }
+.dep-alert .acoes .btn-no { background:transparent; border-color:var(--ba); color:var(--ba); }
+.dep-alert input[type="number"] { width: 110px !important; margin:0 !important; padding:5px 8px !important; }
 </style>
 </head>
 <body>
@@ -337,7 +348,10 @@ let vendasDimo = JSON.parse(store.get('vendas_dimo')||'{}');
 let recebManuais = JSON.parse(store.get('recebimentos_manuais')||'[]'); 
 let edicoesCaixa = JSON.parse(store.get('edicoes_caixa')||'{}'); 
 let obsMaq = JSON.parse(store.get('obs_maquininha')||'{}'); 
-let metasFin = JSON.parse(store.get('metas_financeiras')||'{}'); // { "chave": { mesRef: "2026-11", loja: "Castanhal" } }
+let metasFin = JSON.parse(store.get('metas_financeiras')||'{}');
+// NOVO: status dos alertas de depósito (pendente / feito / adiado)
+// chave: "Loja_YYYY-MM-DD" -> { status: 'pendente'|'feito'|'adiado', dataOriginal: 'YYYY-MM-DD', valorSugerido: number, dataAdiadoPara?: 'YYYY-MM-DD' }
+let alertasDeposito = JSON.parse(store.get('alertas_deposito')||'{}');
 
 const msg=t=>$('#msg').textContent=t||'';
 const N=v=>typeof v==='number'?v:parseFloat(String(v).replace(',','.'))||0;
@@ -439,7 +453,8 @@ const STATE = {
     recebimentos_manuais: { get: () => recebManuais, set: v => { recebManuais = v; } },
     edicoes_caixa:   { get: () => edicoesCaixa,    set: v => { edicoesCaixa = v; } },
     obs_maquininha:  { get: () => obsMaq,          set: v => { obsMaq = v; } },
-    metas_financeiras: { get: () => metasFin,      set: v => { metasFin = v; } }
+    metas_financeiras: { get: () => metasFin,      set: v => { metasFin = v; } },
+    alertas_deposito: { get: () => alertasDeposito, set: v => { alertasDeposito = v; } }
 };
 const isEmpty = v => Array.isArray(v) ? !v.length : !Object.keys(v || {}).length;
 
@@ -492,6 +507,93 @@ const dif=v=>{const n=N(v),a=Math.abs(n);return`<span class="${a<.005?'ok':a<1?'
 /* ===== FLUXO DE CAIXA ===== */
 let editCaixaLoja='', editCaixaData='';
 
+// Calcula a "entrada no dia" usando o saldo inicial EDITADO (se houver)
+function entradaDoDia(loja, data, valorFinalDia, saldoAnteriorDefault){
+    const chaveEdit = `${loja}_${data}`;
+    const edit = edicoesCaixa[chaveEdit] || {};
+    const saldoInicialEfetivo = (edit.ini !== undefined && edit.ini !== '') ? N(edit.ini) : saldoAnteriorDefault;
+    return valorFinalDia - saldoInicialEfetivo;
+}
+
+// Calcula o valor sugerido de depósito: múltiplos de 50 deixando um saldo quebrado (< 500 e > 0)
+function calcularDepositoSugerido(saldo){
+    if(saldo <= 500) return 0;
+    // Queremos deixar um saldo entre 1 e 499 (quebrado) e depositar múltiplo de 50
+    // Ex: saldo 1230 -> deixa 130 (quebrado), deposita 1100
+    // Ex: saldo 500.01 -> deixa 0.01? Melhor: deixa algo entre 0 e 500 que seja "quebrado"
+    // Estratégia: deixar saldo = saldo - (floor((saldo - 1) / 50) * 50) se isso der <= 500 e >= 1
+    // Se não, deixa 0 (deposita tudo em múltiplo de 50)
+    const partes = Math.floor((saldo - 1) / 50);
+    let deposito = partes * 50;
+    let sobra = saldo - deposito;
+    // Se sobra > 500 (não deveria acontecer), ajusta
+    if(sobra > 500) { deposito += 50; sobra -= 50; }
+    if(sobra < 0) { deposito -= 50; sobra += 50; }
+    return { deposito, sobra: +sobra.toFixed(2) };
+}
+
+// Retorna o dia mais recente de caixa da loja
+function diaMaisRecenteLoja(loja){
+    const t5 = B(5);
+    let ultima = '';
+    t5.forEach(r => {
+        if(r[1] !== loja) return;
+        const d = ymdDe(r[0]); if(!d) return;
+        if(d > ultima) ultima = d;
+    });
+    return ultima;
+}
+
+// Retorna o saldo final efetivo (com edições) do dia mais recente da loja
+function saldoAtualLoja(loja){
+    const t5 = B(5);
+    const dados = {};
+    t5.forEach(r => {
+        if(r[1] !== loja) return;
+        const d = ymdDe(r[0]); if(!d) return;
+        dados[d] = N(r[3]);
+    });
+    const dias = Object.keys(dados).sort();
+    if(!dias.length) return { dia: '', saldo: 0 };
+    let saldoAnterior = 0;
+    let ultimoDia = '', ultimoSaldo = 0;
+    dias.forEach((d, i) => {
+        const valorFinalDia = dados[d];
+        const chaveEdit = `${loja}_${d}`;
+        const edit = edicoesCaixa[chaveEdit] || {};
+        const iniEfetivo = (edit.ini !== undefined && edit.ini !== '') ? N(edit.ini) : saldoAnterior;
+        const depositoLancado = depositos.filter(x => x.loja === loja && x.data === d).reduce((s,x)=>s+x.valor,0);
+        let fimCalc = valorFinalDia - depositoLancado;
+        const fimEfetivo = (edit.fim !== undefined && edit.fim !== '') ? N(edit.fim) : fimCalc;
+        saldoAnterior = fimEfetivo;
+        ultimoDia = d; ultimoSaldo = fimEfetivo;
+    });
+    return { dia: ultimoDia, saldo: ultimoSaldo };
+}
+
+// Retorna quais lojas têm alerta de depósito ativo hoje (seg-qui, saldo > 500)
+function lojasComAlertaDeposito(){
+    const hoje = new Date();
+    const dow = hoje.getDay(); // 1=seg, 2=ter, 3=qua, 4=qui
+    if(dow < 1 || dow > 4) return []; // só seg-qui
+    const hojeYMD = localYMD();
+    const resultado = [];
+    // pega todas as lojas que têm dados de caixa
+    const t5 = B(5);
+    const lojasSet = new Set(t5.map(r => r[1]).filter(Boolean));
+    lojasSet.forEach(loja => {
+        const { dia, saldo } = saldoAtualLoja(loja);
+        if(!dia || saldo <= 500) return;
+        // verifica se o alerta já foi resolvido (feito) — se sim, não mostra
+        const chaveAlerta = `${loja}_${dia}`;
+        const al = alertasDeposito[chaveAlerta];
+        if(al && al.status === 'feito') return;
+        // Se foi "adiado", o alerta deve aparecer no dia mais recente (mesmo que já tenha sido adiado antes)
+        resultado.push({ loja, dia, saldo, chaveAlerta, status: al?.status || 'pendente', valorSugerido: al?.valorSugerido });
+    });
+    return resultado;
+}
+
 function renderFluxo(){
   if(!D) return;
   const t5 = B(5); 
@@ -510,7 +612,35 @@ function renderFluxo(){
       dadosLoja[loja][dataFormatada] = N(r[3]); 
   });
 
-  let html = '<table><tr><th>Data</th><th>Loja</th><th>Saldo Inicial</th><th>Entrada no Dia</th><th>Depósito Lançado</th><th>Saldo Final (Cofre)</th><th>Ação</th></tr>';
+  // ALERTAS DE DEPÓSITO (topo, só seg-qui, saldo > 500, dia mais recente da loja)
+  const alertas = lojasComAlertaDeposito();
+  let alertasHtml = '';
+  if(alertas.length) {
+      alertasHtml = '<div style="margin-bottom:15px;">';
+      alertas.forEach(a => {
+          const { deposito, sobra } = calcularDepositoSugerido(a.saldo);
+          const valorDep = a.valorSugerido || deposito;
+          const sobraCalc = a.saldo - valorDep;
+          alertasHtml += `
+            <div class="dep-alert">
+              <div class="titulo">⚠ Alerta de Depósito — ${esc(a.loja)}</div>
+              <div class="info">
+                Saldo em cofre: <b>${brl(a.saldo)}</b> (dia ${dmyDe(a.dia)}) — acima de R$ 500.
+                Depósito sugerido: <b>${brl(valorDep)}</b> (múltiplo de 50), deixando <b>${brl(sobraCalc)}</b> de saldo.
+                ${a.status === 'adiado' ? '<br><span class="tag m">Adiado de dia anterior</span>' : ''}
+              </div>
+              <div class="acoes">
+                <button class="btn-wa" onclick="enviarWhatsDeposito('${esc(a.loja)}', '${a.dia}', ${valorDep})">📱 Enviar p/ WhatsApp</button>
+                <input type="number" id="depVal_${a.chaveAlerta.replace(/[^a-z0-9]/gi,'_')}" value="${valorDep}" step="0.01" placeholder="Valor dep.">
+                <button class="btn-ok" onclick="marcarDepositoFeito('${esc(a.loja)}', '${a.dia}', 'depVal_${a.chaveAlerta.replace(/[^a-z0-9]/gi,'_')}')">✔ Depósito feito</button>
+                <button class="btn-no" onclick="marcarDepositoNaoFeito('${esc(a.loja)}', '${a.dia}')">✖ Não foi feito</button>
+              </div>
+            </div>`;
+      });
+      alertasHtml += '</div>';
+  }
+
+  let html = alertasHtml + '<table><tr><th>Data</th><th>Loja</th><th>Saldo Inicial</th><th>Entrada no Dia</th><th>Depósito Lançado</th><th>Saldo Final (Cofre)</th><th>Ação</th></tr>';
   let temDados = false;
   
   Object.keys(dadosLoja).forEach(loja => {
@@ -521,15 +651,24 @@ function renderFluxo(){
           const dataStr = dataFormatada.split('-').reverse().join('/');
           const valorFinalDia = dadosLoja[loja][dataFormatada];
           
-          let saldoInicialCalc = (index === 0) ? 0 : saldoAnterior;
           let depositoLancado = depositos.filter(d => d.loja === loja && d.data === dataFormatada).reduce((s,d) => s + d.valor, 0);
-          let saldoFinalCalc = valorFinalDia - depositoLancado;
           
           const chaveEdit = `${loja}_${dataFormatada}`;
           const edit = edicoesCaixa[chaveEdit] || {};
           
-          const saldoInicialExib = edit.ini !== undefined && edit.ini !== '' ? N(edit.ini) : saldoInicialCalc;
-          const saldoFinalExib = edit.fim !== undefined && edit.fim !== '' ? N(edit.fim) : saldoFinalCalc;
+          // Saldo inicial efetivo (editado ou calculado)
+          const saldoInicialExib = (edit.ini !== undefined && edit.ini !== '') ? N(edit.ini) : ((index === 0) ? 0 : saldoAnterior);
+          
+          // CORREÇÃO: a entrada do dia usa o saldo inicial EDITADO
+          const entradaDia = valorFinalDia - saldoInicialExib;
+          
+          // Saldo final efetivo
+          let saldoFinalExib;
+          if(edit.fim !== undefined && edit.fim !== '') {
+              saldoFinalExib = N(edit.fim);
+          } else {
+              saldoFinalExib = valorFinalDia - depositoLancado;
+          }
           
           saldoAnterior = saldoFinalExib;
 
@@ -538,7 +677,7 @@ function renderFluxo(){
               html += `<tr>
                   <td>${esc(dataStr)}</td><td>${esc(loja)}</td>
                   <td>${brl(saldoInicialExib)} ${edit.ini !== undefined && edit.ini !== '' ? '<span class="tag ed">Editado</span>' : ''}</td>
-                  <td class="${valorFinalDia - saldoInicialCalc >= 0 ? 'ok' : 'ba'}">${valorFinalDia - saldoInicialCalc > 0 ? '+ '+brl(valorFinalDia - saldoInicialCalc) : brl(valorFinalDia - saldoInicialCalc)}</td>
+                  <td class="${entradaDia >= 0 ? 'ok' : 'ba'}">${entradaDia > 0 ? '+ '+brl(entradaDia) : (entradaDia < 0 ? brl(entradaDia) : '—')}</td>
                   <td class="ba">${depositoLancado > 0 ? '- '+brl(depositoLancado) : '—'}</td>
                   <td><b>${brl(saldoFinalExib)}</b> ${edit.fim !== undefined && edit.fim !== '' ? '<span class="tag ed">Editado</span>' : ''}</td>
                   <td>
@@ -568,7 +707,8 @@ function salvarEdicaoCaixa() {
     if(ini === '' && fim === '') delete edicoesCaixa[chave];
     else edicoesCaixa[chave] = { ini, fim };
     persist('edicoes_caixa', edicoesCaixa);
-    $('#dlgEditarCaixa').close(); renderFluxo();
+    $('#dlgEditarCaixa').close();
+    renderFluxo(); // re-renderiza: entrada do dia já vai refletir o saldo inicial editado
 }
 
 function abrirModalDeposito(loja, dataYMD) {
@@ -582,13 +722,54 @@ function salvarDeposito() {
     depositos.push({ loja, data, valor }); persist('depositos_caixa', depositos); $('#dlgDeposito').close(); renderFluxo(); 
 }
 
+/* ===== ALERTAS DE DEPÓSITO ===== */
+// Mensagem padrão WhatsApp
+function montarMensagemDeposito(loja, dia, valorDep, saldoDeixar){
+    return `Olá! 👋 Segue solicitação de depósito do caixa:\n\n` +
+           `*Loja:* ${loja}\n` +
+           `*Data do caixa:* ${dmyDe(dia)}\n` +
+           `*Valor a depositar:* ${brl(valorDep)}\n` +
+           `*Saldo que deve permanecer no cofre:* ${brl(saldoDeixar)}\n\n` +
+           `O valor do depósito é em múltiplos de R$ 50,00 e o saldo restante fica "quebrado" conforme padrão.\n\n` +
+           `Por favor, realize o depósito e confirme. ✅`;
+}
+function enviarWhatsDeposito(loja, dia, valorDep){
+    // recalcula sobra
+    const { saldo } = saldoAtualLoja(loja);
+    const sobra = +(saldo - valorDep).toFixed(2);
+    const texto = montarMensagemDeposito(loja, dia, valorDep, sobra);
+    const url = 'https://wa.me/?text=' + encodeURIComponent(texto);
+    window.open(url, '_blank');
+}
+function marcarDepositoFeito(loja, dia, inputId){
+    const valor = N(document.getElementById(inputId)?.value);
+    if(valor <= 0) return alert('Informe o valor do depósito realizado.');
+    // Lança o depósito automaticamente
+    depositos.push({ loja, data: dia, valor });
+    persist('depositos_caixa', depositos);
+    // Marca alerta como feito (mantém registro)
+    const chave = `${loja}_${dia}`;
+    alertasDeposito[chave] = { ...(alertasDeposito[chave]||{}), status: 'feito', valorSugerido: valor, dataOriginal: dia };
+    persist('alertas_deposito', alertasDeposito);
+    msg(`✅ Depósito de ${brl(valor)} lançado para ${loja} (${dmyDe(dia)}).`);
+    renderFluxo();
+}
+function marcarDepositoNaoFeito(loja, dia){
+    // Marca como adiado — o alerta vai aparecer no dia mais recente da loja (não no dia antigo)
+    // Guardamos apenas que o alerta do dia X foi adiado; o cálculo de alertas sempre usa o dia mais recente
+    const chave = `${loja}_${dia}`;
+    alertasDeposito[chave] = { ...(alertasDeposito[chave]||{}), status: 'adiado', dataOriginal: dia };
+    persist('alertas_deposito', alertasDeposito);
+    msg(`⏭ Alerta de ${loja} adiado. O alerta vai continuar aparecendo no caixa mais recente até o depósito ser feito.`);
+    renderFluxo();
+}
+
 /* ===== PAINEL FINANCEIRO ===== */
 let dimoChaveTemp = '';
 let finTempData = '';
 let finTempValor = 0;
 
 function renderFinanceiras() {
-    // Preenche filtros se estiverem vazios
     if($('#finFiltroLoja').options.length <= 1) {
         $('#finFiltroLoja').innerHTML = '<option value="">Todas as Lojas</option>' + lojasNomes.map(l => `<option value="${l}">${l}</option>`).join('');
         const hoje = new Date();
@@ -609,7 +790,6 @@ function renderFinanceiras() {
 
     const processar = (data, financeira, valor, chaveVenda, manualId) => {
         const meta = metasFin[chaveVenda] || {};
-        // Competência: usa a meta definida, se não, usa o mês da data de recebimento
         const competencia = meta.mesRef || (ymdDe(data) ? ymdDe(data).slice(0, 7) : '');
         
         if(mesRef && competencia !== mesRef) return;
@@ -716,7 +896,6 @@ function abrirVincularDimo(chave, data, valor) {
     let options = '<option value="">Selecione...</option>' + lojasNomes.map(l => `<option value="${l}">${l}</option>`).join('');
     $('#vdLoja').innerHTML = options;
     
-    // Preenche o mês de referência se já existir, ou usa o mês da data
     const meta = metasFin[chave] || {};
     $('#vdMesRef').value = meta.mesRef || (ymdDe(data) ? ymdDe(data).slice(0,7) : new Date().toISOString().slice(0,7));
     if(meta.loja) $('#vdLoja').value = meta.loja;
@@ -786,6 +965,7 @@ function abrirRecebimento(){
 function salvarRecebimento(){
     const data = $('#rcData').value, mesRef = $('#rcMesRef').value, financeira = $('#rcFin').value, valor = N($('#rcValor').value), loja = $('#rcLoja').value;
     if(!data || !mesRef || valor <= 0) return alert('Preencha a data, mês e valor.');
+    // Duplicidade só vale para planilhas (aba 6), não para lançamentos manuais — NÃO bloqueia aqui
     const id = 'm' + Date.now();
     recebManuais.push({ id, data, financeira, valor });
     persist('recebimentos_manuais', recebManuais);
@@ -801,13 +981,14 @@ function salvarRecebimento(){
     if(financeira === 'PARCELEX') abrirVendasParc(chave, dmyDe(data), valor);
 }
 function removerRecebimento(id){
-    if(!confirm('Excluir este recebimento lançado manualmente?')) return;
+    if(!confirm('Excluir este recebimento lançado manualmente? Use isto se achar que está duplicado.')) return;
     recebManuais = recebManuais.filter(m => m.id !== id); persist('recebimentos_manuais', recebManuais);
     const k = 'm_' + id;
     if(vendasDimo[k] !== undefined){ delete vendasDimo[k]; persist('vendas_dimo', vendasDimo); }
     if(vendasParcelex[k] !== undefined){ delete vendasParcelex[k]; persist('vendas_parcelex', vendasParcelex); }
     if(metasFin[k] !== undefined){ delete metasFin[k]; persist('metas_financeiras', metasFin); }
     renderFinanceiras();
+    msg('🗑 Recebimento removido.');
 }
 
 /* ===== CONTROLE GERAL ===== */
