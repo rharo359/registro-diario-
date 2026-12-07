@@ -102,6 +102,18 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 </style>
 </head>
 <body>
+
+<!-- TELA DE LOGIN (Supabase Auth) -->
+<div id="login" class="hide" style="position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:99">
+  <div class="card" style="width:min(360px,92vw)">
+    <h2>Entrar</h2>
+    <input type="email" id="lgEmail" placeholder="E-mail">
+    <input type="password" id="lgSenha" placeholder="Senha">
+    <button class="pri" style="width:100%" onclick="fazerLogin()">Entrar</button>
+    <div id="lgErro" style="color:var(--ba);margin-top:8px;font-size:13px"></div>
+  </div>
+</div>
+
 <header>
   <h1>📊 Gestão Financeira</h1>
   <div class="periodo">
@@ -119,6 +131,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
   <button id="bDias" onclick="abrirDias()">🗓 Dias lançados</button>
   <button id="bSave" class="hide" disabled>☁ Salvar na nuvem</button>
   <button id="bCfg" title="Configurar Supabase">⚙</button>
+  <button id="bSair" onclick="sair()" title="Sair">⏻ Sair</button>
   <input type="file" id="file" accept=".xlsx,.xls" class="hide" multiple>
 </header>
 
@@ -466,8 +479,8 @@ function avisoPeriodo(aba){
 }
 
 // ===== SUPABASE =====
-const SUPABASE_URL = 'https://wvixbelwuynjcixlwgkc.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_-ai_MLRvUSNBvLnFRkDNpg_QkBg6xMr'; 
+const SUPABASE_URL = 'https://lcwoikdvztrouvxiabqo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_kgmFjTo2HtADaR09YuwocQ_qNVojCF6';
 
 let sb = null, user = { id: 'admin', email: 'admin@local' }, currentAba = 'visao', carregadoPara = 'admin';
 
@@ -1270,18 +1283,33 @@ $('#dtDe').value = $('#dtAte').value = localYMD();
 ['dragleave','drop'].forEach(e=>document.addEventListener(e,x=>{x.preventDefault();$('#drop').classList.remove('hot')}));
 document.addEventListener('drop',e=>importFile(e.dataTransfer.files));
 
+// ===== LOGIN =====
 async function conectarBanco() {
     if(!window.supabase) { setTimeout(conectarBanco, 1000); return; }
-    msg('☁ Conectando ao banco de dados...');
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const { data: { session } } = await sb.auth.getSession();
+    if(session) return entrarNoApp();
+    $('#login').classList.remove('hide');
+}
+async function entrarNoApp(){
+    $('#login').classList.add('hide');
+    msg('☁ Conectando ao banco de dados...');
     await loadCloud(true);
     msg('✅ Conectado.');
 }
+async function fazerLogin(){
+    $('#lgErro').textContent = '';
+    const { error } = await sb.auth.signInWithPassword({ email: $('#lgEmail').value.trim(), password: $('#lgSenha').value });
+    if(error){ $('#lgErro').textContent = 'E-mail ou senha inválidos.'; return; }
+    entrarNoApp();
+}
+async function sair(){ await sb.auth.signOut(); location.reload(); }
 conectarBanco();
 
-const refrescar = () => { if(!document.hidden && !$('dialog[open]')) loadCloud(true); };
+// Sincronização a cada 5 minutos, só depois do login
+const refrescar = () => { if(sb && !document.hidden && !$('dialog[open]') && $('#login').classList.contains('hide')) loadCloud(true); };
 document.addEventListener('visibilitychange', refrescar);
-setInterval(refrescar, 60000);
+setInterval(refrescar, 300000);
 </script>
 </body>
 </html>
