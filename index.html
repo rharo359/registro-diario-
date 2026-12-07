@@ -892,7 +892,7 @@ function renderFinanceiras() {
     let linhasTabela = '';
     lancamentos.forEach(l => {
         if(l.financeira === 'DIMO') {
-            let colLoja = l.loja ? `<span class="tag s">${esc(l.loja)}</span>` : `<button onclick="abrirVincularDimo('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px; border: 1px dashed var(--ac); color:var(--ac); background:transparent;">+ Adicionar Loja</button>`;
+            let colLoja = l.loja ? `<span class="tag s">${esc(l.loja)}</span>` : `<button onclick="abrirVincularDimo('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px; border:1px dashed var(--ac); color:var(--ac); background:transparent;">+ Adicionar Loja</button>`;
             linhasTabela += `<tr><td>${esc(l.data)}</td><td>${colLoja}</td><td>${esc(l.financeira)}</td><td class="ok">${brl(l.valor)}</td><td>1 Venda</td><td>${l.manualId ? btnManual(l.manualId) : '<span class="tag s">Automático</span>'}</td></tr>`;
         } else {
             linhasTabela += `<tr><td>${esc(l.data)}</td><td>Múltiplas</td><td>${esc(l.financeira)}</td><td class="ok">${brl(l.valor)}</td><td><b>${l.qtd > 0 ? l.qtd : '—'}</b></td><td><button onclick="abrirVendasParc('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px;">Informar</button>${l.manualId ? ' ' + btnManual(l.manualId) : ''}</td></tr>`;
@@ -1207,7 +1207,7 @@ async function importFile(files){
     await loadCloud(true);
     const base = {}; if(D) for(const k in D.tabs) base[k] = D.tabs[k].slice();
     const existentes = new Set(diasNosDados(base));
-    const adicionados = [], bloqueados = [], erros = [];
+    const adicionados = [], erros = [];
     let linhasNovas = 0;
 
     for(const f of files){
@@ -1218,8 +1218,6 @@ async function importFile(files){
 
         const cols = {}, diasArq = new Set();
         for(const n in tabs){ cols[n] = colunaData(tabs[n]); if(cols[n]>=0) tabs[n].slice(1).forEach(r=>{const d=ymdDe(r[cols[n]]); if(d) diasArq.add(d)}); }
-        const diasBloq = [...diasArq].filter(d=>existentes.has(d));
-        const diasNovos = [...diasArq].filter(d=>!existentes.has(d));
         const diaUnico = diasArq.size===1 ? [...diasArq][0] : '';
         let addArq = 0;
 
@@ -1229,9 +1227,14 @@ async function importFile(files){
           const jaTem = new Set((base[n]||[]).map(r => JSON.stringify(r)));
           let novas;
           if(col>=0){
-            novas = dados.filter(r => { const d = ymdDe(r[col]); if(d) return !existentes.has(d); return !temTotal(r) && !jaTem.has(JSON.stringify(r)); });
+            // Não bloqueia mais por dia já existente; só evita linhas idênticas e linhas de total
+            novas = dados.filter(r => {
+              if(temTotal(r)) return false;
+              return !jaTem.has(JSON.stringify(r));
+            });
           } else if(diaUnico){
-            novas = existentes.has(diaUnico) ? [] : dados.map(r => r.concat([TAG + diaUnico]));
+            // Não bloqueia mais por dia já existente; só evita linhas idênticas
+            novas = dados.filter(r => !jaTem.has(JSON.stringify(r))).map(r => r.concat([TAG + diaUnico]));
           } else {
             novas = dados.filter(r => !jaTem.has(JSON.stringify(r)));
           }
@@ -1239,8 +1242,7 @@ async function importFile(files){
           addArq += novas.length;
         }
         linhasNovas += addArq;
-        if(addArq>0){ diasNovos.forEach(d=>{existentes.add(d); adicionados.push(d)}); }
-        diasBloq.forEach(d=>{ if(!bloqueados.includes(d)) bloqueados.push(d) });
+        diasArq.forEach(d=>{existentes.add(d); adicionados.push(d)});
       } catch(e) { erros.push(f.name + ': ' + e.message); }
     }
 
@@ -1254,7 +1256,6 @@ async function importFile(files){
       const ok = await save();
       texto = ok ? `✅ Dia(s) salvo(s): ${fmt(adicionados)||'ok'}.` : '⚠ Entrou na tela, mas falhou na nuvem.';
     }
-    if(bloqueados.length) texto += (texto?' ':'') + `⛔ Já lançado: ${fmt(bloqueados)}.`;
     if(erros.length) texto += (texto?' ':'') + '⚠ ' + erros.join(' | ');
     msg(texto || 'Nada novo.');
   } finally { importando = false; }
