@@ -140,7 +140,7 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
   <button id="navControle" onclick="mudarAba('controle')">📊 Controle Geral</button>
   <button id="navVisao" class="active" onclick="mudarAba('visao')">Visão Geral (Planilha)</button>
   <button id="navFluxo" onclick="mudarAba('fluxo')">Fluxo de Caixa & Depósitos</button>
-  <button id="navPix" onclick="mudarAba('pix')">Controle PIX Chave</button>
+  <button id="navPix" onclick="mudarAba('pix')">Lançamentos Manuais</button>
 </nav>
 
 <main>
@@ -284,16 +284,26 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
     </div>
   </div>
 
-  <!-- ABA CONTROLE PIX -->
+  <!-- ABA LANÇAMENTOS MANUAIS (PIX chave / Crédito / Débito) -->
   <div id="abaPix" class="hide">
     <div class="card">
-      <h2>💠 Controle de PIX por Chave</h2>
+      <h2>💠 Lançamentos manuais (PIX chave / Crédito / Débito)</h2>
+      <p style="font-size:12px;color:var(--mu);margin-top:0">
+        Valores recebidos fora da maquininha. Eles somam ao valor da máquina na Visão Geral antes de comparar com o sistema.
+      </p>
       <div style="background:var(--bg); padding:15px; border-radius:8px; margin-bottom:20px; display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
         <div style="flex:1;min-width:120px;"><label>Loja</label><select id="pixLoja"></select></div>
+        <div style="flex:1;min-width:130px;"><label>Modalidade</label>
+          <select id="pixMod" onchange="ajustarFormPix()">
+            <option value="PIX">PIX (chave)</option>
+            <option value="CREDITO">Crédito</option>
+            <option value="DEBITO">Débito</option>
+          </select>
+        </div>
         <div style="flex:1;min-width:120px;"><label>Data da Venda</label><input type="date" id="pixDataVenda"></div>
-        <div style="flex:1;min-width:150px;"><label>Data/Hora do PIX</label><input type="datetime-local" id="pixDataHora"></div>
-        <div style="flex:1;min-width:100px;"><label>Valor (R$)</label><input type="number" id="pixValor" step="0.01"></div>
-        <button class="pri" onclick="salvarPix()" style="height:38px;">Lançar PIX</button>
+        <div id="pixDataHoraBox" style="flex:1;min-width:150px;"><label>Data/Hora do PIX</label><input type="datetime-local" id="pixDataHora"></div>
+        <div style="flex:1;min-width:100px;"><label>Valor (R$)</label><input type="number" id="pixValor" step="0.01" min="0"></div>
+        <button class="pri" onclick="salvarPix()" style="height:38px;">Lançar</button>
       </div>
       <div class="wrap" id="tPixHistorico"></div>
     </div>
@@ -1063,6 +1073,15 @@ function abrirDetalheLoja(nome) {
 }
 
 /* ===== VISÃO GERAL ===== */
+const MOD_LABEL = { PIX: 'PIX chave', CREDITO: 'Crédito', DEBITO: 'Débito' };
+
+// Soma os lançamentos manuais de uma loja/dia/modalidade
+function valorManual(loja, dia, mod){
+    return listaPix
+        .filter(p => p && p.loja === loja && p.dataVenda === dia && (p.modalidade || 'PIX') === mod)
+        .reduce((s, p) => s + (+p.valor || 0), 0);
+}
+
 function renderVisao(){
   if(!D) return;
   
@@ -1074,49 +1093,59 @@ function renderVisao(){
 
   const t3=B(3).filter(r=>r[0]!==''&&noPeriodo(ymdDe(r[1]))),t1=B(1).filter(r=>noPeriodo(ymdDe(r[0]))),t5=B(5).filter(r=>noPeriodo(ymdDe(r[0])));
   const t2=B(2).filter(r=>!String(r[0]).startsWith('>>')).filter(r=>{const d=diaDaLinha(r,-1);return d?noPeriodo(d):semLimite()});
-  
+
   const totalBruto = t3.reduce((s,r)=>s+N(r[6]),0), totalLiq = t3.reduce((s,r)=>s+N(r[7]),0), totalTaxa = t3.reduce((s,r)=>s+N(r[8]),0);
-  
+
   $('#tControle').innerHTML = table(['Indicador', 'Valor'], [ ['Total Bruto', brl(totalBruto)], ['Total Líquido', brl(totalLiq)], ['Total de Taxas', brl(totalTaxa)], ['Transações', t3.length] ], (r,i) => i===0 ? esc(r[0]) : r[1]);
   $('#tPlano').innerHTML = table(['Modalidade', 'Total Bruto'], [...new Set(t3.map(r=>r[4]))].map(m => [m, t3.filter(r=>r[4]===m).reduce((s,r)=>s+N(r[6]),0)]), (r,i) => i===0 ? esc(r[0]) : brl(r[1]));
-  
+
   const dm=t1.reduce((s,r)=>s+Math.abs(N(r[4]))+Math.abs(N(r[7]))+Math.abs(N(r[10])),0), dep=t5.filter(r=>r[2]==='SIM'),depV=dep.reduce((s,r)=>s+N(r[3]),0);
   $('#kpis').innerHTML=[['Bruto vendido',brl(totalBruto),t3.length+' transações'],['Líquido a receber',brl(totalLiq),''],['Taxas retidas',brl(totalTaxa),(totalBruto?totalTaxa/totalBruto*100:0).toFixed(2).replace('.',',')+'% do bruto'],['Divergência máq. × sist.',brl(dm),t1.filter(r=>[4,7,10].some(i=>Math.abs(N(r[i]))>=.005)).length+' loja(s)'],['Total a Depositar',brl(depV),dep.length+' loja(s)']].map(k=>`<div class="card kpi"><small>${k[0]}</small><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
-  
+
   const lojas=[...new Set(t3.map(r=>r[0]))].sort(),mods=[...new Set(t3.map(r=>r[4]))];
   chart('#c1',{type:'bar',data:{labels:lojas,datasets:mods.map((m,i)=>({label:m,backgroundColor:COL[i%6],data:lojas.map(l=>t3.filter(r=>r[0]===l&&r[4]===m).reduce((s,r)=>s+N(r[6]),0))}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}});
   chart('#c2',{type:'doughnut',data:{labels:mods,datasets:[{backgroundColor:COL,data:mods.map(m=>t3.filter(r=>r[4]===m).reduce((s,r)=>s+N(r[6]),0))}]}});
-  
+
   let filtradosT1 = t1;
   if(lojaSel) filtradosT1 = t1.filter(r => r[1] === lojaSel);
 
   let cCred = 0, cDeb = 0, cPix = 0;
-
   let htmlT1 = '';
+
   filtradosT1.forEach(r => {
       const dYMD = String(r[0]).split('/').reverse().join('-');
-      const chaveObs = `${r[1]}_${dYMD}`;
+      const loja = r[1];
+      const chaveObs = `${loja}_${dYMD}`;
       const txtObs = obsMaq[chaveObs] || '';
-      
-      const difCred = N(r[4]);
-      const difDeb = N(r[7]);
-      let difPix = N(r[10]);
-      
-      if(Math.abs(difPix) > 0.01) { 
-          const pixDaLoja = listaPix.filter(p => p.loja === r[1] && p.dataVenda === dYMD); 
-          const totalPixAbatido = pixDaLoja.reduce((s,p) => s + p.valor, 0); 
-          if(totalPixAbatido > 0 && difPix < 0) difPix += totalPixAbatido; 
-      }
+
+      // Valores da planilha (máquina x sistema)
+      const credMaq = N(r[2]),  credSist = N(r[3]);
+      const debMaq  = N(r[5]),  debSist  = N(r[6]);
+      const pixMaq  = N(r[8]),  pixSist  = N(r[9]);
+
+      // Lançamentos feitos fora da máquina (PIX chave, crédito, débito) somam ao lado da máquina
+      const mCred = valorManual(loja, dYMD, 'CREDITO');
+      const mDeb  = valorManual(loja, dYMD, 'DEBITO');
+      const mPix  = valorManual(loja, dYMD, 'PIX');
+
+      // Diferença = (máquina + lançamentos manuais) − sistema. Positivo = máquina acima do sistema.
+      const difCred = (credMaq + mCred) - credSist;
+      const difDeb  = (debMaq  + mDeb)  - debSist;
+      const difPix  = (pixMaq  + mPix)  - pixSist;
 
       cCred += difCred; cDeb += difDeb; cPix += difPix;
 
+      const tipCred = `title="Máq ${brl(credMaq)} + manual ${brl(mCred)} − sist ${brl(credSist)}"`;
+      const tipDeb  = `title="Máq ${brl(debMaq)} + manual ${brl(mDeb)} − sist ${brl(debSist)}"`;
+      const tipPix  = `title="Máq ${brl(pixMaq)} + manual ${brl(mPix)} − sist ${brl(pixSist)}"`;
+
       htmlT1 += `<tr>
         <td>${esc(r[0])}</td>
-        <td>${esc(r[1])}</td>
-        <td>${brl(r[2])}</td><td>${brl(r[3])}</td><td>${dif(r[4])}</td>
-        <td>${brl(r[5])}</td><td>${brl(r[6])}</td><td>${dif(r[7])}</td>
-        <td>${brl(r[8])}</td><td>${brl(r[9])}</td><td>${dif(difPix)}</td>
-        <td><input type="text" class="obs-input" value="${esc(txtObs)}" placeholder="Obs..." onblur="salvarObsMaq('${r[1]}', '${dYMD}', this.value)"></td>
+        <td>${esc(loja)}</td>
+        <td>${brl(credMaq)}</td><td>${brl(credSist)}</td><td ${tipCred}>${dif(difCred)}</td>
+        <td>${brl(debMaq)}</td><td>${brl(debSist)}</td><td ${tipDeb}>${dif(difDeb)}</td>
+        <td>${brl(pixMaq)}</td><td>${brl(pixSist)}</td><td ${tipPix}>${dif(difPix)}</td>
+        <td><input type="text" class="obs-input" value="${esc(txtObs)}" placeholder="Obs..." onblur="salvarObsMaq('${esc(loja)}', '${dYMD}', this.value)"></td>
       </tr>`;
   });
 
@@ -1138,25 +1167,80 @@ function salvarObsMaq(loja, data, texto) {
     persist('obs_maquininha', obsMaq);
 }
 
-/* ===== PIX ===== */
-function renderPix() {
-    const t5 = B(5); const lojas = [...new Set(t5.map(r => r[1]))].sort();
-    const sel = $('#pixLoja'); if(sel.options.length === 0) sel.innerHTML = lojas.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
-    let html = '<table><tr><th>Data da Venda</th><th>Data / Hora do PIX</th><th>Loja</th><th>Valor do PIX</th><th>Ação</th></tr>';
-    if(listaPix.length === 0) html += '<tr><td colspan="5" style="text-align:center;color:#999;">Nenhum PIX lançado.</td></tr>';
-    else { const validos = listaPix.filter(p => p && p.dataHora && p.dataVenda); const sorted = [...validos].sort((a,b) => new Date(b.dataHora) - new Date(a.dataHora)); sorted.forEach(p => { const dataHoraFmt = new Date(p.dataHora).toLocaleString('pt-BR'); const dataVendaFmt = p.dataVenda.split('-').reverse().join('/'); html += `<tr><td>${esc(dataVendaFmt)}</td><td>${esc(dataHoraFmt)}</td><td>${esc(p.loja)}</td><td class="ok">+ ${brl(p.valor)}</td><td><button onclick="removerPix(${p.id})" style="color:var(--ba);padding:2px 8px;font-size:11px;background:transparent;border:none;cursor:pointer;">Excluir</button></td></tr>`; }); }
-    html += '</table>'; $('#tPixHistorico').innerHTML = html;
+/* ===== LANÇAMENTOS MANUAIS (PIX chave / Crédito / Débito) ===== */
+function ajustarFormPix(){
+    $('#pixDataHoraBox').classList.toggle('hide', $('#pixMod').value !== 'PIX');
 }
+
+function renderPix() {
+    const t5 = B(5);
+    const lojas = [...new Set(t5.map(r => r[1]))].filter(Boolean).sort();
+    const sel = $('#pixLoja');
+    if(sel.options.length === 0) sel.innerHTML = lojas.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+    ajustarFormPix();
+
+    let html = '<table><tr><th>Data da Venda</th><th>Modalidade</th><th>Data/Hora (PIX)</th><th>Loja</th><th>Valor</th><th>Ação</th></tr>';
+    if(listaPix.length === 0) html += '<tr><td colspan="6" style="text-align:center;color:#999;">Nenhum lançamento.</td></tr>';
+    else {
+        [...listaPix]
+            .filter(p => p && p.dataVenda)
+            .sort((a,b) => b.dataVenda.localeCompare(a.dataVenda) || (b.id - a.id))
+            .forEach(p => {
+                const mod = p.modalidade || 'PIX';
+                const hora = p.dataHora ? new Date(p.dataHora).toLocaleString('pt-BR') : '—';
+                html += `<tr>
+                    <td>${esc(p.dataVenda.split('-').reverse().join('/'))}</td>
+                    <td><span class="tag ${mod==='PIX'?'ed':'s'}">${esc(MOD_LABEL[mod] || mod)}</span></td>
+                    <td>${esc(mod==='PIX' ? hora : '—')}</td>
+                    <td>${esc(p.loja)}</td>
+                    <td class="ok">+ ${brl(p.valor)}</td>
+                    <td><button onclick="removerPix(${p.id})" style="color:var(--ba);padding:2px 8px;font-size:11px;background:transparent;border:none;cursor:pointer;">Excluir</button></td>
+                </tr>`;
+            });
+    }
+    html += '</table>';
+    $('#tPixHistorico').innerHTML = html;
+}
+
 function salvarPix() {
     try {
-        const loja = $('#pixLoja').value; const dataVenda = $('#pixDataVenda').value; const dataHora = $('#pixDataHora').value; const valorStr = $('#pixValor').value;
-        if(!loja || !dataVenda || !dataHora || !valorStr) return alert('⚠️ Preencha todos os campos.');
-        const valor = parseFloat(valorStr); if(isNaN(valor) || valor <= 0) return alert('⚠️ Digite um valor maior que zero.');
-        const dataMinuto = String(dataHora).substring(0, 16); const existe = listaPix.some(p => p && p.dataHora && String(p.dataHora).startsWith(dataMinuto) && p.valor === valor && p.loja === loja); if(existe) return alert('⚠️ Já existe um PIX com esse minuto e valor para esta loja.');
-        listaPix.push({ id: Date.now(), loja, dataVenda, dataHora, valor }); persist('lista_pix', listaPix); $('#pixValor').value = ''; renderPix(); msg('✅ PIX lançado!');
-    } catch (error) { alert('Erro ao salvar o PIX: ' + error.message); }
+        const mod = $('#pixMod').value;
+        const loja = $('#pixLoja').value;
+        const dataVenda = $('#pixDataVenda').value;
+        const dataHora = $('#pixDataHora').value;
+        const valorStr = $('#pixValor').value;
+
+        if(!loja || !dataVenda || !valorStr || (mod === 'PIX' && !dataHora))
+            return alert('⚠️ Preencha todos os campos.');
+
+        const valor = parseFloat(valorStr);
+        if(isNaN(valor) || valor <= 0) return alert('⚠️ Digite um valor maior que zero.');
+
+        if(mod === 'PIX') {
+            const dataMinuto = dataHora.substring(0, 16);
+            const existe = listaPix.some(p => p && (p.modalidade || 'PIX') === 'PIX' && p.loja === loja
+                && String(p.dataHora).startsWith(dataMinuto) && p.valor === valor);
+            if(existe) return alert('⚠️ Já existe um PIX com esse minuto e valor para esta loja.');
+        }
+
+        listaPix.push({
+            id: Date.now(),
+            modalidade: mod,
+            loja,
+            dataVenda,
+            dataHora: mod === 'PIX' ? dataHora : '',
+            valor
+        });
+        persist('lista_pix', listaPix);
+        $('#pixValor').value = '';
+        renderPix();
+        msg('✅ Lançamento salvo! Confira a diferença na Visão Geral.');
+    } catch (error) {
+        alert('Erro ao salvar: ' + error.message);
+    }
 }
-function removerPix(id) { if(!confirm('Excluir este PIX?')) return; listaPix = listaPix.filter(p => p.id !== id); persist('lista_pix', listaPix); renderPix(); }
+
+function removerPix(id) { if(!confirm('Excluir este lançamento?')) return; listaPix = listaPix.filter(p => p.id !== id); persist('lista_pix', listaPix); renderPix(); }
 
 /* ===== DIAS LANÇADOS ===== */
 function resumoDias(){
