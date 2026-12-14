@@ -306,9 +306,12 @@ dialog::backdrop{background:rgba(9,12,18,.55);backdrop-filter:blur(3px)}
                 <h2>Maquininha × Sistema</h2>
                 <p class="sub-t">Compara o que a maquininha registrou com o que foi lançado no sistema. Os PIX recebidos direto na chave entram somados à maquininha.</p>
             </div>
-            <select id="filtroLojaMaq" onchange="renderVisao()" style="width:200px;margin:0;">
-                <option value="">Todas as Lojas</option>
-            </select>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select id="filtroLojaMaq" onchange="renderVisao()" style="width:200px;margin:0;">
+                    <option value="">Todas as Lojas</option>
+                </select>
+                <button class="pri" onclick="gerarRelatorio()">📄 Gerar relatório</button>
+            </div>
         </div>
 
         <div class="legenda">
@@ -1391,6 +1394,143 @@ function removerPixDetalhe(id, loja, dia){
     persist('lista_pix', listaPix);
     renderVisao();
     renderDetalhePix(loja, dia);
+}
+
+/* ===== RELATÓRIO DETALHADO ===== */
+function gerarRelatorio(){
+    if(!D) return alert('Carregue a planilha primeiro.');
+
+    const lojaSel = $('#filtroLojaMaq').value;
+    const t1 = B(1).filter(r => noPeriodo(ymdDe(r[0])) && (!lojaSel || r[1] === lojaSel));
+
+    if(!t1.length) return alert('Nenhum dado no período selecionado.');
+
+    // Agrupa por dia e loja, em ordem cronológica
+    const linhas = t1
+        .map(r => ({
+            ymd: ymdDe(r[0]),
+            loja: r[1],
+            credMaq: N(r[2]), credSist: N(r[3]),
+            debMaq: N(r[5]), debSist: N(r[6]),
+            pixMaq: N(r[8]), pixSist: N(r[9])
+        }))
+        .sort((a, b) => a.ymd.localeCompare(b.ymd) || a.loja.localeCompare(b.loja));
+
+    const periodo = semLimite() ? 'Todo o período' : periodoTexto();
+    const geradoEm = new Date().toLocaleString('pt-BR');
+
+    let totCred = 0, totDeb = 0, totPix = 0, totPixChave = 0, totCredMan = 0, totDebMan = 0;
+    let totCredSist = 0, totDebSist = 0, totPixSist = 0, totCredMaq = 0, totDebMaq = 0, totPixMaq = 0;
+
+    const blocos = linhas.map(l => {
+        const mCred = valorManual(l.loja, l.ymd, 'CREDITO');
+        const mDeb  = valorManual(l.loja, l.ymd, 'DEBITO');
+        const mPix  = valorManual(l.loja, l.ymd, 'PIX');
+
+        const difCred = (l.credMaq + mCred) - l.credSist;
+        const difDeb  = (l.debMaq + mDeb) - l.debSist;
+        const difPix  = (l.pixMaq + mPix) - l.pixSist;
+
+        totCredMaq += l.credMaq; totDebMaq += l.debMaq; totPixMaq += l.pixMaq;
+        totCredSist += l.credSist; totDebSist += l.debSist; totPixSist += l.pixSist;
+        totCredMan += mCred; totDebMan += mDeb; totPixChave += mPix;
+        totCred += difCred; totDeb += difDeb; totPix += difPix;
+
+        const transacoes = listaPix
+            .filter(p => p && p.loja === l.loja && p.dataVenda === l.ymd && (p.modalidade || 'PIX') === 'PIX')
+            .sort((a, b) => String(a.dataHora).localeCompare(String(b.dataHora)));
+
+        const detalhePix = transacoes.length ? `
+            <table class="det">
+                <thead><tr><th>Recebido em</th><th>Hora</th><th>Ref. venda</th><th class="r">Valor</th></tr></thead>
+                <tbody>${transacoes.map(p => {
+                    const d = p.dataHora ? new Date(p.dataHora) : null;
+                    return `<tr>
+                        <td>${d ? d.toLocaleDateString('pt-BR') : '—'}</td>
+                        <td>${d ? d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+                        <td>${dmyDe(p.dataVenda)}</td>
+                        <td class="r">${brl(p.valor)}</td>
+                    </tr>`;
+                }).join('')}</tbody>
+            </table>` : '';
+
+        return `
+        <section class="dia">
+            <header class="dia-h">
+                <div><strong>${dmyDe(l.ymd)}</strong> · ${esc(l.loja)}</div>
+            </header>
+            <table class="res">
+                <thead>
+                    <tr><th>Modalidade</th><th class="r">Máquina</th><th class="r">Chave (manual)</th><th class="r">Total</th><th class="r">Sistema</th><th class="r">Diferença</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Crédito</td><td class="r">${brl(l.credMaq)}</td><td class="r">${brl(mCred)}</td><td class="r">${brl(l.credMaq+mCred)}</td><td class="r">${brl(l.credSist)}</td><td class="r">${st(difCred)}</td></tr>
+                    <tr><td>Débito</td><td class="r">${brl(l.debMaq)}</td><td class="r">${brl(mDeb)}</td><td class="r">${brl(l.debMaq+mDeb)}</td><td class="r">${brl(l.debSist)}</td><td class="r">${st(difDeb)}</td></tr>
+                    <tr><td>PIX</td><td class="r">${brl(l.pixMaq)}</td><td class="r">${brl(mPix)}</td><td class="r">${brl(l.pixMaq+mPix)}</td><td class="r">${brl(l.pixSist)}</td><td class="r">${st(difPix)}</td></tr>
+                </tbody>
+            </table>
+            ${detalhePix ? `<div class="sub-h">PIX recebido direto na chave</div>${detalhePix}` : ''}
+        </section>`;
+    }).join('');
+
+    const resumo = `
+        <table class="res">
+            <thead>
+                <tr><th>Modalidade</th><th class="r">Máquina</th><th class="r">Chave (manual)</th><th class="r">Sistema</th><th class="r">Diferença acumulada</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Crédito</td><td class="r">${brl(totCredMaq)}</td><td class="r">${brl(totCredMan)}</td><td class="r">${brl(totCredSist)}</td><td class="r">${st(totCred)}</td></tr>
+                <tr><td>Débito</td><td class="r">${brl(totDebMaq)}</td><td class="r">${brl(totDebMan)}</td><td class="r">${brl(totDebSist)}</td><td class="r">${st(totDeb)}</td></tr>
+                <tr><td>PIX</td><td class="r">${brl(totPixMaq)}</td><td class="r">${brl(totPixChave)}</td><td class="r">${brl(totPixSist)}</td><td class="r">${st(totPix)}</td></tr>
+                <tr class="tot"><td>TOTAL</td><td class="r">${brl(totCredMaq+totDebMaq+totPixMaq)}</td><td class="r">${brl(totCredMan+totDebMan+totPixChave)}</td><td class="r">${brl(totCredSist+totDebSist+totPixSist)}</td><td class="r">${st(totCred+totDeb+totPix)}</td></tr>
+            </tbody>
+        </table>`;
+
+    const html = `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Relatório · ${esc(periodo)}</title>
+<style>
+  body{font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b2430;margin:0;padding:28px;background:#fff}
+  h1{font-size:20px;margin:0 0 4px} .meta{color:#6b7686;font-size:12px;margin-bottom:18px}
+  h2{font-size:14px;margin:22px 0 8px;color:#1b2430}
+  table{width:100%;border-collapse:collapse;margin-bottom:6px}
+  th,td{padding:6px 8px;border-bottom:1px solid #e3e7ed;text-align:left}
+  th{font-size:11px;text-transform:uppercase;color:#6b7686;letter-spacing:.04em}
+  .r{text-align:right}
+  .tot td{font-weight:700;border-top:2px solid #1b2430;border-bottom:none}
+  .dia{border:1px solid #e3e7ed;border-radius:10px;padding:12px 14px;margin-bottom:14px;break-inside:avoid}
+  .dia-h{font-size:14px;margin-bottom:8px}
+  .sub-h{font-size:11px;text-transform:uppercase;color:#6b7686;margin:10px 0 4px;letter-spacing:.04em}
+  table.det th,table.det td{font-size:12px;padding:4px 6px}
+  .ok{color:#16794a;font-weight:600}.wa{color:#a15c00;font-weight:600}.ba{color:#b42318;font-weight:700}
+  .btns{margin-bottom:18px}
+  button{padding:8px 14px;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;cursor:pointer;font-weight:600}
+  @media print{.btns{display:none} body{padding:12px}}
+</style></head>
+<body>
+  <div class="btns"><button onclick="window.print()">🖨 Imprimir / Salvar PDF</button></div>
+  <h1>Relatório de Conciliação</h1>
+  <div class="meta">Período: <b>${esc(periodo)}</b> · Loja: <b>${esc(lojaSel || 'Todas')}</b> · Gerado em ${esc(geradoEm)}</div>
+  <p style="font-size:12px;color:#6b7686">Diferença = Máquina + PIX chave − Sistema. Positivo (+) = máquina acima do sistema. Negativo (−) = sistema acima da máquina.</p>
+
+  <h2>Resumo do período</h2>
+  ${resumo}
+
+  <h2>Detalhamento por dia</h2>
+  ${blocos}
+</body></html>`;
+
+    const w = window.open('', '_blank');
+    if(!w) return alert('O navegador bloqueou a janela do relatório. Permita pop-ups para este site.');
+    w.document.open(); w.document.write(html); w.document.close();
+}
+
+// Formata a diferença para o relatório (verde = bateu, laranja = pequena, vermelho = divergente)
+function st(v){
+    const n = +v || 0;
+    if(Math.abs(n) < 0.005) return '<span class="ok">✔ Bateu</span>';
+    const sinal = n > 0 ? '+' : '';
+    return `<span class="${n > 0 ? 'wa' : 'ba'}">${sinal}${brl(n)}</span>`;
 }
 
 /* ===== TABELA GENÉRICA ===== */
