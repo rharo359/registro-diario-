@@ -208,6 +208,36 @@ td,th{padding:9px 12px}
 .tbl-maq tr.row-ok td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
 .mx-filter{display:flex;gap:8px;flex-wrap:wrap}
 .mx-filter button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+/* ===== Máquina x Sistema · visual limpo ===== */
+.tbl-maq{border-collapse:separate;border-spacing:0;width:100%}
+.tbl-maq th{background:var(--card)!important;color:var(--mu);font-size:10.5px;font-weight:700;letter-spacing:.06em;border-bottom:1px solid var(--bd)}
+.tbl-maq thead tr:first-child th.grp{font-size:11.5px;padding:10px 12px;border-bottom:0}
+.tbl-maq .grp-c{color:var(--cC)!important;background:color-mix(in srgb,var(--cC) 7%,var(--card))!important;box-shadow:inset 0 3px 0 var(--cC)}
+.tbl-maq .grp-d{color:var(--cD)!important;background:color-mix(in srgb,var(--cD) 7%,var(--card))!important;box-shadow:inset 0 3px 0 var(--cD)}
+.tbl-maq .grp-p{color:var(--cP)!important;background:color-mix(in srgb,var(--cP) 7%,var(--card))!important;box-shadow:inset 0 3px 0 var(--cP)}
+.tbl-maq td{color:var(--tx);font-weight:500;padding:11px 12px;background:var(--card)}
+.tbl-maq td:nth-child(1){font-weight:600}
+.tbl-maq td:nth-child(2){color:var(--mu);font-weight:600}
+.tbl-maq tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--bg) 60%,var(--card))}
+.tbl-maq tbody tr:hover td{background:var(--ac-soft)}
+.tbl-maq tbody td:nth-child(3),.tbl-maq tbody td:nth-child(6),.tbl-maq tbody td:nth-child(9),.tbl-maq tbody td:nth-child(13){border-left:1px solid var(--bd)}
+.tbl-maq tr.row-bad td:first-child{box-shadow:inset 3px 0 0 var(--wa)}
+.tbl-maq tr.row-ok td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
+.tbl-maq .pill{border:1px solid transparent;font-weight:700;font-size:12px;padding:3px 10px}
+.tbl-maq .pill.ok{background:transparent;border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.tbl-maq .pill.up{background:var(--wab);border-color:color-mix(in srgb,var(--wa) 40%,transparent)}
+.tbl-maq .pill.down{background:var(--bab);border-color:color-mix(in srgb,var(--ba) 40%,transparent)}
+.pill.off{background:transparent;color:var(--mu);border:1px dashed var(--mu);text-decoration:line-through;font-weight:600}
+.difbtn{all:unset;cursor:pointer;display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;border-radius:999px}
+.difbtn:hover .pill{filter:brightness(.95);box-shadow:0 0 0 2px var(--ac-soft)}
+.difbtn:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.difbtn .oc{font-size:10.5px;color:var(--mu);font-weight:600}
+.tbl-maq .linkbtn{border-style:solid;background:transparent;font-size:12.5px}
+.tbl-maq .obs-input{min-width:140px;margin:0;padding:6px 9px;font-size:12.5px;background:var(--bg);border-color:var(--bd)}
+.oc-op{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin:8px 0;cursor:pointer}
+.oc-op input{width:auto;margin:3px 0 0}
+.oc-op:has(input:checked){border-color:var(--ac);background:var(--ac-soft)}
+@media(prefers-color-scheme:dark){:root{--tx:#f1f5fb;--mu:#a3afc6;--bd:#2a3654;--wa:#fcd34d;--ok:#4ade80;--ba:#fca5a5}}
 </style>
 </head>
 <body>
@@ -375,7 +405,7 @@ td,th{padding:9px 12px}
         <div class="mx-step"><i>4</i><div><b>= Diferença</b><span>Zero = bateu. Diferente de zero = conferir.</span></div></div>
       </div>
       <div class="mx-eq"><span class="chip">Máquina</span><span class="op">+</span><span class="chip">PIX chave</span><span class="op">−</span><span class="chip">Sistema</span><span class="op">=</span><span class="chip">Diferença</span>
-        <span style="margin-left:14px" class="legend-pills"><span class="pill ok">✔ Bateu</span><span class="pill up">▲ Máquina a mais (faltou lançar)</span><span class="pill down">▼ Sistema a mais (lançado sem receber)</span></span></div>
+        <span style="margin-left:14px" class="legend-pills"><span class="pill ok">✔ Bateu</span><span class="pill up">▲ Máquina a mais (faltou lançar)</span><span class="pill down">▼ Sistema a mais (lançado sem receber)</span><span class="pill off" style="text-decoration:none">⊘ Oculto (clique na diferença)</span></span></div>
       <div class="mx-total" id="mxTotal"></div>
       <div class="mx-mods" id="mxMods"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
@@ -512,6 +542,21 @@ td,th{padding:9px 12px}
     <div style="text-align:right; margin-top:14px;"><button onclick="$('#dlgPixDetalhe').close()">Fechar</button></div>
 </dialog>
 
+<dialog id="dlgOcultar" style="width:min(440px,94vw)">
+    <small class="muted" id="ocSub"></small>
+    <h2 style="margin-top:2px;">Ocultar diferença</h2>
+    <div class="pd-total"><span>Diferença</span><b id="ocValor"></b></div>
+    <p class="muted small" style="margin:4px 0 6px;">A parte oculta fica cinza e não entra na soma geral das diferenças.</p>
+    <label class="oc-op"><input type="radio" name="ocTipo" value="total" checked onchange="ocTipoChange()"><div><b>Ocultar valor total</b><br><span class="muted small">A diferença inteira deixa de contar.</span></div></label>
+    <label class="oc-op"><input type="radio" name="ocTipo" value="parcial" onchange="ocTipoChange()"><div><b>Ocultar valor parcial</b><br><span class="muted small">Só uma parte deixa de contar; o restante continua.</span></div></label>
+    <div id="ocParcialBox" style="display:none"><label>Valor a ocultar (R$)</label><input type="number" step="0.01" min="0" id="ocParcial"></div>
+    <label>Motivo (opcional)</label><input type="text" id="ocMotivo" placeholder="Ex.: venda lançada no dia seguinte">
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button id="ocMostrar" onclick="mostrarDif()">Mostrar novamente</button>
+      <span><button onclick="$('#dlgOcultar').close()">Cancelar</button> <button class="pri" onclick="salvarOcultar()">Ocultar</button></span>
+    </div>
+</dialog>
+
 <dialog id="dlg">
   <h2>Configuração do Supabase</h2>
   <label>Project URL</label><input type="text" id="cUrl" placeholder="https://xxxx.supabase.co">
@@ -536,6 +581,7 @@ let vendasDimo = JSON.parse(store.get('vendas_dimo')||'{}');
 let recebManuais = JSON.parse(store.get('recebimentos_manuais')||'[]');
 let edicoesCaixa = JSON.parse(store.get('edicoes_caixa')||'{}');
 let obsMaq = JSON.parse(store.get('obs_maquininha')||'{}');
+let difOcultas = JSON.parse(store.get('dif_ocultas')||'{}');
 let metasFin = JSON.parse(store.get('metas_financeiras')||'{}');
 let alertasDeposito = JSON.parse(store.get('alertas_deposito')||'{}');
 
@@ -639,6 +685,7 @@ const STATE = {
     recebimentos_manuais: { get: () => recebManuais, set: v => { recebManuais = v; } },
     edicoes_caixa:   { get: () => edicoesCaixa,    set: v => { edicoesCaixa = v; } },
     obs_maquininha:  { get: () => obsMaq,          set: v => { obsMaq = v; } },
+    dif_ocultas:     { get: () => difOcultas,      set: v => { difOcultas = v; } },
     metas_financeiras: { get: () => metasFin,      set: v => { metasFin = v; } },
     alertas_deposito: { get: () => alertasDeposito, set: v => { alertasDeposito = v; } }
 };
@@ -1355,6 +1402,62 @@ function badgeDif(v){
     return `<span class="pill down" title="Sistema acima da máquina">▼ ${brl(n)}</span>`;
 }
 
+// ===== Diferenças ocultas =====
+// Retorna { ef: diferença que conta no total, oc: parte oculta }
+function difEf(loja, ymd, mod, dif){
+    const o = difOcultas[`${loja}_${ymd}_${mod}`];
+    if(!o || Math.abs(dif) < .005) return { ef: dif, oc: 0, o: null };
+    if(o.tipo === 'total') return { ef: 0, oc: dif, o };
+    const v = Math.min(Math.abs(+o.valor || 0), Math.abs(dif)) * Math.sign(dif);
+    return { ef: dif - v, oc: v, o };
+}
+function celDif(loja, ymd, mod, dif){
+    const { ef, oc, o } = difEf(loja, ymd, mod, dif);
+    if(Math.abs(dif) < .005) return badgeDif(0);
+    const tip = o?.motivo ? ` title="Oculto: ${esc(o.motivo)}"` : ' title="Clique para ocultar/mostrar"';
+    let inner;
+    if(o && o.tipo === 'total') inner = `<span class="pill off">⊘ ${dif>0?'+':''}${brl(dif)}</span><span class="oc">oculto</span>`;
+    else if(o) inner = `${badgeDif(ef)}<span class="oc">⊘ ${brl(Math.abs(oc))} oculto</span>`;
+    else inner = badgeDif(dif);
+    return `<button class="difbtn"${tip} onclick="abrirOcultar('${esc(loja)}','${ymd}','${mod}',${dif})">${inner}</button>`;
+}
+let ocAtual = null;
+function ocTipoChange(){ $('#ocParcialBox').style.display = document.querySelector('input[name=ocTipo]:checked').value==='parcial' ? '' : 'none'; }
+function abrirOcultar(loja, ymd, mod, dif){
+    ocAtual = { loja, ymd, mod, dif, key: `${loja}_${ymd}_${mod}` };
+    const o = difOcultas[ocAtual.key];
+    const nomes = { CREDITO:'Crédito', DEBITO:'Débito', PIX:'PIX' };
+    $('#ocSub').textContent = `${dmyDe(ymd)} · ${loja} · ${nomes[mod]}`;
+    $('#ocValor').textContent = (dif>0?'+':'') + brl(dif);
+    document.querySelector(`input[name=ocTipo][value=${o?.tipo==='parcial'?'parcial':'total'}]`).checked = true;
+    $('#ocParcial').value = o?.tipo==='parcial' ? o.valor : '';
+    $('#ocParcial').max = Math.abs(dif).toFixed(2);
+    $('#ocMotivo').value = o?.motivo || '';
+    $('#ocMostrar').style.display = o ? '' : 'none';
+    ocTipoChange();
+    $('#dlgOcultar').showModal();
+}
+function salvarOcultar(){
+    if(!ocAtual) return;
+    const tipo = document.querySelector('input[name=ocTipo]:checked').value;
+    const o = { tipo, motivo: $('#ocMotivo').value.trim() };
+    if(tipo === 'parcial'){
+        const v = Math.abs(parseFloat($('#ocParcial').value) || 0);
+        if(v < .005) return alert('Informe o valor a ocultar.');
+        if(v > Math.abs(ocAtual.dif) + .005) return alert('O valor não pode ser maior que a diferença.');
+        o.valor = +v.toFixed(2);
+    }
+    difOcultas[ocAtual.key] = o;
+    persist('dif_ocultas', difOcultas);
+    $('#dlgOcultar').close(); renderVisao();
+}
+function mostrarDif(){
+    if(!ocAtual) return;
+    delete difOcultas[ocAtual.key];
+    persist('dif_ocultas', difOcultas);
+    $('#dlgOcultar').close(); renderVisao();
+}
+
 let filtroMx='';
 function setFiltroMx(v){filtroMx=v;$('#fxTodos').classList.toggle('on',!v);$('#fxDiv').classList.toggle('on',v==='div');renderVisao();}
 function renderVisao(){
@@ -1406,10 +1509,12 @@ function renderVisao(){
       const difCred = (credMaq + mCred) - credSist;
       const difDeb  = (debMaq  + mDeb)  - debSist;
       const difPix  = (pixMaq  + mPix)  - pixSist;
+      const efCred = difEf(loja,dYMD,'CREDITO',difCred).ef, efDeb = difEf(loja,dYMD,'DEBITO',difDeb).ef, efPix = difEf(loja,dYMD,'PIX',difPix).ef;
 
+      cCred += efCred - difCred; cDeb += efDeb - difDeb; cPix += efPix - difPix;
       cCred += difCred; cDeb += difDeb; cPix += difPix;
       AG.C.m+=credMaq;AG.C.k+=mCred;AG.C.s+=credSist;AG.D.m+=debMaq;AG.D.k+=mDeb;AG.D.s+=debSist;AG.P.m+=pixMaq;AG.P.k+=mPix;AG.P.s+=pixSist;
-      const temDiv=[difCred,difDeb,difPix].some(v=>Math.abs(v)>=.005); if(temDiv) nDiv++;
+      const temDiv=[efCred,efDeb,efPix].some(v=>Math.abs(v)>=.005); if(temDiv) nDiv++;
       if(filtroMx==='div' && !temDiv) return;
 
       const celulaManual = mPix > 0
@@ -1419,9 +1524,9 @@ function renderVisao(){
       htmlT1 += `<tr class="${temDiv?'row-bad':'row-ok'}">
         <td>${esc(r[0])}</td>
         <td>${esc(loja)}</td>
-        <td>${brl(credMaq)}</td><td>${brl(credSist)}</td><td>${badgeDif(difCred)}</td>
-        <td>${brl(debMaq)}</td><td>${brl(debSist)}</td><td>${badgeDif(difDeb)}</td>
-        <td>${brl(pixMaq)}</td><td>${celulaManual}</td><td>${brl(pixSist)}</td><td>${badgeDif(difPix)}</td>
+        <td>${brl(credMaq)}</td><td>${brl(credSist)}</td><td>${celDif(loja,dYMD,'CREDITO',difCred)}</td>
+        <td>${brl(debMaq)}</td><td>${brl(debSist)}</td><td>${celDif(loja,dYMD,'DEBITO',difDeb)}</td>
+        <td>${brl(pixMaq)}</td><td>${celulaManual}</td><td>${brl(pixSist)}</td><td>${celDif(loja,dYMD,'PIX',difPix)}</td>
         <td><input type="text" class="obs-input" value="${esc(txtObs)}" placeholder="Obs..." onblur="salvarObsMaq('${esc(loja)}', '${dYMD}', this.value)"></td>
       </tr>`;
   });
@@ -1562,7 +1667,7 @@ function gerarRelatorio(){
         totCredMaq += l.credMaq; totDebMaq += l.debMaq; totPixMaq += l.pixMaq;
         totCredSist += l.credSist; totDebSist += l.debSist; totPixSist += l.pixSist;
         totCredMan += mCred; totDebMan += mDeb; totPixChave += mPix;
-        totCred += difCred; totDeb += difDeb; totPix += difPix;
+        totCred += difEf(l.loja,l.ymd,'CREDITO',difCred).ef; totDeb += difEf(l.loja,l.ymd,'DEBITO',difDeb).ef; totPix += difEf(l.loja,l.ymd,'PIX',difPix).ef;
 
         const transacoes = listaPix
             .filter(p => p && p.loja === l.loja && p.dataVenda === l.ymd && (p.modalidade || 'PIX') === 'PIX')
@@ -1621,14 +1726,15 @@ function gerarRelatorio(){
     const NAVY=[15,23,42], BLUE=[29,78,216], MU=[100,116,139];
     const fmtD = v => Math.abs(v)<.005 ? 'Bateu' : (v>0?'+':'') + brl(v);
     const corD = v => Math.abs(v)<.005 ? [4,120,87] : v>0 ? [180,83,9] : [185,28,28];
+    const HEAD = {fillColor:[255,255,255],textColor:NAVY,fontStyle:'bold',lineColor:[148,163,184],lineWidth:{bottom:1}};
+    const alinhar = d => { if(d.column.index>0) d.cell.styles.halign='right'; };
     const difStyle = (data, col) => { if(data.section==='body' && data.column.index===col){ const v=data.row.raw.__d?.[col]; if(v!==undefined){ data.cell.styles.textColor=corD(v); data.cell.styles.fontStyle='bold'; } } };
 
     // Capa / cabeçalho
-    doc.setFillColor(...NAVY); doc.rect(0,0,W,92,'F');
-    doc.setFillColor(...BLUE); doc.rect(0,88,W,4,'F');
-    doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(20);
+    doc.setDrawColor(...BLUE); doc.setLineWidth(2); doc.line(M,90,W-M,90); doc.setLineWidth(.5);
+    doc.setTextColor(...NAVY); doc.setFont('helvetica','bold'); doc.setFontSize(20);
     doc.text('Relatório de Conciliação', M, 42);
-    doc.setFont('helvetica','normal'); doc.setFontSize(10);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...MU);
     doc.text('Maquininha × Sistema', M, 60);
     doc.text(`Período: ${periodo}   ·   Loja: ${lojaSel || 'Todas'}   ·   Gerado em ${geradoEm}`, M, 76);
 
@@ -1636,7 +1742,7 @@ function gerarRelatorio(){
     const totalDif = totCred+totDeb+totPix;
     const kpis=[['Total recebido',brl(totCredMaq+totDebMaq+totPixMaq+totCredMan+totDebMan+totPixChave)],['Total no sistema',brl(totCredSist+totDebSist+totPixSist)],['Diferença',fmtD(totalDif)],['Dias/lojas',String(linhas.length)]];
     const kw=(W-2*M-30)/4; let y=112;
-    kpis.forEach((k,i)=>{const x=M+i*(kw+10); doc.setFillColor(244,246,250); doc.roundedRect(x,y,kw,52,6,6,'F');
+    kpis.forEach((k,i)=>{const x=M+i*(kw+10); doc.setDrawColor(203,213,225); doc.roundedRect(x,y,kw,52,6,6,'S');
       doc.setTextColor(...MU); doc.setFontSize(8); doc.text(k[0].toUpperCase(),x+10,y+18);
       doc.setTextColor(...(i===2?corD(totalDif):NAVY)); doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text(k[1],x+10,y+38); doc.setFont('helvetica','normal');});
     y+=70;
@@ -1650,33 +1756,35 @@ function gerarRelatorio(){
     doc.autoTable({ startY:y, margin:{left:M,right:M},
       head:[['Modalidade','Máquina','PIX chave','Sistema','Diferença']],
       body:resRows.map(r=>{const o=[r[0],brl(r[1]),brl(r[2]),brl(r[3]),fmtD(r[4])]; o.__d={4:r[4]}; return o;}),
-      theme:'grid', headStyles:{fillColor:BLUE,fontSize:9}, styles:{fontSize:9,cellPadding:6,lineColor:[226,232,240]},
-      columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}},
-      didParseCell:d=>{difStyle(d,4); if(d.section==='body'&&d.row.index===3){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=[241,245,249];}} });
+      theme:'grid', headStyles:{...HEAD,fontSize:9}, styles:{fontSize:9,cellPadding:6,lineColor:[226,232,240],lineWidth:.5},
+      columnStyles:{0:{cellWidth:90}},
+      didParseCell:d=>{alinhar(d); difStyle(d,4); if(d.section==='body'&&d.row.index===3){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=[248,250,252];}} });
 
     // Detalhe por dia
     y = doc.lastAutoTable.finalY + 24;
     doc.setTextColor(...NAVY); doc.setFontSize(12); doc.text('Detalhamento por dia e loja', M, y); y+=8;
     linhas.forEach(l=>{
       const mC=valorManual(l.loja,l.ymd,'CREDITO'), mD=valorManual(l.loja,l.ymd,'DEBITO'), mP=valorManual(l.loja,l.ymd,'PIX');
-      const rows=[['Crédito',l.credMaq,mC,l.credSist],['Débito',l.debMaq,mD,l.debSist],['PIX',l.pixMaq,mP,l.pixSist]];
+      const rows=[['Crédito',l.credMaq,mC,l.credSist,'CREDITO'],['Débito',l.debMaq,mD,l.debSist,'DEBITO'],['PIX',l.pixMaq,mP,l.pixSist,'PIX']];
       if(y>doc.internal.pageSize.getHeight()-160){doc.addPage(); y=M;}
-      doc.setFillColor(241,245,249); doc.roundedRect(M,y+6,W-2*M,22,4,4,'F');
+      doc.setDrawColor(...BLUE); doc.setLineWidth(1.2); doc.line(M,y+28,W-M,y+28); doc.setLineWidth(.5);
       doc.setTextColor(...NAVY); doc.setFont('helvetica','bold'); doc.setFontSize(10);
       doc.text(`${dmyDe(l.ymd)}  ·  ${l.loja}`, M+10, y+21);
       doc.autoTable({ startY:y+30, margin:{left:M,right:M},
         head:[['Modalidade','Máquina','PIX chave','Total','Sistema','Diferença']],
-        body:rows.map(r=>{const d=(r[1]+r[2])-r[3]; const o=[r[0],brl(r[1]),brl(r[2]),brl(r[1]+r[2]),brl(r[3]),fmtD(d)]; o.__d={5:d}; return o;}),
-        theme:'striped', headStyles:{fillColor:[51,65,85],fontSize:8}, styles:{fontSize:8.5,cellPadding:4},
-        columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}},
-        didParseCell:d=>difStyle(d,5) });
+        body:rows.map(r=>{const d=(r[1]+r[2])-r[3]; const x=difEf(l.loja,l.ymd,r[4],d);
+          let t=fmtD(x.ef); if(x.o) t = x.o.tipo==='total' ? `Oculto (${d>0?'+':''}${brl(d)})` : `${fmtD(x.ef)}\n(${brl(Math.abs(x.oc))} oculto)`;
+          const o=[r[0],brl(r[1]),brl(r[2]),brl(r[1]+r[2]),brl(r[3]),t]; o.__d={5:x.ef}; o.__oc=x.o&&x.o.tipo==='total'; return o;}),
+        theme:'plain', headStyles:{...HEAD,fontSize:8}, styles:{fontSize:8.5,cellPadding:4,lineColor:[226,232,240],lineWidth:{bottom:.5}},
+        columnStyles:{0:{cellWidth:90}},
+        didParseCell:d=>{alinhar(d); difStyle(d,5); if(d.section==='body'&&d.column.index===5&&d.row.raw.__oc){d.cell.styles.textColor=[148,163,184];d.cell.styles.fontStyle='normal';}} });
       y=doc.lastAutoTable.finalY;
       const tr=listaPix.filter(p=>p&&p.loja===l.loja&&p.dataVenda===l.ymd&&(p.modalidade||'PIX')==='PIX').sort((a,b)=>String(a.dataHora).localeCompare(String(b.dataHora)));
       if(tr.length){
         doc.autoTable({ startY:y+4, margin:{left:M+20,right:M},
           head:[['PIX na chave · recebido em','Hora','Ref. venda','Valor']],
           body:tr.map(p=>{const d=p.dataHora?new Date(p.dataHora):null;return[d?d.toLocaleDateString('pt-BR'):'—',d?d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—',dmyDe(p.dataVenda),brl(p.valor)]}),
-          theme:'plain', headStyles:{textColor:MU,fontSize:7.5}, styles:{fontSize:8,cellPadding:3}, columnStyles:{3:{halign:'right'}} });
+          theme:'plain', headStyles:{textColor:MU,fontSize:7.5,fontStyle:'bold'}, styles:{fontSize:8,cellPadding:3}, columnStyles:{3:{halign:'right'}}, didParseCell:d=>{if(d.column.index===3)d.cell.styles.halign='right';} });
         y=doc.lastAutoTable.finalY;
       }
       y+=12;
