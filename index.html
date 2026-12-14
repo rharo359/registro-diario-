@@ -238,6 +238,27 @@ td,th{padding:9px 12px}
 .oc-op input{width:auto;margin:3px 0 0}
 .oc-op:has(input:checked){border-color:var(--ac);background:var(--ac-soft)}
 @media(prefers-color-scheme:dark){:root{--tx:#f1f5fb;--mu:#a3afc6;--bd:#2a3654;--wa:#fcd34d;--ok:#4ade80;--ba:#fca5a5}}
+/* ===== Modo TV + Controle remoto ===== */
+body.tv header,body.tv nav{display:none!important}
+body.tv main{max-width:none;padding:28px 40px}
+body.tv{font-size:17px}
+body.tv .card{padding:24px 28px}
+#tvBar{display:none;position:fixed;right:16px;bottom:16px;z-index:50;gap:8px;align-items:center;background:var(--card);border:1px solid var(--bd);border-radius:999px;padding:6px 8px 6px 14px;box-shadow:var(--shadow);font-size:12px;color:var(--mu);opacity:.35;transition:opacity .2s}
+#tvBar:hover{opacity:1}
+body.tv #tvBar{display:flex}
+#tvBar i{width:8px;height:8px;border-radius:50%;background:var(--mu);display:inline-block}
+#tvBar i.on{background:var(--ok)}
+#ctrl{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;padding:18px 16px 30px;display:none}
+#ctrl.open{display:block}
+#ctrl h2{margin:0}
+#ctrl .ct-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#ctrl .ct-st{font-size:12px;color:var(--mu);margin-bottom:14px}
+#ctrl .ct-sec{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:18px 0 8px}
+#ctrl .ct-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ctrl .ct-g.t3{grid-template-columns:1fr 1fr 1fr}
+#ctrl .ct-g button{padding:16px 10px;font-size:15px;font-weight:600;border-radius:14px;background:var(--card)}
+#ctrl .ct-g button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+#ctrl .ct-g button.wide{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -270,6 +291,8 @@ td,th{padding:9px 12px}
   <button id="bDias" onclick="abrirDias()">🗓 Dias lançados</button>
   <button id="bSave" class="hide" disabled>☁ Salvar na nuvem</button>
   <button id="bCfg" title="Configurar Supabase">⚙</button>
+  <button onclick="entrarTV()" title="Mostrar na TV">📺 Modo TV</button>
+  <button onclick="abrirControle()" title="Controlar a TV pelo celular">📱 Controle</button>
   <button id="bSair" onclick="sair()" title="Sair">⏻ Sair</button>
   <input type="file" id="file" accept=".xlsx,.xls" class="hide" multiple>
 </header>
@@ -541,6 +564,35 @@ td,th{padding:9px 12px}
     <div class="wrap" id="pdLista"></div>
     <div style="text-align:right; margin-top:14px;"><button onclick="$('#dlgPixDetalhe').close()">Fechar</button></div>
 </dialog>
+
+<div id="tvBar"><i id="tvDot"></i><span id="tvTxt">Modo TV · aguardando celular</span><button class="mini" onclick="sairTV()">Sair</button></div>
+<div id="ctrl">
+  <div class="ct-h"><h2>📱 Controle da TV</h2><button onclick="fecharControle()">Fechar</button></div>
+  <div class="ct-st" id="ctSt">Conectando…</div>
+  <div class="ct-sec">Tela</div>
+  <div class="ct-g" id="ctAbas">
+    <button data-aba="fin" onclick="enviarTV({aba:'fin'})">💳 Painel Financeiro</button>
+    <button data-aba="controle" onclick="enviarTV({aba:'controle'})">📊 Controle Geral</button>
+    <button data-aba="visao" onclick="enviarTV({aba:'visao'})">Visão Geral</button>
+    <button data-aba="fluxo" onclick="enviarTV({aba:'fluxo'})">Fluxo de Caixa</button>
+    <button data-aba="pix" class="wide" onclick="enviarTV({aba:'pix'})">Lançamentos Manuais</button>
+  </div>
+  <div class="ct-sec">Navegar</div>
+  <div class="ct-g t3">
+    <button onclick="enviarTV({rolar:'topo'})">⤒ Topo</button>
+    <button onclick="enviarTV({rolar:'cima'})">▲ Subir</button>
+    <button onclick="enviarTV({rolar:'baixo'})">▼ Descer</button>
+  </div>
+  <div class="ct-sec">Período</div>
+  <div class="ct-g t3">
+    <button onclick="enviarTV({periodo:'hoje'})">Hoje</button>
+    <button onclick="enviarTV({periodo:'ontem'})">Ontem</button>
+    <button onclick="enviarTV({periodo:'7'})">7 dias</button>
+    <button onclick="enviarTV({periodo:'mes'})">Este mês</button>
+    <button onclick="enviarTV({periodo:'tudo'})">Tudo</button>
+    <button onclick="enviarTV({atualizar:1})">⟳ Atualizar</button>
+  </div>
+</div>
 
 <dialog id="dlgOcultar" style="width:min(440px,94vw)">
     <small class="muted" id="ocSub"></small>
@@ -1951,6 +2003,7 @@ async function entrarNoApp(){
     msg('☁ Conectando ao banco de dados...');
     await loadCloud(true);
     msg('✅ Conectado.');
+    iniciarCanalTV();
 }
 async function fazerLogin(){
     $('#lgErro').textContent = '';
@@ -1958,6 +2011,56 @@ async function fazerLogin(){
     if(error){ $('#lgErro').textContent = 'E-mail ou senha inválidos.'; return; }
     entrarNoApp();
 }
+// ===== MODO TV + CONTROLE REMOTO (Supabase Realtime, mesmo login nos dois aparelhos) =====
+let canalTV = null, tvConectado = false;
+async function iniciarCanalTV(){
+    if(canalTV || !sb) return;
+    const { data:{ session } } = await sb.auth.getSession();
+    if(!session) return;
+    canalTV = sb.channel('tv_' + session.user.id, { config:{ broadcast:{ self:false } } });
+    canalTV.on('broadcast', { event:'cmd' }, ({ payload }) => receberTV(payload || {}))
+           .on('broadcast', { event:'estado' }, ({ payload }) => estadoTV(payload || {}))
+           .subscribe(st => { tvConectado = st === 'SUBSCRIBED'; $('#ctSt').textContent = tvConectado ? 'Conectado. Abra o Modo TV no computador.' : 'Conectando…'; if(tvConectado && document.body.classList.contains('tv')) avisarEstado(); });
+}
+function avisarEstado(){ if(canalTV) canalTV.send({ type:'broadcast', event:'estado', payload:{ tv:document.body.classList.contains('tv'), aba:currentAba } }); }
+function enviarTV(cmd){
+    if(!canalTV || !tvConectado) return alert('Ainda conectando. Confira se está logado com a mesma conta nos dois aparelhos.');
+    canalTV.send({ type:'broadcast', event:'cmd', payload:cmd });
+    if(navigator.vibrate) navigator.vibrate(15);
+}
+function receberTV(c){
+    if(c.ping) return avisarEstado();
+    if(!document.body.classList.contains('tv')) return;
+    if(c.aba) mudarAba(c.aba);
+    if(c.periodo) atalhoPeriodo(c.periodo);
+    if(c.atualizar) loadCloud(true);
+    if(c.rolar==='topo') window.scrollTo({ top:0, behavior:'smooth' });
+    if(c.rolar==='cima') window.scrollBy({ top:-window.innerHeight*.7, behavior:'smooth' });
+    if(c.rolar==='baixo') window.scrollBy({ top:window.innerHeight*.7, behavior:'smooth' });
+    $('#tvDot').classList.add('on'); $('#tvTxt').textContent = 'Modo TV · controlado pelo celular';
+    avisarEstado();
+}
+function estadoTV(e){
+    if(!$('#ctrl').classList.contains('open')) return;
+    $('#ctSt').textContent = e.tv ? '✅ TV conectada' : 'Computador conectado, mas fora do Modo TV.';
+    document.querySelectorAll('#ctAbas button').forEach(b => b.classList.toggle('on', e.tv && b.dataset.aba === e.aba));
+}
+async function entrarTV(){
+    await iniciarCanalTV();
+    document.body.classList.add('tv');
+    try { await document.documentElement.requestFullscreen(); } catch(e){}
+    avisarEstado();
+}
+function sairTV(){ document.body.classList.remove('tv'); if(document.fullscreenElement) document.exitFullscreen(); avisarEstado(); }
+document.addEventListener('fullscreenchange', () => { if(!document.fullscreenElement && document.body.classList.contains('tv')) sairTV(); });
+async function abrirControle(){
+    $('#ctrl').classList.add('open');
+    await iniciarCanalTV();
+    const ping = () => canalTV && tvConectado ? canalTV.send({ type:'broadcast', event:'cmd', payload:{ ping:1 } }) : setTimeout(ping, 500);
+    ping();
+}
+function fecharControle(){ $('#ctrl').classList.remove('open'); }
+
 async function sair(){ await sb.auth.signOut(); location.reload(); }
 conectarBanco();
 
