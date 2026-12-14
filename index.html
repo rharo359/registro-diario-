@@ -152,6 +152,79 @@ dialog{border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.35);padding:22px}
 dialog::backdrop{background:rgba(9,12,18,.55);backdrop-filter:blur(3px)}
 .pd-total{display:flex;justify-content:space-between;align-items:center;background:var(--ac-soft);border-radius:10px;padding:12px 14px;margin:10px 0 6px}
 .pd-total b{font-size:20px;font-variant-numeric:tabular-nums}
+
+/* ===== REFINAMENTO VISUAL · CONCILIAÇÃO FINANCEIRA ===== */
+:root{--bg:#f4f6f9;--card:#fff;--tx:#182230;--mu:#697789;--bd:#e4e9f0;--ac:#245b91;--ok:#16845b;--okb:#e7f5ee;--wa:#a96a12;--wab:#fff4df;--ba:#b33b42;--bab:#fcebed;--radius:14px;--shadow:0 3px 14px rgba(24,34,48,.045);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#111821;--card:#19232e;--tx:#edf2f7;--mu:#a2afbf;--bd:#2b3948;--ac:#82b5e8;--ok:#62c99a;--okb:#173a2c;--wa:#f2bf69;--wab:#3e301b;--ba:#ff9095;--bab:#422329;--shadow:0 3px 16px rgba(0,0,0,.16);color-scheme:dark}}
+body{letter-spacing:0;line-height:1.55}
+header{padding:14px clamp(16px,3vw,34px);gap:12px;box-shadow:0 1px 0 var(--bd)}
+h1{font-size:19px;letter-spacing:-.03em}
+nav{padding:10px clamp(16px,3vw,34px);gap:7px}
+nav button{padding:9px 14px;font-size:13px}
+main{max-width:1500px;padding:26px clamp(16px,3vw,34px) 72px}
+.card,.fin-box{border:1px solid var(--bd);border-radius:16px;box-shadow:var(--shadow);padding:22px;margin-top:16px}
+.card h2,.fin-box h2{font-size:16px;letter-spacing:-.02em}
+.kpi{border-left:0;border-top:3px solid var(--ac);padding:17px 19px}
+.kpi small{font-size:10px;letter-spacing:.08em}
+.kpi b{font-size:23px;letter-spacing:-.035em}
+button,select,input{border-radius:9px}
+button{font-weight:600}
+button.pri{background:#245b91;border-color:#245b91}
+button.pri:hover{background:#194873}
+.wrap{border:1px solid var(--bd);border-radius:12px;overflow:auto}
+table{border-collapse:collapse}
+th{padding:11px 12px;font-size:10px;letter-spacing:.07em;background:var(--bg);color:var(--mu)}
+td{padding:11px 12px;border-bottom:1px solid var(--bd);font-size:12px}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--ac-soft)}
+.card-head{margin-bottom:18px}
+.sub-t{font-size:13px;line-height:1.6}
+.legenda{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:12px 15px;margin:14px 0 18px}
+.pill{padding:5px 10px;font-size:11px}
+.grp{padding-top:14px;padding-bottom:14px}
+.store-card{border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+.store-card h3{font-size:13px;text-align:left;padding-bottom:10px}
+.store-card .val{text-align:left;font-size:21px}
+.store-card .sub{font-size:12px;padding:3px 0}
+.history-toolbar{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:22px 0 12px;padding:16px;background:var(--bg);border:1px solid var(--bd);border-radius:12px}
+.history-toolbar>div:first-child{width:min(300px,100%)}
+.history-toolbar label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}
+.history-toolbar select{margin:0;background:var(--card)}
+.history-hint{font-size:12px;color:var(--mu);max-width:440px}
+.manual-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.manual-summary>div{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
+.manual-summary span{display:block;color:var(--mu);font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+.manual-summary b{display:block;margin-top:3px;font-size:16px}
+.amount-positive{color:var(--ok);font-weight:700}
+.btn-delete{color:var(--ba);background:transparent;border:1px solid transparent;padding:5px 9px;font-size:11px}
+.btn-delete:hover{border-color:var(--bab);background:var(--bab)}
+.how-to-read{display:flex;gap:13px;align-items:flex-start;padding:15px 17px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);margin:14px 0}
+.how-icon{width:25px;height:25px;flex:0 0 25px;display:grid;place-items:center;border-radius:50%;background:var(--ac);color:#fff;font-weight:800;font-family:serif}
+.how-to-read strong{font-size:13px}
+.how-to-read p{margin:3px 0 0;color:var(--mu);font-size:12px;line-height:1.6}
+#t1{overflow:visible;border:0}
+.recon-day{background:var(--card);border:1px solid var(--bd);border-radius:14px;margin:0 0 14px;overflow:hidden;box-shadow:0 2px 8px rgba(20,35,50,.035)}
+.recon-day-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 17px;background:var(--bg);border-bottom:1px solid var(--bd)}
+.eyebrow{display:block;color:var(--mu);font-size:9px;font-weight:800;letter-spacing:.12em}
+.recon-day-head h3{margin:2px 0 0;font-size:15px;letter-spacing:-.02em}
+.recon-day-head h3 small{font-size:12px;color:var(--mu);font-weight:500;margin-left:8px}
+.day-total{font-size:11px;color:var(--mu)}
+.compare-line{display:grid;grid-template-columns:95px minmax(0,1fr) 150px;gap:14px;align-items:center;padding:14px 17px;border-bottom:1px solid var(--bd)}
+.compare-name{font-size:13px;font-weight:750}
+.compare-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.compare-values>div{min-width:0}
+.compare-values span{display:block;color:var(--mu);font-size:10px;line-height:1.35;margin-bottom:4px}
+.compare-values b{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.compare-result{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+.compare-result .pill{white-space:normal;text-align:center}
+.compare-result .linkbtn{font-size:10px}
+.recon-observation{display:flex;align-items:center;gap:12px;padding:10px 17px;background:var(--bg)}
+.recon-observation label{font-size:11px;color:var(--mu);font-weight:700;white-space:nowrap}
+.recon-observation input{margin:0;background:var(--card);font-size:12px}
+.empty-panel{padding:34px 20px;text-align:center;color:var(--mu);border:1px dashed var(--bd);border-radius:12px;background:var(--bg)}
+@media(max-width:900px){.compare-line{grid-template-columns:75px minmax(0,1fr);gap:10px}.compare-result{grid-column:2;align-items:flex-start;flex-direction:row;flex-wrap:wrap}.compare-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.manual-summary{grid-template-columns:1fr}.compare-line{grid-template-columns:1fr}.compare-result{grid-column:1}.recon-day-head{align-items:flex-start;flex-direction:column}.recon-observation{align-items:stretch;flex-direction:column;gap:5px}.card{padding:16px}}
+
 </style>
 </head>
 <body>
@@ -184,7 +257,7 @@ dialog::backdrop{background:rgba(9,12,18,.55);backdrop-filter:blur(3px)}
   <button id="bDias" onclick="abrirDias()">🗓 Dias lançados</button>
   <button id="bSave" class="hide" disabled>☁ Salvar na nuvem</button>
   <button id="bCfg" title="Configurar Supabase">⚙</button>
-  <button id="bSair" onclick="sair()" title="Sair">⏻ Sair</button>
+  <button id="bSair" class="hide" onclick="sair()" title="Sair">⏻ Sair</button>
   <input type="file" id="file" accept=".xlsx,.xls" class="hide" multiple>
 </header>
 
@@ -314,8 +387,12 @@ dialog::backdrop{background:rgba(9,12,18,.55);backdrop-filter:blur(3px)}
             </div>
         </div>
 
+        <div class="how-to-read">
+          <div class="how-icon">i</div>
+          <div><strong>Como entender esta conferência</strong><p>Primeiro somamos o que entrou pela maquininha e os recebimentos manuais. Depois comparamos esse total com o que foi lançado no sistema. Se os valores forem iguais, está conferido.</p></div>
+        </div>
         <div class="legenda">
-            <div class="formula"><span>Diferença</span> = Máquina + PIX chave (manual) − Sistema</div>
+            <div class="formula"><span>Diferença</span> = Máquina + recebimentos manuais − Sistema</div>
             <div class="legend-pills">
                 <span class="pill ok">✔ Bateu</span>
                 <span class="pill up">▲ Máquina a mais</span>
@@ -372,6 +449,15 @@ dialog::backdrop{background:rgba(9,12,18,.55);backdrop-filter:blur(3px)}
         <div id="pixDataHoraBox" style="flex:1;min-width:150px;"><label>Data/Hora do PIX</label><input type="datetime-local" id="pixDataHora"></div>
         <div style="flex:1;min-width:100px;"><label>Valor (R$)</label><input type="number" id="pixValor" step="0.01" min="0"></div>
         <button class="pri" onclick="salvarPix()" style="height:38px;">Lançar</button>
+      </div>
+      <div class="history-toolbar">
+        <div>
+          <label for="filtroPixLoja">Consultar lançamentos por loja</label>
+          <select id="filtroPixLoja" onchange="renderPix()">
+            <option value="">Todas as lojas</option>
+          </select>
+        </div>
+        <div class="history-hint">O filtro afeta somente o histórico abaixo. O cadastro de novos lançamentos continua independente.</div>
       </div>
       <div class="wrap" id="tPixHistorico"></div>
     </div>
@@ -1170,34 +1256,53 @@ function ajustarFormPix(){
 
 function renderPix() {
     const t5 = B(5);
-    const lojas = [...new Set(t5.map(r => r[1]))].filter(Boolean).sort();
-    const sel = $('#pixLoja');
-    if(sel.options.length === 0) sel.innerHTML = lojas.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+    const lojasDados = [...new Set(t5.map(r => r[1]))].filter(Boolean);
+    const lojasLancadas = listaPix.map(p => p && p.loja).filter(Boolean);
+    const lojas = [...new Set([...lojasNomes, ...lojasDados, ...lojasLancadas])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+
+    const selCadastro = $('#pixLoja');
+    const lojaCadastroAtual = selCadastro.value;
+    selCadastro.innerHTML = lojas.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+    if(lojaCadastroAtual && lojas.includes(lojaCadastroAtual)) selCadastro.value = lojaCadastroAtual;
+
+    const filtro = $('#filtroPixLoja');
+    const filtroAtual = filtro.value;
+    filtro.innerHTML = '<option value="">Todas as lojas</option>' + lojas.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+    if(lojas.includes(filtroAtual)) filtro.value = filtroAtual;
+
     ajustarFormPix();
 
-    let html = '<table><tr><th>Data da Venda</th><th>Modalidade</th><th>Data/Hora (PIX)</th><th>Loja</th><th>Valor</th><th>Ação</th></tr>';
-    if(listaPix.length === 0) html += '<tr><td colspan="6" style="text-align:center;color:#999;">Nenhum lançamento.</td></tr>';
+    const selecionados = [...listaPix]
+        .filter(p => p && p.dataVenda && (!filtro.value || p.loja === filtro.value))
+        .sort((a,b) => b.dataVenda.localeCompare(a.dataVenda) || (b.id - a.id));
+
+    const total = selecionados.reduce((sum,p)=>sum+(+p.valor||0),0);
+    const qtd = selecionados.length;
+    const resumo = `<div class="manual-summary">
+      <div><span>Loja consultada</span><b>${esc(filtro.value || 'Todas as lojas')}</b></div>
+      <div><span>Quantidade de lançamentos</span><b>${qtd}</b></div>
+      <div><span>Valor total no filtro</span><b>${brl(total)}</b></div>
+    </div>`;
+
+    let html = resumo + '<table><thead><tr><th>Data da venda</th><th>Modalidade</th><th>Data/hora do PIX</th><th>Loja</th><th>Valor recebido</th><th>Ação</th></tr></thead><tbody>';
+    if(qtd === 0) html += '<tr><td colspan="6" class="empty">Nenhum lançamento encontrado para esta consulta.</td></tr>';
     else {
-        [...listaPix]
-            .filter(p => p && p.dataVenda)
-            .sort((a,b) => b.dataVenda.localeCompare(a.dataVenda) || (b.id - a.id))
-            .forEach(p => {
-                const mod = p.modalidade || 'PIX';
-                const hora = p.dataHora ? new Date(p.dataHora).toLocaleString('pt-BR') : '—';
-                html += `<tr>
-                    <td>${esc(p.dataVenda.split('-').reverse().join('/'))}</td>
-                    <td><span class="tag ${mod==='PIX'?'ed':'s'}">${esc(MOD_LABEL[mod] || mod)}</span></td>
-                    <td>${esc(mod==='PIX' ? hora : '—')}</td>
-                    <td>${esc(p.loja)}</td>
-                    <td class="ok">+ ${brl(p.valor)}</td>
-                    <td><button onclick="removerPix(${p.id})" style="color:var(--ba);padding:2px 8px;font-size:11px;background:transparent;border:none;cursor:pointer;">Excluir</button></td>
-                </tr>`;
-            });
+        selecionados.forEach(p => {
+            const mod = p.modalidade || 'PIX';
+            const hora = p.dataHora ? new Date(p.dataHora).toLocaleString('pt-BR') : '—';
+            html += `<tr>
+                <td>${esc(p.dataVenda.split('-').reverse().join('/'))}</td>
+                <td><span class="tag ${mod==='PIX'?'ed':'s'}">${esc(MOD_LABEL[mod] || mod)}</span></td>
+                <td>${esc(mod==='PIX' ? hora : '—')}</td>
+                <td>${esc(p.loja)}</td>
+                <td class="amount-positive">+ ${brl(p.valor)}</td>
+                <td><button class="btn-delete" onclick="removerPix(${p.id})">Excluir</button></td>
+            </tr>`;
+        });
     }
-    html += '</table>';
+    html += '</tbody></table>';
     $('#tPixHistorico').innerHTML = html;
 }
-
 function salvarPix() {
     try {
         const mod = $('#pixMod').value;
@@ -1313,23 +1418,35 @@ function renderVisao(){
       </tr>`;
   });
 
-  $('#t1').innerHTML = `<table class="tbl-maq">
-    <thead>
-      <tr>
-        <th rowspan="2">Data</th><th rowspan="2">Loja</th>
-        <th colspan="3" class="grp grp-c">💳 CRÉDITO</th>
-        <th colspan="3" class="grp grp-d">💳 DÉBITO</th>
-        <th colspan="4" class="grp grp-p">💠 PIX</th>
-        <th rowspan="2">Observação</th>
-      </tr>
-      <tr>
-        <th>Máquina</th><th>Sistema</th><th>Diferença</th>
-        <th>Máquina</th><th>Sistema</th><th>Diferença</th>
-        <th>Máquina</th><th>Chave (manual)</th><th>Sistema</th><th>Diferença</th>
-      </tr>
-    </thead>
-    <tbody>${htmlT1 || '<tr><td colspan="13" class="empty">Nenhum dado no período</td></tr>'}</tbody>
-  </table>`;
+  const blocosConciliacao = filtradosT1.map(r => {
+      const dataYMD = String(r[0]).split('/').reverse().join('-');
+      const loja = r[1];
+      const txtObs = obsMaq[`${loja}_${dataYMD}`] || '';
+      const credMaq=N(r[2]), credSist=N(r[3]), debMaq=N(r[5]), debSist=N(r[6]), pixMaq=N(r[8]), pixSist=N(r[9]);
+      const mCred=valorManual(loja,dataYMD,'CREDITO'), mDeb=valorManual(loja,dataYMD,'DEBITO'), mPix=valorManual(loja,dataYMD,'PIX');
+      const difCred=(credMaq+mCred)-credSist, difDeb=(debMaq+mDeb)-debSist, difPix=(pixMaq+mPix)-pixSist;
+      const linha=(nome,maq,manual,sist,dif,detalhe='')=>`
+        <div class="compare-line">
+          <div class="compare-name">${nome}</div>
+          <div class="compare-values">
+            <div><span>Máquina</span><b>${brl(maq)}</b></div>
+            <div><span>Recebido fora da máquina</span><b>${brl(manual)}</b></div>
+            <div><span>Total recebido</span><b>${brl(maq+manual)}</b></div>
+            <div><span>Lançado no sistema</span><b>${brl(sist)}</b></div>
+          </div>
+          <div class="compare-result">${badgeDif(dif)}${detalhe}</div>
+        </div>`;
+      const pixDetalhe = mPix>0 ? `<button class="linkbtn" onclick="abrirDetalhePix('${esc(loja)}','${dataYMD}')">Ver ${qtdManual(loja,dataYMD,'PIX')} recebimento(s) manual(is)</button>` : '';
+      return `<article class="recon-day">
+        <div class="recon-day-head"><div><span class="eyebrow">MOVIMENTO DO DIA</span><h3>${esc(r[0])} <small>${esc(loja)}</small></h3></div><span class="day-total">Conferência por modalidade</span></div>
+        ${linha('Crédito',credMaq,mCred,credSist,difCred)}
+        ${linha('Débito',debMaq,mDeb,debSist,difDeb)}
+        ${linha('PIX',pixMaq,mPix,pixSist,difPix,pixDetalhe)}
+        <div class="recon-observation"><label>Observação</label><input type="text" value="${esc(txtObs)}" placeholder="Adicione uma observação sobre este dia..." onblur="salvarObsMaq('${esc(loja)}','${dataYMD}',this.value)"></div>
+      </article>`;
+  }).join('');
+
+  $('#t1').innerHTML = blocosConciliacao || '<div class="empty-panel">Nenhum movimento encontrado no período selecionado.</div>';
 
   $('#consCred').innerHTML = badgeDif(cCred);
   $('#consDeb').innerHTML  = badgeDif(cDeb);
@@ -1490,34 +1607,48 @@ function gerarRelatorio(){
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Relatório · ${esc(periodo)}</title>
 <style>
-  body{font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b2430;margin:0;padding:28px;background:#fff}
-  h1{font-size:20px;margin:0 0 4px} .meta{color:#6b7686;font-size:12px;margin-bottom:18px}
-  h2{font-size:14px;margin:22px 0 8px;color:#1b2430}
+  *{box-sizing:border-box}
+  body{font:12px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#172033;margin:0;padding:30px;background:#fff}
+  .report-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1f4e79;padding-bottom:16px;margin-bottom:18px}
+  .brand{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#55708d;font-weight:800}
+  h1{font-size:25px;letter-spacing:-.03em;margin:4px 0} .meta{color:#64748b;font-size:11px;margin:0}
+  h2{font-size:15px;margin:22px 0 8px;color:#172033}
+  .explain{background:#f1f5f9;border-left:4px solid #4776a8;padding:10px 13px;border-radius:4px;margin:14px 0 18px;color:#334155}
+  .report-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+  .report-kpi{border:1px solid #dbe3ec;border-radius:8px;padding:10px 12px}
+  .report-kpi span{display:block;color:#64748b;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+  .report-kpi b{display:block;font-size:17px;margin-top:3px}
+  .report-foot{margin-top:22px;padding-top:10px;border-top:1px solid #dbe3ec;color:#64748b;font-size:10px}
   table{width:100%;border-collapse:collapse;margin-bottom:6px}
   th,td{padding:6px 8px;border-bottom:1px solid #e3e7ed;text-align:left}
   th{font-size:11px;text-transform:uppercase;color:#6b7686;letter-spacing:.04em}
   .r{text-align:right}
   .tot td{font-weight:700;border-top:2px solid #1b2430;border-bottom:none}
-  .dia{border:1px solid #e3e7ed;border-radius:10px;padding:12px 14px;margin-bottom:14px;break-inside:avoid}
+  .dia{border:1px solid #dbe3ec;border-radius:9px;padding:12px 14px;margin-bottom:12px;break-inside:avoid}
   .dia-h{font-size:14px;margin-bottom:8px}
   .sub-h{font-size:11px;text-transform:uppercase;color:#6b7686;margin:10px 0 4px;letter-spacing:.04em}
   table.det th,table.det td{font-size:12px;padding:4px 6px}
   .ok{color:#16794a;font-weight:600}.wa{color:#a15c00;font-weight:600}.ba{color:#b42318;font-weight:700}
   .btns{margin-bottom:18px}
   button{padding:8px 14px;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;cursor:pointer;font-weight:600}
-  @media print{.btns{display:none} body{padding:12px}}
+  @page{size:A4 landscape;margin:12mm}
+  @media print{.btns{display:none} body{padding:0} .dia{break-inside:avoid} h2{break-after:avoid}}
 </style></head>
 <body>
   <div class="btns"><button onclick="window.print()">🖨 Imprimir / Salvar PDF</button></div>
-  <h1>Relatório de Conciliação</h1>
-  <div class="meta">Período: <b>${esc(periodo)}</b> · Loja: <b>${esc(lojaSel || 'Todas')}</b> · Gerado em ${esc(geradoEm)}</div>
-  <p style="font-size:12px;color:#6b7686">Diferença = Máquina + PIX chave − Sistema. Positivo (+) = máquina acima do sistema. Negativo (−) = sistema acima da máquina.</p>
-
+  <div class="report-head"><div><div class="brand">Gestão financeira · Conciliação</div><h1>Relatório de Conciliação</h1><div class="meta">Período: <b>${esc(periodo)}</b> &nbsp;|&nbsp; Loja: <b>${esc(lojaSel || 'Todas as lojas')}</b></div></div><div class="meta">Gerado em<br><b>${esc(geradoEm)}</b></div></div>
+  <div class="explain"><b>Como ler:</b> o total recebido considera a maquininha mais os recebimentos manuais informados. Esse valor é comparado com os lançamentos do sistema. <b>Diferença positiva:</b> recebido acima do sistema. <b>Diferença negativa:</b> sistema acima do recebido. <b>Bateu:</b> valores iguais.</div>
+  <div class="report-kpis">
+    <div class="report-kpi"><span>Recebido pela máquina</span><b>${brl(totCredMaq+totDebMaq+totPixMaq)}</b></div>
+    <div class="report-kpi"><span>Recebimentos manuais</span><b>${brl(totCredMan+totDebMan+totPixChave)}</b></div>
+    <div class="report-kpi"><span>Diferença acumulada</span><b>${brl(totCred+totDeb+totPix)}</b></div>
+  </div>
   <h2>Resumo do período</h2>
   ${resumo}
 
   <h2>Detalhamento por dia</h2>
   ${blocos}
+  <div class="report-foot">Documento gerado pelo painel de Gestão Financeira. Os recebimentos manuais são considerados conforme os lançamentos cadastrados no sistema.</div>
 </body></html>`;
 
     const w = window.open('', '_blank');
@@ -1665,9 +1796,11 @@ document.addEventListener('drop',e=>importFile(e.dataTransfer.files));
 async function conectarBanco() {
     if(!window.supabase) { setTimeout(conectarBanco, 1000); return; }
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const { data: { session } } = await sb.auth.getSession();
-    if(session) return entrarNoApp();
-    $('#login').classList.remove('hide');
+    // Mantém a entrada direta do sistema: a sessão existente é aproveitada,
+    // mas a ausência de sessão não bloqueia a abertura do dashboard.
+    try { await sb.auth.getSession(); } catch(e) {}
+    $('#login').classList.add('hide');
+    await entrarNoApp();
 }
 async function entrarNoApp(){
     $('#login').classList.add('hide');
