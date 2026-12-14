@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard · Gestão Financeira</title>
+<meta name="theme-color" content="#1d4ed8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
+<link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -565,7 +567,7 @@ body.tv #tvBar{display:flex}
     <div style="text-align:right; margin-top:14px;"><button onclick="$('#dlgPixDetalhe').close()">Fechar</button></div>
 </dialog>
 
-<div id="tvBar"><i id="tvDot"></i><span id="tvTxt">Modo TV · aguardando celular</span><button class="mini" onclick="sairTV()">Sair</button></div>
+<div id="tvBar"><i id="tvDot"></i><span id="tvTxt">Modo TV · aguardando celular</span><button class="mini" id="tvAutoB" onclick="alternarAuto()">⏸ Pausar troca</button><button class="mini" onclick="sairTV()">Sair</button></div>
 <div id="ctrl">
   <div class="ct-h"><h2>📱 Controle da TV</h2><button onclick="fecharControle()">Fechar</button></div>
   <div class="ct-st" id="ctSt">Conectando…</div>
@@ -591,6 +593,11 @@ body.tv #tvBar{display:flex}
     <button onclick="enviarTV({periodo:'mes'})">Este mês</button>
     <button onclick="enviarTV({periodo:'tudo'})">Tudo</button>
     <button onclick="enviarTV({atualizar:1})">⟳ Atualizar</button>
+  </div>
+  <div class="ct-sec">Troca automática (a cada 30 s)</div>
+  <div class="ct-g">
+    <button onclick="enviarTV({auto:1})">▶ Ligar</button>
+    <button onclick="enviarTV({auto:0})">⏸ Desligar</button>
   </div>
 </div>
 
@@ -1021,6 +1028,17 @@ let dimoChaveTemp = '';
 let finTempData = '';
 let finTempValor = 0;
 
+function totalFinMes(mes, fLoja){
+    const h6 = T(6)[0] || []; const col=(n,d)=>{const i=h6.findIndex(x=>String(x).toLowerCase().includes(n)); return i>=0?i:d;};
+    const iData=col('data',0), iFin=col('financeira',1), iVal=col('valor',6); let tot=0;
+    const f=(data,finRaw,valor,ch)=>{ const fin=String(finRaw||'').toUpperCase(); const financeira=fin.includes('DIMO')?'DIMO':fin.includes('PARCELEX')?'PARCELEX':fin;
+        if(financeira!=='DIMO'&&financeira!=='PARCELEX') return; const meta=metasFin[ch]||{}; const comp=meta.mesRef||(ymdDe(data)?ymdDe(data).slice(0,7):''); if(comp!==mes) return;
+        if(fLoja){ const lj=meta.loja||(financeira==='DIMO'?(vendasDimo[ch]||''):''); if(financeira==='DIMO'&&lj!==fLoja) return; if(financeira==='PARCELEX'&&!(vendasParcelex[ch]||[]).some(d=>d.loja===fLoja)&&lj!==fLoja) return; }
+        tot+=valor; };
+    B(6).forEach(r=>{ if(String(r[iData]).toUpperCase().includes('TOTAL')) return; const v=N(r[iVal]); f(r[iData],r[iFin],v,`${r[iData]}_${v}`); });
+    recebManuais.forEach(m=>f(dmyDe(m.data),m.financeira,N(m.valor),'m_'+m.id));
+    return tot;
+}
 function renderFinanceiras() {
     if($('#finFiltroLoja').options.length <= 1) {
         $('#finFiltroLoja').innerHTML = '<option value="">Todas as Lojas</option>' + lojasNomes.map(l => `<option value="${l}">${l}</option>`).join('');
@@ -1096,8 +1114,16 @@ function renderFinanceiras() {
     const ticketDimo = vendasDimoTotal > 0 ? totalDimo / vendasDimoTotal : 0;
     const ticketParc = vendasParcelexTotal > 0 ? totalParcelex / vendasParcelexTotal : 0;
 
+    let compTxt = mesRef ? `Ref: ${mesRef}` : periodoTexto();
+    if(mesRef){
+        const [ay,am] = mesRef.split('-').map(Number); const pd = new Date(ay, am-2, 1);
+        const mAnt = pd.getFullYear()+'-'+String(pd.getMonth()+1).padStart(2,'0');
+        const ant = totalFinMes(mAnt, fLoja);
+        if(ant > 0){ const pc = (totalGeral-ant)/ant*100; compTxt = `<span style="color:${pc>=0?'var(--ok)':'var(--ba)'};font-weight:700">${pc>=0?'▲':'▼'} ${Math.abs(pc).toFixed(1).replace('.',',')}%</span> vs mês anterior (${brl(ant)})`; }
+        else compTxt += ' · sem dados do mês anterior';
+    }
     $('#kpisFin').innerHTML = [
-        ['Total Recebido', brl(totalGeral), mesRef ? `Ref: ${mesRef}` : periodoTexto()],
+        ['Total Recebido', brl(totalGeral), compTxt],
         ['Total de Atendimentos', (vendasDimoTotal + vendasParcelexTotal) + ' Vendas', 'DIMO + PARCELEX'],
         ['DIMO', brl(totalDimo), `${vendasDimoTotal} atendimentos`],
         ['PARCELEX', brl(totalParcelex), `${vendasParcelexTotal} atendimentos`]
@@ -1705,6 +1731,7 @@ function gerarRelatorio(){
     const geradoEm = new Date().toLocaleString('pt-BR');
 
     let totCred = 0, totDeb = 0, totPix = 0, totPixChave = 0, totCredMan = 0, totDebMan = 0;
+    let qtdOc = 0, totOc = 0;
     let totCredSist = 0, totDebSist = 0, totPixSist = 0, totCredMaq = 0, totDebMaq = 0, totPixMaq = 0;
 
     const blocos = linhas.map(l => {
@@ -1719,7 +1746,7 @@ function gerarRelatorio(){
         totCredMaq += l.credMaq; totDebMaq += l.debMaq; totPixMaq += l.pixMaq;
         totCredSist += l.credSist; totDebSist += l.debSist; totPixSist += l.pixSist;
         totCredMan += mCred; totDebMan += mDeb; totPixChave += mPix;
-        totCred += difEf(l.loja,l.ymd,'CREDITO',difCred).ef; totDeb += difEf(l.loja,l.ymd,'DEBITO',difDeb).ef; totPix += difEf(l.loja,l.ymd,'PIX',difPix).ef;
+        [['CREDITO',difCred],['DEBITO',difDeb],['PIX',difPix]].forEach(([m,d])=>{ const e=difEf(l.loja,l.ymd,m,d); if(m==='CREDITO') totCred+=e.ef; else if(m==='DEBITO') totDeb+=e.ef; else totPix+=e.ef; if(e.o){ qtdOc++; totOc+=e.oc; } });
 
         const transacoes = listaPix
             .filter(p => p && p.loja === l.loja && p.dataVenda === l.ymd && (p.modalidade || 'PIX') === 'PIX')
@@ -1792,7 +1819,7 @@ function gerarRelatorio(){
 
     // KPIs
     const totalDif = totCred+totDeb+totPix;
-    const kpis=[['Total recebido',brl(totCredMaq+totDebMaq+totPixMaq+totCredMan+totDebMan+totPixChave)],['Total no sistema',brl(totCredSist+totDebSist+totPixSist)],['Diferença',fmtD(totalDif)],['Dias/lojas',String(linhas.length)]];
+    const kpis=[['Total recebido',brl(totCredMaq+totDebMaq+totPixMaq+totCredMan+totDebMan+totPixChave)],['Total no sistema',brl(totCredSist+totDebSist+totPixSist)],['Diferença',fmtD(totalDif)],['Ocultadas',qtdOc+' · '+brl(totOc)]];
     const kw=(W-2*M-30)/4; let y=112;
     kpis.forEach((k,i)=>{const x=M+i*(kw+10); doc.setDrawColor(203,213,225); doc.roundedRect(x,y,kw,52,6,6,'S');
       doc.setTextColor(...MU); doc.setFontSize(8); doc.text(k[0].toUpperCase(),x+10,y+18);
@@ -2028,10 +2055,17 @@ function enviarTV(cmd){
     canalTV.send({ type:'broadcast', event:'cmd', payload:cmd });
     if(navigator.vibrate) navigator.vibrate(15);
 }
+const TV_ABAS=['fin','controle','visao','fluxo','pix']; let tvTimer=null, tvAuto=true;
+function iniciarAuto(){ pararAuto(); tvAuto=true; $('#tvAutoB').textContent='⏸ Pausar troca';
+  tvTimer=setInterval(()=>{ const i=TV_ABAS.indexOf(currentAba); mudarAba(TV_ABAS[(i+1)%TV_ABAS.length]); window.scrollTo({top:0}); avisarEstado(); },30000); }
+function pararAuto(){ if(tvTimer) clearInterval(tvTimer); tvTimer=null; }
+function alternarAuto(){ if(tvTimer){ pararAuto(); tvAuto=false; $('#tvAutoB').textContent='▶ Trocar sozinho'; } else iniciarAuto(); }
 function receberTV(c){
     if(c.ping) return avisarEstado();
     if(!document.body.classList.contains('tv')) return;
-    if(c.aba) mudarAba(c.aba);
+    if(c.auto===1) iniciarAuto();
+    if(c.auto===0){ pararAuto(); tvAuto=false; $('#tvAutoB').textContent='▶ Trocar sozinho'; }
+    if(c.aba){ mudarAba(c.aba); if(tvTimer) iniciarAuto(); }
     if(c.periodo) atalhoPeriodo(c.periodo);
     if(c.atualizar) loadCloud(true);
     if(c.rolar==='topo') window.scrollTo({ top:0, behavior:'smooth' });
@@ -2049,9 +2083,10 @@ async function entrarTV(){
     await iniciarCanalTV();
     document.body.classList.add('tv');
     try { await document.documentElement.requestFullscreen(); } catch(e){}
+    iniciarAuto();
     avisarEstado();
 }
-function sairTV(){ document.body.classList.remove('tv'); if(document.fullscreenElement) document.exitFullscreen(); avisarEstado(); }
+function sairTV(){ pararAuto(); document.body.classList.remove('tv'); if(document.fullscreenElement) document.exitFullscreen(); avisarEstado(); }
 document.addEventListener('fullscreenchange', () => { if(!document.fullscreenElement && document.body.classList.contains('tv')) sairTV(); });
 async function abrirControle(){
     $('#ctrl').classList.add('open');
@@ -2063,6 +2098,30 @@ function fecharControle(){ $('#ctrl').classList.remove('open'); }
 
 async function sair(){ await sb.auth.signOut(); location.reload(); }
 conectarBanco();
+
+// ===== INSTALAR COMO APLICATIVO =====
+(function(){
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#1d4ed8"/><rect x="120" y="270" width="60" height="120" rx="12" fill="#fff"/><rect x="226" y="200" width="60" height="190" rx="12" fill="#fff"/><rect x="332" y="130" width="60" height="260" rx="12" fill="#fff"/></svg>';
+  const ic='data:image/svg+xml,'+encodeURIComponent(svg);
+  $('#appIcon').href=ic; $('#appTouch').href=ic;
+  const base=location.href.split('#')[0];
+  const man={name:'Gestão Financeira',short_name:'Gestão',start_url:base,scope:base.replace(/[^/]*$/,''),display:'standalone',background_color:'#ffffff',theme_color:'#1d4ed8',icons:[{src:ic,sizes:'any',type:'image/svg+xml',purpose:'any'}]};
+  $('#appManifest').href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));
+  const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if(instalado || localStorage.getItem('instNao')) return;
+  let evt=null;
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:98;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 14px;display:none;gap:10px;align-items:center;max-width:94vw;font-size:14px';
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  box.innerHTML='<b style="font-size:22px">📲</b><span id="instTx">Instale o painel como aplicativo para abrir direto pelo ícone.</span><button class="pri" id="instSim">Instalar</button><button id="instNao">Agora não</button>';
+  document.body.appendChild(box);
+  const mostrar=()=>box.style.display='flex';
+  $('#instNao').onclick=()=>{ box.remove(); localStorage.setItem('instNao','1'); };
+  $('#instSim').onclick=async()=>{ if(evt){ evt.prompt(); await evt.userChoice; box.remove(); } else { $('#instTx').innerHTML = ios ? 'No Safari, toque em <b>Compartilhar ⬆</b> e depois em <b>Adicionar à Tela de Início</b>.' : 'No menu do navegador (⋮), escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.'; $('#instSim').remove(); } };
+  addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); evt=e; mostrar(); });
+  addEventListener('appinstalled',()=>box.remove());
+  setTimeout(()=>{ if(!evt && location.protocol!=='file:') mostrar(); }, 4000);
+})();
 
 // Sincronização a cada 5 minutos, só depois do login
 const refrescar = () => { if(sb && !document.hidden && !$('dialog[open]') && $('#login').classList.contains('hide')) loadCloud(true); };
