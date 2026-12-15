@@ -64,7 +64,7 @@ th:first-child, td:first-child, td.l, th.l {
 .tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600}.tag.s{background:var(--okb);color:var(--ok)}.tag.n{background:var(--bab);color:var(--ba)}.tag.m{background:var(--wab);color:var(--wa)}.tag.ed{background:#e0e7ff;color:#3730a3}
 #drop{border:2px dashed var(--bd);border-radius:14px;padding:60px 20px;text-align:center;color:var(--mu);margin-top:20px;cursor:pointer}#drop.hot{border-color:var(--ac);color:var(--ac)}
 #msg{font-size:13px;color:var(--mu);margin-bottom:10px;font-weight:bold}
-canvas{max-height:300px}
+canvas{max-height:300px;max-width:100%}
 .hide{display:none!important}
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:min(480px,92vw);padding:20px}
 input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="month"], input[type="datetime-local"], select { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid var(--bd); border-radius: 6px; background:var(--bg); color:var(--tx);}
@@ -246,6 +246,7 @@ td,th{padding:9px 12px}
 @media(prefers-color-scheme:dark){:root{--tx:#f1f5fb;--mu:#a3afc6;--bd:#2a3654;--wa:#fcd34d;--ok:#4ade80;--ba:#fca5a5}}
 /* ===== Modo TV + Controle remoto ===== */
 body.tv header,body.tv nav{display:none!important}
+body.tv #bModo{display:none}
 body.tv main{max-width:none;padding:28px 40px}
 body.tv{font-size:17px}
 body.tv .card{padding:24px 28px}
@@ -265,9 +266,161 @@ body.tv #tvBar{display:flex}
 #ctrl .ct-g button{padding:16px 10px;font-size:15px;font-weight:600;border-radius:14px;background:var(--card)}
 #ctrl .ct-g button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 #ctrl .ct-g button.wide{grid-column:1/-1}
+/* ===== Modo profissional / didático ===== */
+.ico{display:none;width:20px;height:20px;flex:none}
+.sh,.lbl,#bMenu{display:none}
+.emo.mob{display:none}
+.acoes,.mais{display:contents}
+.atalhos{display:flex;gap:6px;flex-wrap:wrap}
+#bMenu{align-items:center;justify-content:center;padding:8px 10px}
+#bModo{position:fixed;right:18px;bottom:calc(18px + var(--inst-h,0px));z-index:60;width:46px;height:46px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--bd);color:var(--mu);box-shadow:0 6px 20px rgba(15,23,42,.18);cursor:pointer}
+#bModo:hover{color:var(--tx);border-color:var(--ac)}
+#bModo[aria-checked=true]{background:var(--ac);border-color:var(--ac);color:#fff}
+#bModo svg{width:20px;height:20px;flex:none}
+#bModo:focus-visible,#bMenu:focus-visible,nav button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.mx-cards{display:none;gap:10px}
+.mx-card{border:1px solid var(--bd);border-left:3px solid var(--ok);border-radius:12px;padding:12px 12px 10px;background:var(--card);min-width:0}
+.mx-card.bad{border-left-color:var(--wa)}
+.mc-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px}
+.mc-h b{font-size:14px}.mc-h span{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
+.mc-r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd)}
+.mc-r>div{min-width:0}.mc-r b{display:block;font-size:13px}
+.mc-r small{display:block;font-size:11.5px;color:var(--mu);font-variant-numeric:tabular-nums}
+.mc-x{font-size:11.5px;color:var(--mu);margin-top:4px}
+.mx-card .obs-input{width:100%!important;margin:6px 0 0!important;background:var(--bg)}
+
+body.pro{--radius:10px;--shadow:none}
+body.pro .emo,body.pro .didat,body.pro .mx-steps,body.pro .mx-eq,body.pro .mx-eyebrow,body.pro .sub-t,body.pro .mx-verdict,body.pro .mx-bars,body.pro .mx-bars+.mx-row{display:none!important}
+body.pro .ico{display:block}
+body.pro header{background:var(--card);color:var(--tx);border-bottom:1px solid var(--bd);box-shadow:none}
+body.pro header h1{color:var(--tx);font-size:15px;font-weight:700;letter-spacing:-.01em}
+body.pro header button,body.pro header input{background:transparent;border-color:var(--bd);color:var(--tx)}
+body.pro header button:hover{background:var(--ac-soft);border-color:var(--bd)}
+body.pro header input[type=date]{color-scheme:light dark}
+body.pro header .periodo span{color:var(--mu)!important}
+body.pro #bModo{background:var(--card);border-color:var(--bd);color:var(--mu);box-shadow:0 2px 10px rgba(15,23,42,.12)}
+body.pro #bModo[aria-checked=true]{background:var(--tx);border-color:var(--tx);color:var(--card)}
+body.pro button.pri,body.pro header button.pri{background:var(--tx);color:var(--card);border:1px solid var(--tx);box-shadow:none;font-weight:600}
+body.pro button.pri:hover,body.pro header button.pri:hover{background:var(--tx);opacity:.88}
+body.pro .btn-wa-resumo{background:transparent;color:#128c4a;border-color:#25d366}
+body.pro .card{box-shadow:none;border-radius:10px;padding:16px 18px}
+body.pro .kpi::before{display:none}
+body.pro .kpi small{font-size:10.5px}
+body.pro .kpi b{font-size:20px;font-weight:650}
+body.pro h2{font-size:14px;font-weight:650}
+body.pro td,body.pro th{padding:7px 10px}
+body.pro .tbl-maq td{padding:8px 10px}
+body.pro tbody tr:hover td{background:var(--bg)}
+body.pro .mx-hero{margin-bottom:12px;align-items:center}
+body.pro .mx-hero h2{font-size:16px}
+body.pro .mx-total{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:12px 16px;margin-bottom:12px}
+body.pro .mx-total b{font-size:20px}
+body.pro .mx-mods{gap:10px;margin-bottom:16px}
+body.pro .mx-mod{border-top-width:2px;border-radius:10px;padding:12px 14px}
+body.pro .mx-mod h4{margin-bottom:6px}
+body.pro .store-card{border-radius:10px}
+body.pro .store-card:hover{transform:none;box-shadow:none}
+body.pro .fin-box{border-radius:10px;padding:16px 18px}
+body.pro .fin-bar-container{height:22px;text-shadow:none;font-size:12px}
+body.pro .dep-alert{background:var(--wab);border-color:color-mix(in srgb,var(--wa) 45%,transparent)}
+body.pro .dep-alert .titulo,body.pro .dep-alert .info b{color:var(--wa)}
+body.pro dialog{border-radius:12px}
+body.pro #msg{font-weight:500;font-size:12px}
+
+@media(min-width:761px){
+  body.pro header{padding:10px 28px}
+  body.pro #bMenu{display:inline-flex}
+  body.pro .mais{display:none;position:absolute;right:28px;top:calc(100% + 6px);z-index:30;flex-direction:column;min-width:210px;padding:6px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 14px 36px rgba(15,23,42,.16)}
+  body.pro header.open .mais{display:flex}
+  body.pro .mais button{border:0;text-align:left;padding:9px 12px;border-radius:8px}
+  body.pro .mais .lbl{display:inline}
+  body.pro nav{padding:0 28px;gap:2px}
+  body.pro nav button{display:inline-flex;align-items:center;gap:8px;border-radius:0;padding:12px 12px;background:none;color:var(--mu);border-bottom:2px solid transparent}
+  body.pro nav button:hover{background:none;color:var(--tx)}
+  body.pro nav button.active{background:none;color:var(--tx);border-bottom-color:var(--tx)}
+  body.pro nav .ico{width:16px;height:16px}
+  body.pro main{padding-top:18px}
+}
+
+/* ===== Celular ===== */
+@media(max-width:760px){
+  body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  header,body.pro header{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 14px 12px}
+  header h1,body.pro header h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #bMenu{display:inline-flex;min-height:38px}
+  .periodo{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+  .periodo .per-l{display:none}
+  .periodo input{width:100%;min-width:0}
+  .atalhos{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+  .atalhos::-webkit-scrollbar{display:none}
+  .atalhos button{flex:1 0 auto;border-radius:99px}
+  .acoes{display:none;position:absolute;left:10px;right:10px;top:54px;z-index:30;grid-template-columns:1fr 1fr;gap:8px;padding:10px;background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 18px 40px rgba(15,23,42,.25)}
+  header.open .acoes{display:grid}
+  header .acoes button{background:var(--bg);border-color:var(--bd);color:var(--tx);min-height:44px;text-align:center}
+  header .acoes button:hover{background:var(--ac-soft);border-color:var(--bd)}
+  header .acoes #bImp{grid-column:1/-1;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;border:0}
+  body.pro header .acoes #bImp{background:var(--tx);color:var(--card)}
+  .acoes .lbl{display:inline}
+  #bModo{right:12px;bottom:calc(80px + var(--inst-h,0px) + env(safe-area-inset-bottom));width:42px;height:42px}
+
+  nav,body.pro nav{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));overflow:visible;border-top:1px solid var(--bd);border-bottom:0;box-shadow:0 -6px 24px rgba(15,23,42,.07);background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(14px)}
+  nav button,body.pro nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:50px;padding:5px 2px;font-size:10.5px;font-weight:600;border-radius:12px;color:var(--mu);background:none}
+  nav button.active,body.pro nav button.active{background:var(--ac-soft);color:var(--ac)}
+  nav .lg{display:none}
+  nav .sh{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  nav .emo,nav .emo.mob{display:block;font-size:18px;line-height:1.15}
+
+  main,body.pro main{padding:14px 12px 28px}
+  .card,body.pro .card{padding:14px;border-radius:14px}
+  .grid{gap:10px}
+  .kpis{grid-template-columns:1fr 1fr}
+  .kpi b,body.pro .kpi b{font-size:17px}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .grid-cards{grid-template-columns:1fr 1fr;gap:10px}
+  .store-card{padding:12px}.store-card .val{font-size:16px}
+  main table:not(.wrap table){display:block;overflow-x:auto}
+  main div[style*="display:flex"],main div[style*="display: flex"]{flex-wrap:wrap}
+  main [style*="min-width:300px"]{min-width:0!important;flex:1 1 100%!important}
+  input,select,textarea,.obs-input{font-size:16px!important}
+  main button,dialog button{min-height:40px}
+  main button.mini,main td button{min-height:34px}
+  h2{font-size:15px}
+  .wrap{max-height:70vh;-webkit-overflow-scrolling:touch}
+  th,td,body.pro th,body.pro td{padding:8px 10px}
+  .filtro-bar>div{flex:1 1 140px}
+  .filtro-bar input,.filtro-bar select,#selLojaCaixa,#pixFiltroLoja{width:100%!important}
+  .dep-alert .acoes button{flex:1 1 auto;min-height:40px}
+  .fin-box{padding:14px}
+
+  .mx-hero>div:last-child{width:100%}
+  .mx-hero select{width:100%!important}
+  .mx-hero button{flex:1 1 auto}
+  .mx-steps{grid-template-columns:1fr 1fr;gap:8px}
+  .mx-step{padding:10px;gap:8px}
+  .mx-step i{width:24px;height:24px;font-size:12px}
+  .mx-eq{gap:6px;padding:10px;font-size:12px}
+  .mx-eq .chip{padding:4px 8px}
+  .mx-eq .legend-pills{margin:6px 0 0!important;justify-content:center}
+  .mx-total,body.pro .mx-total{padding:14px}
+  .mx-total b,body.pro .mx-total b{font-size:19px}
+  .mx-mods{grid-template-columns:minmax(0,1fr)}
+  #t1{max-height:none;overflow:visible}
+  #t1 .tbl-maq{display:none}
+  .mx-cards{display:grid}
+
+  dialog,body.pro dialog{width:100vw!important;max-width:100vw;margin:auto 0 0;border:0;border-radius:20px 20px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
+  #rwTexto{min-height:200px}
+  .rw-esc button{flex:1}
+  #instBox{bottom:calc(78px + env(safe-area-inset-bottom))!important;width:94vw;flex-wrap:wrap}
+  #tvBar{bottom:calc(78px + env(safe-area-inset-bottom))}
+}
+
 </style>
 </head>
 <body>
+<script>try{if(localStorage.getItem("gf_modo")!=="didatico")document.body.classList.add("pro")}catch(e){}</script>
+
+<button type="button" id="bModo" role="switch" aria-checked="true" onclick="setModo(!document.body.classList.contains('pro'))" aria-label="Modo didático" title="Modo didático ligado — clique para o layout limpo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.2.9 1.9v.2h5.2v-.2c0-.7.3-1.4.9-1.9A6 6 0 0 0 12 3Z"/></svg></button>
 
 <!-- TELA DE LOGIN (Supabase Auth) -->
 <div id="login" class="hide" style="position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:99">
@@ -280,35 +433,42 @@ body.tv #tvBar{display:flex}
   </div>
 </div>
 
-<header>
-  <h1>📊 Gestão Financeira</h1>
+<header id="hd">
+  <h1><span class="emo">📊 </span>Gestão Financeira</h1>
+  <button type="button" id="bMenu" aria-label="Menu" aria-expanded="false" onclick="alternarMenu(event)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="periodo">
-    <span style="color:var(--mu);font-size:12px">Período:</span>
-    <input type="date" id="dtDe" title="De">
+    <span class="per-l" style="color:var(--mu);font-size:12px">Período:</span>
+    <input type="date" id="dtDe" title="De" aria-label="Período: de">
     <span style="color:var(--mu);font-size:12px">até</span>
-    <input type="date" id="dtAte" title="Até">
-    <button class="mini" onclick="atalhoPeriodo('hoje')">Hoje</button>
-    <button class="mini" onclick="atalhoPeriodo('ontem')">Ontem</button>
-    <button class="mini" onclick="atalhoPeriodo('7')">7 dias</button>
-    <button class="mini" onclick="atalhoPeriodo('mes')">Este mês</button>
-    <button class="mini" onclick="atalhoPeriodo('tudo')">Tudo</button>
+    <input type="date" id="dtAte" title="Até" aria-label="Período: até">
+    <div class="atalhos">
+      <button class="mini" onclick="atalhoPeriodo('hoje')">Hoje</button>
+      <button class="mini" onclick="atalhoPeriodo('ontem')">Ontem</button>
+      <button class="mini" onclick="atalhoPeriodo('7')">7 dias</button>
+      <button class="mini" onclick="atalhoPeriodo('mes')">Este mês</button>
+      <button class="mini" onclick="atalhoPeriodo('tudo')">Tudo</button>
+    </div>
   </div>
-  <button id="bImp" class="pri">📂 Anexar planilha do dia</button>
-  <button id="bDias" onclick="abrirDias()">🗓 Dias lançados</button>
-  <button id="bSave" class="hide" disabled>☁ Salvar na nuvem</button>
-  <button id="bCfg" title="Configurar Supabase">⚙</button>
-  <button onclick="entrarTV()" title="Mostrar na TV">📺 Modo TV</button>
-  <button onclick="abrirControle()" title="Controlar a TV pelo celular">📱 Controle</button>
-  <button id="bSair" onclick="sair()" title="Sair">⏻ Sair</button>
+  <div class="acoes" id="hdAcoes">
+    <button id="bImp" class="pri"><span class="emo">📂 </span>Anexar planilha do dia</button>
+    <div class="mais">
+      <button id="bDias" onclick="abrirDias()"><span class="emo">🗓 </span>Dias lançados</button>
+      <button id="bSave" class="hide" disabled><span class="emo">☁ </span>Salvar na nuvem</button>
+      <button id="bCfg" title="Configurar Supabase"><span class="emo">⚙</span><span class="lbl">Configuração</span></button>
+      <button onclick="entrarTV()" title="Mostrar na TV"><span class="emo">📺 </span>Modo TV</button>
+      <button onclick="abrirControle()" title="Controlar a TV pelo celular"><span class="emo">📱 </span>Controle<span class="lbl"> da TV</span></button>
+      <button id="bSair" onclick="sair()" title="Sair"><span class="emo">⏻ </span>Sair</button>
+    </div>
+  </div>
   <input type="file" id="file" accept=".xlsx,.xls" class="hide" multiple>
 </header>
 
-<nav>
-  <button id="navFin" onclick="mudarAba('fin')">💳 Painel Financeiro</button>
-  <button id="navControle" onclick="mudarAba('controle')">📊 Controle Geral</button>
-  <button id="navVisao" class="active" onclick="mudarAba('visao')">Visão Geral (Planilha)</button>
-  <button id="navFluxo" onclick="mudarAba('fluxo')">Fluxo de Caixa & Depósitos</button>
-  <button id="navPix" onclick="mudarAba('pix')">Lançamentos Manuais</button>
+<nav aria-label="Seções">
+  <button id="navFin" onclick="mudarAba('fin')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg><span class="emo">💳 </span><span class="lg">Painel Financeiro</span><span class="sh">Financeiro</span></button>
+  <button id="navControle" onclick="mudarAba('controle')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="emo">📊 </span><span class="lg">Controle Geral</span><span class="sh">Controle</span></button>
+  <button id="navVisao" class="active" onclick="mudarAba('visao')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18M9 4v16"/></svg><span class="emo mob">📋 </span><span class="lg">Visão Geral (Planilha)</span><span class="sh">Visão geral</span></button>
+  <button id="navFluxo" onclick="mudarAba('fluxo')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span class="emo mob">💰 </span><span class="lg">Fluxo de Caixa &amp; Depósitos</span><span class="sh">Caixa</span></button>
+  <button id="navPix" onclick="mudarAba('pix')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/><circle cx="12" cy="12" r="9"/></svg><span class="emo mob">💠 </span><span class="lg">Lançamentos Manuais</span><span class="sh">Manuais</span></button>
 </nav>
 
 <main>
@@ -355,7 +515,7 @@ body.tv #tvBar{display:flex}
     <div class="card" style="margin-top:20px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
           <h2 style="margin:0">Lançamentos e Vendas (Para Abater)</h2>
-          <button class="pri" onclick="abrirRecebimento()">➕ Adicionar recebimento (DIMO / PARCELEX)</button>
+          <button class="pri" onclick="abrirRecebimento()"><span class="emo">➕ </span>Adicionar recebimento (DIMO / PARCELEX)</button>
         </div>
         <div class="wrap" id="tFinLancamentos"></div>
     </div>
@@ -393,7 +553,7 @@ body.tv #tvBar{display:flex}
         </div>
     </div>
     <div id="detalheLoja" class="card hide" style="margin-top:20px;">
-        <button onclick="$('#detalheLoja').classList.add('hide');$('#resumoMensal').classList.remove('hide')" style="margin-bottom:15px;font-weight:bold;">⬅ Voltar para o Resumo</button>
+        <button onclick="$('#detalheLoja').classList.add('hide');$('#resumoMensal').classList.remove('hide')" style="margin-bottom:15px;font-weight:bold;"><span class="emo">⬅ </span>Voltar para o Resumo</button>
         <h2 id="tituloLoja" style="text-align:center; text-transform:uppercase;"></h2>
         <div class="wrap"><table id="tabelaDias"><thead id="theadDias"></thead><tbody id="tbodyDias"></tbody></table></div>
         <div style="display:flex; gap:20px; flex-wrap:wrap; margin-top:20px;">
@@ -405,8 +565,8 @@ body.tv #tvBar{display:flex}
   <!-- ABA VISÃO GERAL -->
   <div id="abaVisao" class="hide">
     <div class="grid two">
-        <div class="card"><h2>📈 Controle Geral (Tabelas)</h2><div class="wrap" id="tControle"></div></div>
-        <div class="card"><h2>💼 Plano de Contas</h2><div class="wrap" id="tPlano"></div></div>
+        <div class="card"><h2><span class="emo">📈 </span>Controle Geral (Tabelas)</h2><div class="wrap" id="tControle"></div></div>
+        <div class="card"><h2><span class="emo">💼 </span>Plano de Contas</h2><div class="wrap" id="tPlano"></div></div>
     </div>
     <div class="grid kpis" id="kpis"></div>
     <div class="grid two">
@@ -424,8 +584,8 @@ body.tv #tvBar{display:flex}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <select id="filtroLojaMaq" onchange="renderVisao()" style="width:210px;margin:0;"><option value="">Todas as Lojas</option></select>
-          <button class="btn-wa-resumo" onclick="abrirResumoWhats()">📱 Resumo p/ WhatsApp</button>
-          <button class="pri" onclick="gerarRelatorio()">⬇ Baixar relatório PDF</button>
+          <button class="btn-wa-resumo" onclick="abrirResumoWhats()"><span class="emo">📱 </span>Resumo p/ WhatsApp</button>
+          <button class="pri" onclick="gerarRelatorio()"><span class="emo">⬇ </span>Baixar relatório PDF</button>
         </div>
       </div>
       <div class="mx-steps">
@@ -452,10 +612,10 @@ body.tv #tvBar{display:flex}
   <!-- ABA FLUXO DE CAIXA -->
   <div id="abaFluxo" class="hide">
     <div class="card">
-      <h2>💰 Fluxo de Caixa e Ajustes (Visão Global)</h2>
+      <h2><span class="emo">💰 </span>Fluxo de Caixa e Ajustes (Visão Global)</h2>
       <div style="display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap;align-items:center;">
         <select id="selLojaCaixa" style="width:200px;" onchange="renderFluxo()"></select>
-        <button class="pri" onclick="abrirModalDeposito()">➕ Lançar Depósito (Caixa)</button>
+        <button class="pri" onclick="abrirModalDeposito()"><span class="emo">➕ </span>Lançar Depósito (Caixa)</button>
       </div>
       <div class="wrap" id="tCaixaHistorico"></div>
     </div>
@@ -464,8 +624,8 @@ body.tv #tvBar{display:flex}
   <!-- ABA LANÇAMENTOS MANUAIS (PIX chave / Crédito / Débito) -->
   <div id="abaPix" class="hide">
     <div class="card">
-      <h2>💠 Lançamentos manuais (PIX chave / Crédito / Débito)</h2>
-      <p style="font-size:12px;color:var(--mu);margin-top:0">
+      <h2><span class="emo">💠 </span>Lançamentos manuais (PIX chave / Crédito / Débito)</h2>
+      <p class="didat" style="font-size:12px;color:var(--mu);margin-top:0">
         Valores recebidos fora da maquininha. Eles somam ao valor da máquina na Visão Geral antes de comparar com o sistema.
       </p>
       <div style="background:var(--bg); padding:15px; border-radius:8px; margin-bottom:20px; display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
@@ -486,7 +646,7 @@ body.tv #tvBar{display:flex}
         <h3 style="margin:0;font-size:15px">Histórico de lançamentos</h3>
         <div style="display:flex;gap:8px;align-items:center"><label style="margin:0;font-size:12px;color:var(--mu)">Filtrar por loja</label>
         <select id="pixFiltroLoja" onchange="renderPix()" style="width:200px;margin:0"><option value="">Todas as lojas</option></select>
-        <button class="pri" onclick="relatorioManuais()">⬇ Baixar relatório PDF</button></div>
+        <button class="pri" onclick="relatorioManuais()"><span class="emo">⬇ </span>Baixar relatório PDF</button></div>
       </div>
       <div id="pixFiltroResumo" class="muted small" style="margin-bottom:8px"></div>
       <div class="wrap" id="tPixHistorico"></div>
@@ -508,7 +668,7 @@ body.tv #tvBar{display:flex}
 
 <dialog id="dlgEditarCaixa">
     <h2>Editar Saldos do Caixa</h2>
-    <p style="font-size:12px; color:var(--mu);">Deixe em branco para usar o valor original da planilha.</p>
+    <p class="didat" style="font-size:12px; color:var(--mu);">Deixe em branco para usar o valor original da planilha.</p>
     <label>Saldo Inicial Manual (R$)</label><input type="number" id="edCaixaIni" step="0.01" placeholder="Automático">
     <label>Saldo Final Manual (R$)</label><input type="number" id="edCaixaFim" step="0.01" placeholder="Automático">
     <div style="text-align:right; margin-top:15px;">
@@ -557,7 +717,7 @@ body.tv #tvBar{display:flex}
 </dialog>
 
 <dialog id="dlgDias" style="width:min(560px,94vw)">
-  <h2>🗓 Dias lançados</h2>
+  <h2><span class="emo">🗓 </span>Dias lançados</h2>
   <div class="wrap" id="listaDias"></div>
   <div id="avisoSemData" style="margin-top:10px"></div>
   <div style="text-align:right; margin-top:15px;"><button onclick="$('#dlgDias').close()">Fechar</button></div>
@@ -567,7 +727,7 @@ body.tv #tvBar{display:flex}
     <small class="muted">PIX chave (manual)</small>
     <h2 id="pdTitulo" style="margin-top:2px;"></h2>
     <div class="pd-total"><span>Total lançado</span><b id="pdTotal"></b></div>
-    <p class="muted small" style="margin:6px 0 12px;">Esse valor é somado ao PIX da máquina antes de ser comparado com o sistema.</p>
+    <p class="muted small didat" style="margin:6px 0 12px;">Esse valor é somado ao PIX da máquina antes de ser comparado com o sistema.</p>
     <div class="wrap" id="pdLista"></div>
     <div style="text-align:right; margin-top:14px;"><button onclick="$('#dlgPixDetalhe').close()">Fechar</button></div>
 </dialog>
@@ -621,7 +781,7 @@ body.tv #tvBar{display:flex}
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap">
       <button onclick="$('#dlgResumoWhats').close()">Cancelar</button>
       <button onclick="copiarResumoWhats()">Copiar</button>
-      <button class="btn-wa-resumo" onclick="enviarResumoWhats()">📱 Enviar p/ WhatsApp</button>
+      <button class="btn-wa-resumo" onclick="enviarResumoWhats()"><span class="emo">📱 </span>Enviar p/ WhatsApp</button>
     </div>
 </dialog>
 
@@ -629,9 +789,9 @@ body.tv #tvBar{display:flex}
     <small class="muted" id="ocSub"></small>
     <h2 style="margin-top:2px;">Ocultar diferença</h2>
     <div class="pd-total"><span>Diferença</span><b id="ocValor"></b></div>
-    <p class="muted small" style="margin:4px 0 6px;">A parte oculta fica cinza e não entra na soma geral das diferenças.</p>
-    <label class="oc-op"><input type="radio" name="ocTipo" value="total" checked onchange="ocTipoChange()"><div><b>Ocultar valor total</b><br><span class="muted small">A diferença inteira deixa de contar.</span></div></label>
-    <label class="oc-op"><input type="radio" name="ocTipo" value="parcial" onchange="ocTipoChange()"><div><b>Ocultar valor parcial</b><br><span class="muted small">Só uma parte deixa de contar; o restante continua.</span></div></label>
+    <p class="muted small didat" style="margin:4px 0 6px;">A parte oculta fica cinza e não entra na soma geral das diferenças.</p>
+    <label class="oc-op"><input type="radio" name="ocTipo" value="total" checked onchange="ocTipoChange()"><div><b>Ocultar valor total</b><br class="didat"><span class="muted small didat">A diferença inteira deixa de contar.</span></div></label>
+    <label class="oc-op"><input type="radio" name="ocTipo" value="parcial" onchange="ocTipoChange()"><div><b>Ocultar valor parcial</b><br class="didat"><span class="muted small didat">Só uma parte deixa de contar; o restante continua.</span></div></label>
     <div id="ocParcialBox" style="display:none"><label>Valor a ocultar (R$)</label><input type="number" step="0.01" min="0" id="ocParcial"></div>
     <label>Motivo (opcional)</label><input type="text" id="ocMotivo" placeholder="Ex.: venda lançada no dia seguinte">
     <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap">
@@ -916,14 +1076,14 @@ function renderFluxo(){
           const sobraCalc = a.saldo - valorDep;
           alertasHtml += `
             <div class="dep-alert">
-              <div class="titulo">⚠ Alerta de Depósito — ${esc(a.loja)}</div>
+              <div class="titulo"><span class="emo">⚠ </span>Alerta de Depósito — ${esc(a.loja)}</div>
               <div class="info">
                 Saldo em cofre: <b>${brl(a.saldo)}</b> (dia ${dmyDe(a.dia)}) — acima de R$ 500.
                 Depósito sugerido: <b>${brl(valorDep)}</b> (múltiplo de 50), deixando <b>${brl(sobraCalc)}</b> de saldo.
                 ${a.status === 'adiado' ? '<br><span class="tag m">Adiado de dia anterior</span>' : ''}
               </div>
               <div class="acoes">
-                <button class="btn-wa" onclick="enviarWhatsDeposito('${esc(a.loja)}', '${a.dia}', ${valorDep})">📱 Enviar p/ WhatsApp</button>
+                <button class="btn-wa" onclick="enviarWhatsDeposito('${esc(a.loja)}', '${a.dia}', ${valorDep})"><span class="emo">📱 </span>Enviar p/ WhatsApp</button>
                 <input type="number" id="depVal_${a.chaveAlerta.replace(/[^a-z0-9]/gi,'_')}" value="${valorDep}" step="0.01" placeholder="Valor dep.">
                 <button class="btn-ok" onclick="marcarDepositoFeito('${esc(a.loja)}', '${a.dia}', 'depVal_${a.chaveAlerta.replace(/[^a-z0-9]/gi,'_')}')">✔ Depósito feito</button>
                 <button class="btn-no" onclick="marcarDepositoNaoFeito('${esc(a.loja)}', '${a.dia}')">✖ Não foi feito</button>
@@ -970,7 +1130,7 @@ function renderFluxo(){
                   <td class="ba">${depositoLancado > 0 ? '- '+brl(depositoLancado) : '—'}</td>
                   <td><b>${brl(saldoFinalExib)}</b> ${edit.fim !== undefined && edit.fim !== '' ? '<span class="tag ed">Editado</span>' : ''}</td>
                   <td>
-                    <button onclick="abrirEditarCaixa('${loja}', '${dataFormatada}')" style="padding:2px 8px;font-size:11px; background:transparent; border:1px solid var(--bd);">✏️ Editar</button>
+                    <button onclick="abrirEditarCaixa('${loja}', '${dataFormatada}')" style="padding:2px 8px;font-size:11px; background:transparent; border:1px solid var(--bd);"><span class="emo">✏️ </span>Editar</button>
                     <button onclick="abrirModalDeposito('${loja}', '${dataFormatada}')" style="padding:2px 8px;font-size:11px;">Lançar Dep.</button>
                   </td>
               </tr>`;
@@ -1589,7 +1749,7 @@ function renderVisao(){
   const filtradosT1 = lojaSel ? t1.filter(r => r[1] === lojaSel) : t1;
 
   let cCred = 0, cDeb = 0, cPix = 0;
-  let htmlT1 = '';
+  let htmlT1 = '', htmlCards = '';
   const AG={C:{m:0,k:0,s:0},D:{m:0,k:0,s:0},P:{m:0,k:0,s:0}}; let nDiv=0;
 
   filtradosT1.forEach(r => {
@@ -1631,15 +1791,23 @@ function renderVisao(){
         <td>${brl(pixMaq)}</td><td>${celulaManual}</td><td>${brl(pixSist)}</td><td>${celDif(loja,dYMD,'PIX',difPix)}</td>
         <td><input type="text" class="obs-input" value="${esc(txtObs)}" placeholder="Obs..." onblur="salvarObsMaq('${esc(loja)}', '${dYMD}', this.value)"></td>
       </tr>`;
+      const linhaCard = (nome, maq, sist, cel, extra) => `<div class="mc-r"><div><b>${nome}</b><small>Máq. ${brl(maq)} · Sist. ${brl(sist)}</small>${extra||''}</div>${cel}</div>`;
+      htmlCards += `<div class="mx-card ${temDiv?'bad':''}">
+        <div class="mc-h"><b>${esc(loja)}</b><span>${esc(r[0])}</span></div>
+        ${linhaCard('Crédito', credMaq, credSist, celDif(loja,dYMD,'CREDITO',difCred))}
+        ${linhaCard('Débito', debMaq, debSist, celDif(loja,dYMD,'DEBITO',difDeb))}
+        ${linhaCard('PIX', pixMaq, pixSist, celDif(loja,dYMD,'PIX',difPix), mPix > 0 ? `<div class="mc-x">Chave: ${celulaManual}</div>` : '')}
+        <input type="text" class="obs-input" value="${esc(txtObs)}" placeholder="Observação..." aria-label="Observação" onblur="salvarObsMaq('${esc(loja)}', '${dYMD}', this.value)">
+      </div>`;
   });
 
-  $('#t1').innerHTML = `<table class="tbl-maq">
+  $('#t1').innerHTML = `<div class="mx-cards">${htmlCards || '<div class="empty">Nenhum dado no período</div>'}</div><table class="tbl-maq">
     <thead>
       <tr>
         <th rowspan="2">Data</th><th rowspan="2">Loja</th>
-        <th colspan="3" class="grp grp-c">💳 CRÉDITO</th>
-        <th colspan="3" class="grp grp-d">💳 DÉBITO</th>
-        <th colspan="4" class="grp grp-p">💠 PIX</th>
+        <th colspan="3" class="grp grp-c"><span class="emo">💳 </span>CRÉDITO</th>
+        <th colspan="3" class="grp grp-d"><span class="emo">💳 </span>DÉBITO</th>
+        <th colspan="4" class="grp grp-p"><span class="emo">💠 </span>PIX</th>
         <th rowspan="2">Observação</th>
       </tr>
       <tr>
@@ -1659,7 +1827,7 @@ function renderVisao(){
   const nLin=filtradosT1.length;
   $('#mxTotal').innerHTML=`<div><small>Resultado do período${lojaSel?' · '+esc(lojaSel):''}</small><br><b>${Math.abs(cTotal)<.005?'✔ Tudo bateu':(cTotal>0?'▲ +':'▼ ')+brl(cTotal)}</b></div>
     <div style="text-align:right"><small>Dias/lojas conferidos</small><br><b>${nLin}</b> <small>· ${nDiv} com diferença</small></div>`;
-  const MD=[['C','💳 Crédito','--cC',cCred],['D','💳 Débito','--cD',cDeb],['P','💠 PIX','--cP',cPix]];
+  const MD=[['C','<span class="emo">💳 </span>Crédito','--cC',cCred],['D','<span class="emo">💳 </span>Débito','--cD',cDeb],['P','<span class="emo">💠 </span>PIX','--cP',cPix]];
   $('#mxMods').innerHTML=MD.map(([k,t,c,d])=>{const g=AG[k],tot=g.m+g.k,mx=Math.max(tot,g.s,1);
     const cls=Math.abs(d)<.005?'ok':d>0?'up':'down';
     const txt=cls==='ok'?'Tudo certo: o valor recebido é igual ao lançado no sistema.':cls==='up'?`Entrou ${brl(d)} a mais do que foi lançado. Verifique vendas não registradas no sistema.`:`O sistema tem ${brl(-d)} a mais do que foi recebido. Verifique lançamentos duplicados ou pagamentos não passados.`;
@@ -2021,7 +2189,7 @@ function renderDias(){
     const { cont, semData } = resumoDias();
     const dias = Object.keys(cont).sort().reverse();
     $('#listaDias').innerHTML = `<table><tr><th class="l">Dia</th><th>Linhas</th><th>Ação</th></tr>${
-        dias.map(d=>`<tr><td>${dmyDe(d)}</td><td>${cont[d]}</td><td><button onclick="apagarDia('${d}')" style="color:var(--ba);padding:3px 10px;font-size:12px;">🗑 Apagar dia</button></td></tr>`).join('')
+        dias.map(d=>`<tr><td>${dmyDe(d)}</td><td>${cont[d]}</td><td><button onclick="apagarDia('${d}')" style="color:var(--ba);padding:3px 10px;font-size:12px;"><span class="emo">🗑 </span>Apagar dia</button></td></tr>`).join('')
         || '<tr><td colspan="3" style="text-align:center;color:var(--mu)">Nenhum dia lançado.</td></tr>'}</table>`;
     $('#avisoSemData').innerHTML = semData>0
         ? `<span style="color:var(--mu);font-size:12px">Há ${semData} linha(s) antigas sem data. </span><button onclick="apagarSemData()" style="font-size:12px;padding:3px 10px;color:var(--ba)">Apagar essas linhas</button>`
@@ -2109,6 +2277,23 @@ async function importFile(files){
 }
 
 function chart(id,cfg){if(charts[id])charts[id].destroy();Chart.defaults.color=css('--mu');Chart.defaults.borderColor=css('--bd');charts[id]=new Chart($(id),cfg)}
+
+// ===== MODO PROFISSIONAL / DIDÁTICO + MENU =====
+function setModo(pro){
+    document.body.classList.toggle('pro', !!pro);
+    store.set('gf_modo', pro ? 'pro' : 'didatico');
+    const b = $('#bModo');
+    if(b){
+        b.setAttribute('aria-checked', String(!pro));
+        b.title = pro ? 'Modo didático desligado — clique para ligar as explicações' : 'Modo didático ligado — clique para o layout limpo';
+    }
+    fecharMenu();
+}
+function fecharMenu(){ $('#hd').classList.remove('open'); $('#bMenu').setAttribute('aria-expanded','false'); }
+function alternarMenu(e){ e.stopPropagation(); const ab = $('#hd').classList.toggle('open'); $('#bMenu').setAttribute('aria-expanded', String(ab)); }
+document.addEventListener('click', e => { if(!e.target.closest('#bMenu')) fecharMenu(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') fecharMenu(); });
+setModo(store.get('gf_modo') !== 'didatico');
 
 // INICIALIZAÇÃO
 $('#bImp').onclick=()=>$('#file').click();
@@ -2226,13 +2411,14 @@ conectarBanco();
   const box=document.createElement('div');
   box.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:98;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 14px;display:none;gap:10px;align-items:center;max-width:94vw;font-size:14px';
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  box.innerHTML='<b style="font-size:22px">📲</b><span id="instTx">Instale o painel como aplicativo para abrir direto pelo ícone.</span><button class="pri" id="instSim">Instalar</button><button id="instNao">Agora não</button>';
+  box.id='instBox';box.innerHTML='<b style="font-size:22px">📲</b><span id="instTx">Instale o painel como aplicativo para abrir direto pelo ícone.</span><button class="pri" id="instSim">Instalar</button><button id="instNao">Agora não</button>';
   document.body.appendChild(box);
-  const mostrar=()=>box.style.display='flex';
-  $('#instNao').onclick=()=>{ box.remove(); localStorage.setItem('instNao','1'); };
-  $('#instSim').onclick=async()=>{ if(evt){ evt.prompt(); await evt.userChoice; box.remove(); } else { $('#instTx').innerHTML = ios ? 'No Safari, toque em <b>Compartilhar ⬆</b> e depois em <b>Adicionar à Tela de Início</b>.' : 'No menu do navegador (⋮), escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.'; $('#instSim').remove(); } };
+  const mostrar=()=>{ box.style.display='flex'; document.body.style.setProperty('--inst-h',(box.offsetHeight+10)+'px'); };
+  const esconder=()=>{ box.remove(); document.body.style.setProperty('--inst-h','0px'); };
+  $('#instNao').onclick=()=>{ esconder(); localStorage.setItem('instNao','1'); };
+  $('#instSim').onclick=async()=>{ if(evt){ evt.prompt(); await evt.userChoice; esconder(); } else { $('#instTx').innerHTML = ios ? 'No Safari, toque em <b>Compartilhar ⬆</b> e depois em <b>Adicionar à Tela de Início</b>.' : 'No menu do navegador (⋮), escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.'; $('#instSim').remove(); } };
   addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); evt=e; mostrar(); });
-  addEventListener('appinstalled',()=>box.remove());
+  addEventListener('appinstalled',()=>esconder());
   setTimeout(()=>{ if(!evt && location.protocol!=='file:') mostrar(); }, 4000);
 })();
 
