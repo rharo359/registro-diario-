@@ -266,6 +266,67 @@ body.tv #tvBar{display:flex}
 #ctrl .ct-g button{padding:16px 10px;font-size:15px;font-weight:600;border-radius:14px;background:var(--card)}
 #ctrl .ct-g button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 #ctrl .ct-g button.wide{grid-column:1/-1}
+/* ===== PREVISÃO DO ROBÔ ===== */
+.robo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:4px}
+.robo-head h2{font-size:20px;margin:2px 0 4px}
+.robo-head p{margin:0;color:var(--mu);font-size:13px}
+.robo-eyebrow{color:var(--ac);font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.robo-badge{flex:none;display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid var(--bd);border-radius:99px;color:var(--mu);font-size:12px;font-weight:600;background:var(--card)}
+.robo-badge::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--mu)}
+.robo-badge.ok::before{background:var(--ok)}
+.robo-badge.erro{color:var(--ba);border-color:color-mix(in srgb,var(--ba) 35%,var(--bd))}
+.robo-badge.erro::before{background:var(--ba)}
+.robo-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.75fr);gap:12px;align-items:start}
+.robo-col{display:grid;gap:12px;min-width:0}
+.robo-layout .card{margin-top:0}
+.robo-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.robo-card-head h3{font-size:14px;margin:0 0 3px}
+.robo-meta{color:var(--mu);font-size:12px;line-height:1.6}
+.robo-texto{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;min-height:340px;padding:18px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.robo-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.robo-acoes button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.robo-status{padding:12px;border-left:3px solid var(--ac);border-radius:8px;background:var(--bg);font-size:13px;overflow-wrap:anywhere}
+.robo-status.vazio{border-left-color:var(--bd);color:var(--mu)}
+.robo-fields{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px}
+.robo-fields label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}
+.robo-fields input{margin:0}
+.robo-dica{font-size:12px;color:var(--mu);margin:9px 0 0}
+.robo-comando input{margin-bottom:8px}
+.robo-comando .pri{width:100%;min-height:42px}
+.robo-comando-status{font-size:12px;line-height:1.55;margin-top:10px;color:var(--mu);min-height:18px}
+.robo-comando-status.erro{color:var(--ba)}
+.robo-comando-status.ok{color:var(--ok)}
+.robo-vazio{color:var(--mu)}
+.robo-conexoes{margin:14px 0 12px}
+.robo-conexoes-principais{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.robo-conexao{min-width:0;padding:14px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)}
+.robo-conexao-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.robo-conexao-nome{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.robo-pill{flex:none;display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:99px;background:var(--bd);color:var(--mu);font-size:10px;font-weight:800;letter-spacing:.04em}
+.robo-pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.robo-pill.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.robo-pill.erro{background:color-mix(in srgb,var(--ba) 12%,transparent);color:var(--ba)}
+.robo-conexao-detalhe{margin:10px 0 0;color:var(--tx);font-size:12.5px;line-height:1.55;overflow-wrap:anywhere}
+.robo-conexao-meta{margin-top:5px;color:var(--mu);font-size:11.5px;line-height:1.5}
+.robo-conexao-info{display:grid;gap:7px;margin-top:12px;padding-top:11px;border-top:1px solid var(--bd)}
+.robo-conexao-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;font-size:12px}
+.robo-conexao-linha>span{color:var(--mu)}
+.robo-conexao-linha>strong{font-weight:600;text-align:right;overflow-wrap:anywhere}
+.robo-servicos-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:17px 0 9px}
+.robo-servicos-head h4{margin:0;font-size:13px}
+.robo-servicos-head span{color:var(--mu);font-size:11.5px}
+.robo-servicos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.robo-servico{min-width:0;padding:12px 13px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+.robo-servico .robo-conexao-detalhe{margin-top:8px}
+.robo-servico-vazio{grid-column:1/-1;padding:14px;border:1px dashed var(--bd);border-radius:10px;color:var(--mu);font-size:12.5px;line-height:1.55}
+body.pro .robo-conexao{border-radius:9px}
+body.pro .robo-servico{border-radius:8px}
+body.pro .robo-texto{border-radius:8px;background:var(--bg);font-size:12.5px}
+body.pro .robo-head h2{font-size:18px}
+@media(max-width:980px){.robo-layout{grid-template-columns:minmax(0,1fr)}.robo-texto{min-height:280px}}
+@media(max-width:760px){.robo-head{display:block}.robo-badge{margin-top:10px}.robo-texto{min-height:300px;padding:14px;font-size:12.5px}.robo-acoes button{flex:1 1 130px}.robo-card-head{display:block}.robo-card-head .robo-meta{margin-top:5px}.robo-conexoes-principais{grid-template-columns:minmax(0,1fr)}.robo-conexao{padding:13px}.robo-servicos-head{display:block}.robo-servicos-head span{display:block;margin-top:3px}}
+@media(max-width:420px){.robo-servicos{grid-template-columns:minmax(0,1fr)}.robo-conexao-linha{grid-template-columns:minmax(0,1fr);gap:2px}.robo-conexao-linha>strong{text-align:left}}
+
 /* ===== Modo profissional / didático ===== */
 .ico{display:none;width:20px;height:20px;flex:none}
 .sh,.lbl,#bMenu{display:none}
@@ -363,7 +424,7 @@ body.pro #msg{font-weight:500;font-size:12px}
   .acoes .lbl{display:inline}
   #bModo{right:12px;bottom:calc(80px + var(--inst-h,0px) + env(safe-area-inset-bottom));width:42px;height:42px}
 
-  nav,body.pro nav{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));overflow:visible;border-top:1px solid var(--bd);border-bottom:0;box-shadow:0 -6px 24px rgba(15,23,42,.07);background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(14px)}
+  nav,body.pro nav{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));overflow:visible;border-top:1px solid var(--bd);border-bottom:0;box-shadow:0 -6px 24px rgba(15,23,42,.07);background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(14px)}
   nav button,body.pro nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:50px;padding:5px 2px;font-size:10.5px;font-weight:600;border-radius:12px;color:var(--mu);background:none}
   nav button.active,body.pro nav button.active{background:var(--ac-soft);color:var(--ac)}
   nav .lg{display:none}
@@ -469,6 +530,7 @@ body.pro #msg{font-weight:500;font-size:12px}
   <button id="navVisao" class="active" onclick="mudarAba('visao')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18M9 4v16"/></svg><span class="emo mob">📋 </span><span class="lg">Visão Geral (Planilha)</span><span class="sh">Visão geral</span></button>
   <button id="navFluxo" onclick="mudarAba('fluxo')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span class="emo mob">💰 </span><span class="lg">Fluxo de Caixa &amp; Depósitos</span><span class="sh">Caixa</span></button>
   <button id="navPix" onclick="mudarAba('pix')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/><circle cx="12" cy="12" r="9"/></svg><span class="emo mob">💠 </span><span class="lg">Lançamentos Manuais</span><span class="sh">Manuais</span></button>
+  <button id="navRobo" onclick="mudarAba('robo')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M8 12h.01M16 12h.01M8 16h8"/></svg><span class="emo mob">🤖 </span><span class="lg">Previsão do Robô</span><span class="sh">Robô</span></button>
 </nav>
 
 <main>
@@ -652,6 +714,76 @@ body.pro #msg{font-weight:500;font-size:12px}
       <div class="wrap" id="tPixHistorico"></div>
     </div>
   </div>
+
+  <!-- ABA PREVISÃO DO ROBÔ -->
+  <div id="abaRobo" class="hide">
+    <div class="robo-head">
+      <div>
+        <div class="robo-eyebrow">Automação no celular</div>
+        <h2><span class="emo">🤖 </span>Previsão do Robô</h2>
+        <p class="didat">A mensagem que antes ia para o Telegram agora chega aqui, pronta para copiar ou abrir no WhatsApp.</p>
+      </div>
+      <span class="robo-badge" id="roboBadge">Aguardando dados</span>
+    </div>
+    <div class="card robo-conexoes" aria-labelledby="roboConexoesTitulo" data-testid="robo-conexoes">
+      <div class="robo-card-head">
+        <div><h3 id="roboConexoesTitulo">Conexões e atividade</h3><div class="robo-meta">O painel verifica os sinais a cada 20 segundos enquanto esta aba estiver aberta.</div></div>
+        <span class="robo-badge" id="roboConexoesResumo" role="status">Aguardando conexões</span>
+      </div>
+      <div class="robo-conexoes-principais">
+        <div class="robo-conexao">
+          <div class="robo-conexao-top"><span class="robo-conexao-nome">Robô do celular</span><span class="robo-pill" id="roboCelularPill">SEM SINAL</span></div>
+          <p class="robo-conexao-detalhe" id="roboCelularDetalhe">Nenhum sinal recebido do Termux ainda.</p>
+          <div class="robo-conexao-info">
+            <div class="robo-conexao-linha"><span>Atividade</span><strong id="roboRodando">Aguardando informação do robô</strong></div>
+            <div class="robo-conexao-linha"><span>Ligado desde</span><strong id="roboLigadoDesde">Não informado</strong></div>
+            <div class="robo-conexao-linha"><span>Disparo diário</span><strong id="roboDisparo">Não informado</strong></div>
+          </div>
+        </div>
+        <div class="robo-conexao">
+          <div class="robo-conexao-top"><span class="robo-conexao-nome">Painel e banco de dados</span><span class="robo-pill" id="roboPainelPill">AGUARDANDO</span></div>
+          <p class="robo-conexao-detalhe" id="roboPainelDetalhe">Aguardando conexão com o banco.</p>
+          <div class="robo-conexao-meta" id="roboPainelEm">A conexão será verificada após o login.</div>
+        </div>
+      </div>
+      <div class="robo-servicos-head"><h4>Serviços usados pelo robô</h4><span>Resultado do último uso de cada serviço</span></div>
+      <div class="robo-servicos" id="roboServicos" role="list"><div class="robo-servico-vazio">O robô ainda não informou as conexões com os serviços.</div></div>
+    </div>
+    <div class="robo-layout">
+      <div class="card">
+        <div class="robo-card-head">
+          <div><h3>Última previsão recebida</h3><div class="robo-meta" id="roboGerado">Nenhuma mensagem recebida ainda.</div></div>
+          <div class="robo-meta" id="roboDataAlvo"></div>
+        </div>
+        <pre class="robo-texto robo-vazio" id="roboTexto">Quando o robô terminar uma execução no Termux, a previsão aparecerá aqui automaticamente.</pre>
+        <div class="robo-acoes">
+          <button id="roboCopiar" onclick="copiarPrevisaoRobo()" disabled><span class="emo">📋 </span>Copiar</button>
+          <button id="roboWhats" class="btn-wa-resumo" onclick="abrirWhatsPrevisaoRobo()" disabled><span class="emo">📱 </span>Abrir no WhatsApp</button>
+        </div>
+      </div>
+      <div class="robo-col">
+        <div class="card">
+          <div class="robo-card-head"><div><h3>Status do robô</h3><div class="robo-meta" id="roboStatusEm">Sem atualizações.</div></div></div>
+          <div class="robo-status vazio" id="roboStatus">O robô ainda não enviou um status.</div>
+        </div>
+        <div class="card" id="roboParcelexCard">
+          <div class="robo-card-head"><div><h3>Parcelex manual</h3><div class="robo-meta">Ajuste os números e o total é recalculado.</div></div></div>
+          <div class="robo-fields">
+            <div><label for="roboParcelexValor">Valor líquido (R$)</label><input type="number" id="roboParcelexValor" min="0" step="0.01" inputmode="decimal" oninput="editarParcelexRobo()" onchange="salvarParcelexRobo()"></div>
+            <div><label for="roboParcelexQtd">Nº de vendas</label><input type="number" id="roboParcelexQtd" min="0" step="1" inputmode="numeric" oninput="editarParcelexRobo()" onchange="salvarParcelexRobo()"></div>
+          </div>
+          <p class="robo-dica" id="roboParcelexMsg">Os valores vêm preenchidos pela última execução do robô.</p>
+        </div>
+        <div class="card robo-comando">
+          <div class="robo-card-head"><div><h3>Executar no celular</h3><div class="robo-meta">Escolha uma data ou deixe em branco para o robô decidir.</div></div></div>
+          <label for="roboData">Data da previsão (opcional)</label>
+          <input type="date" id="roboData">
+          <button class="pri" id="roboRodar" onclick="rodarRoboAgora()"><span class="emo">▶ </span>Rodar agora</button>
+          <div class="robo-comando-status" id="roboComandoStatus">Se o robô estiver aberto no Termux, ele começa em cerca de 30 segundos.</div>
+        </div>
+      </div>
+    </div>
+  </div>
 </main>
 
 <!-- MODAIS -->
@@ -815,6 +947,7 @@ const pct=n=>(+n||0).toFixed(2).replace('.',',') + '%';
 const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const COL=['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2'];
 let D=null,charts={};
+let roboPrevisao=null,roboStatus=null,roboHeartbeat=null,roboConexoes={},roboBanco={ok:false,detalhe:'Aguardando conexão com o banco.',em:null},roboParcelexSujo=false,roboSalvandoParcelex=false,roboBuscaEmAndamento=false;
 
 // Estados
 let depositos = JSON.parse(store.get('depositos_caixa')||'[]');
@@ -890,19 +1023,21 @@ const lojasNomes = ['Castanhal','Paragominas','Bragança','Icoaraci','Abaetetuba
 
 function mudarAba(aba) {
     currentAba = aba;
-    ['Controle','Visao','Fluxo','Pix','Fin'].forEach(a => {
+    ['Controle','Visao','Fluxo','Pix','Fin','Robo'].forEach(a => {
         $('#nav'+a).classList.toggle('active', aba===a.toLowerCase());
         $('#aba'+a).classList.toggle('hide', aba!==a.toLowerCase());
     });
+    $('#drop').classList.toggle('hide', aba==='robo' || !!D);
     if(aba==='controle') renderControle();
     if(aba==='visao') renderVisao();
     if(aba==='fluxo') renderFluxo();
     if(aba==='pix') renderPix();
     if(aba==='fin') renderFinanceiras();
+    if(aba==='robo'){ renderRobo(); carregarRobo(); }
     avisoPeriodo(aba);
 }
 function avisoPeriodo(aba){
-    if(!D || aba==='pix' || aba==='fin') return;
+    if(!D || aba==='pix' || aba==='fin' || aba==='robo') return;
     const dias=diasNosDados(D.tabs);
     const ok=!dias.length || dias.some(d=>noPeriodo(d));
     const t=$('#msg').textContent;
@@ -955,10 +1090,23 @@ async function loadCloud(silent){
     const tinhaDados = !!D;
     if(!tinhaDados) msg('☁ Carregando dados...');
     const { data, error } = await sb.from('app_state').select('key,value');
-    if(error) return msg('❌ Erro: ' + error.message);
+    if(error){
+        registrarBancoRobo(false,'Falha ao acessar os dados. Verifique a internet e o login.');
+        if(currentAba === 'robo') renderRobo();
+        return msg('❌ Erro: ' + error.message);
+    }
+    registrarBancoRobo(true,'Login ativo e banco de dados acessível.');
 
     const nuvem = {}; const tabs = {};
-    data.forEach(r => { if(r.key.startsWith('aba:')) tabs[r.key.slice(4)] = r.value; else nuvem[r.key] = r.value; });
+    data.forEach(r => {
+        if(r.key === 'robo_previsao'){ if(!roboParcelexSujo) roboPrevisao = r.value; return; }
+        if(r.key === 'robo_status'){ roboStatus = r.value; return; }
+        if(r.key === 'robo_heartbeat'){ roboHeartbeat = r.value; return; }
+        if(r.key === 'robo_conexoes'){ roboConexoes = r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? r.value : {}; return; }
+        if(r.key.startsWith('aba:')) tabs[r.key.slice(4)] = r.value;
+        else if(!r.key.startsWith('robo_')) nuvem[r.key] = r.value;
+    });
+    if(currentAba === 'robo') renderRobo();
 
     for(const k in STATE) {
         const st = STATE[k];
@@ -970,7 +1118,7 @@ async function loadCloud(silent){
         $('#drop').classList.add('hide');
         if(!silent || !tinhaDados) msg('');
         mudarAba(currentAba);
-    } else if(!D) {
+    } else if(!D && currentAba !== 'robo') {
         $('#drop').classList.remove('hide');
         msg('Anexe a planilha para começar.');
     }
@@ -2278,6 +2426,214 @@ async function importFile(files){
 
 function chart(id,cfg){if(charts[id])charts[id].destroy();Chart.defaults.color=css('--mu');Chart.defaults.borderColor=css('--bd');charts[id]=new Chart($(id),cfg)}
 
+// ===== PREVISÃO DO ROBÔ =====
+const roboNum=v=>{
+    if(typeof v==='number') return Number.isFinite(v)?v:0;
+    const s=String(v??'').trim().replace(/R\$|\s/g,'');
+    if(!s) return 0;
+    const n=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);
+    return Number.isFinite(n)?n:0;
+};
+const roboMoney=v=>roboNum(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const roboQuantidade=v=>Math.max(0,Math.trunc(roboNum(v)));
+function montarTextoPrevisaoRobo(p,parcelexManual){
+    if(!p) return '';
+    if(p.nao_util) return String(p.texto||'');
+    const dimo=p.dimo||{},parc=parcelexManual||p.parcelex||{},fis=p.fiserv||{};
+    const dia=p.dia_str||String(p.data_alvo||'').split('-').reverse().join('/');
+    const dv=roboNum(dimo.val),dq=roboQuantidade(dimo.qtd),pv=roboNum(parc.val),pq=roboQuantidade(parc.qtd);
+    const hoje=roboNum(fis.hoje),totalFis=roboNum(fis.total),dias=fis.dias&&typeof fis.dias==='object'?fis.dias:{};
+    let t=`📱 *PREVISÃO DE RECEBIMENTO - ${dia}*\n\n`;
+    t+=`🔹 *DIMO (Motorola)*\n✅ Líquido: *R$ ${roboMoney(dv)}* (${dq} vendas)\n\n`;
+    t+=`🔹 *PARCELEX*\n✅ Líquido: *R$ ${roboMoney(pv)}* (${pq} vendas)\n\n`;
+    t+=`🔹 *FISERV (Maquininha)*\n`;
+    if(hoje>0) t+=`✅ *Hoje:* R$ ${roboMoney(hoje)}\n`;
+    const datas=Object.keys(dias);
+    if(datas.length){
+        t+='✅ *Dias anteriores:*\n';
+        datas.forEach(d=>{ t+=`   ↳ _Vendas de ${d}: R$ ${roboMoney(dias[d])}_\n`; });
+    }
+    if(Math.abs(totalFis)>=.005) t+=`✅ *TOTAL FISERV: R$ ${roboMoney(totalFis)}*\n`;
+    else if(fis.erro) t+=`❌ Falhou: ${String(fis.erro)}\n`;
+    else t+='✅ *TOTAL FISERV: R$ 0,00* (sem vendas)\n';
+    t+=`\n💰 *TOTAL GERAL PREVISTO: R$ ${roboMoney(dv+pv+totalFis)}*`;
+    return t;
+}
+function dataHoraRobo(iso){
+    if(!iso) return '—';
+    const d=new Date(iso);
+    return Number.isNaN(d.getTime())?'—':d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+}
+function roboTempoRelativo(iso,agora=Date.now()){
+    const t=new Date(iso||'').getTime();
+    if(!iso||Number.isNaN(t)) return 'tempo desconhecido';
+    const diff=Math.max(0,agora-t),minutos=Math.floor(diff/60000);
+    if(minutos<1) return 'agora';
+    if(minutos<60) return `há ${minutos} min`;
+    const horas=Math.floor(minutos/60);
+    if(horas<24) return `há ${horas} h`;
+    return `há ${Math.floor(horas/24)} d`;
+}
+function roboHeartbeatOnline(heartbeat,agora=Date.now()){
+    const t=new Date((heartbeat&&heartbeat.em)||'').getTime();
+    return !Number.isNaN(t)&&Math.max(0,agora-t)<120000;
+}
+function registrarBancoRobo(ok,detalhe){
+    roboBanco={ok:!!ok,detalhe,em:new Date().toISOString()};
+}
+function definirPillRobo(id,texto,estado){
+    const el=$('#'+id);
+    el.className='robo-pill'+(estado?' '+estado:'');
+    el.textContent=texto;
+}
+function renderConexoesRobo(){
+    const agora=Date.now(),hb=roboHeartbeat,instante=hb?new Date(hb.em||'').getTime():NaN;
+    const temSinal=Number.isFinite(instante),online=roboHeartbeatOnline(hb,agora);
+    definirPillRobo('roboCelularPill',online?'ONLINE':temSinal?'OFFLINE':'SEM SINAL',online?'ok':temSinal?'erro':'');
+    $('#roboCelularDetalhe').textContent=!temSinal?'Nenhum sinal recebido do Termux ainda.':online?`Último sinal ${roboTempoRelativo(hb.em,agora)} • ${dataHoraRobo(hb.em)}`:`Sem sinal novo ${roboTempoRelativo(hb.em,agora)}. Último sinal em ${dataHoraRobo(hb.em)}.`;
+    $('#roboRodando').textContent=!hb?'Aguardando informação do robô':hb.rodando?'Executando uma previsão agora':'Nenhuma previsão em execução';
+    $('#roboLigadoDesde').textContent=hb&&hb.ligado_desde?dataHoraRobo(hb.ligado_desde):'Não informado';
+    $('#roboDisparo').textContent=hb&&hb.disparo_diario?String(hb.disparo_diario):'Não informado';
+
+    definirPillRobo('roboPainelPill',roboBanco.ok?'CONECTADO':roboBanco.em?'SEM CONEXÃO':'AGUARDANDO',roboBanco.ok?'ok':roboBanco.em?'erro':'');
+    $('#roboPainelDetalhe').textContent=roboBanco.detalhe;
+    $('#roboPainelEm').textContent=roboBanco.em?`Última verificação: ${dataHoraRobo(roboBanco.em)}`:'A conexão será verificada após o login.';
+
+    const conexoes=roboConexoes&&typeof roboConexoes==='object'&&!Array.isArray(roboConexoes)?roboConexoes:{};
+    const servicos=Object.entries(conexoes).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
+    const lista=$('#roboServicos');
+    if(!servicos.length) lista.innerHTML='<div class="robo-servico-vazio">O robô ainda não informou as conexões com os serviços.</div>';
+    else lista.innerHTML=servicos.map(([nome,valor])=>{
+        const info=valor&&typeof valor==='object'?valor:{},ok=info.ok===true;
+        const detalhe=info.detalhe?String(info.detalhe):ok?'Serviço respondeu normalmente.':'O robô não informou o motivo da falha.';
+        return `<div class="robo-servico" role="listitem"><div class="robo-conexao-top"><span class="robo-conexao-nome">${esc(nome)}</span><span class="robo-pill ${ok?'ok':'erro'}">${ok?'CONECTADO':'FALHOU'}</span></div><p class="robo-conexao-detalhe">${esc(detalhe)}</p><div class="robo-conexao-meta">Último uso: ${esc(dataHoraRobo(info.em))}</div></div>`;
+    }).join('');
+
+    const falhas=servicos.filter(([,valor])=>!(valor&&valor.ok===true)).length,resumo=$('#roboConexoesResumo');
+    resumo.className='robo-badge';
+    if(!roboBanco.ok&&roboBanco.em){ resumo.classList.add('erro'); resumo.textContent='Painel sem conexão'; }
+    else if(temSinal&&!online){ resumo.classList.add('erro'); resumo.textContent='Robô offline'; }
+    else if(falhas){ resumo.classList.add('erro'); resumo.textContent=`${falhas} ${falhas===1?'serviço com falha':'serviços com falha'}`; }
+    else if(online&&roboBanco.ok){ resumo.classList.add('ok'); resumo.textContent=servicos.length?'Tudo conectado':'Robô e painel conectados'; }
+    else resumo.textContent='Aguardando conexões';
+}
+function textoPrevisaoRoboAtual(){
+    const p=roboPrevisao;
+    if(!p) return '';
+    if(p.nao_util) return String(p.texto||'');
+    if(!roboParcelexSujo && p.texto) return String(p.texto);
+    return montarTextoPrevisaoRobo(p,{val:$('#roboParcelexValor').value,qtd:$('#roboParcelexQtd').value});
+}
+function renderRobo(){
+    renderConexoesRobo();
+    const p=roboPrevisao,status=roboStatus,texto=textoPrevisaoRoboAtual();
+    const badge=$('#roboBadge');
+    badge.className='robo-badge';
+    badge.classList.toggle('ok',!!p);
+    const erro=!!(p&&p.fiserv&&p.fiserv.erro&&roboNum(p.fiserv.total)===0);
+    badge.classList.toggle('erro',erro);
+    badge.textContent=erro?'Previsão com falha na Fiserv':p?'Previsão recebida':'Aguardando dados';
+    $('#roboGerado').textContent=p&&p.gerado_em?`Gerada em ${dataHoraRobo(p.gerado_em)}`:p?'Mensagem recebida do robô.':'Nenhuma mensagem recebida ainda.';
+    $('#roboDataAlvo').textContent=p?`Previsão para: ${p.dia_str||dmyDe(p.data_alvo)||'data não informada'}`:'';
+    $('#roboTexto').textContent=texto||'Quando o robô terminar uma execução no Termux, a previsão aparecerá aqui automaticamente.';
+    $('#roboTexto').classList.toggle('robo-vazio',!texto);
+    $('#roboCopiar').disabled=!texto;
+    $('#roboWhats').disabled=!texto;
+    $('#roboParcelexCard').classList.toggle('hide',!p||!!p.nao_util);
+    if(p&&!roboParcelexSujo){
+        const parc=p.parcelex||{};
+        $('#roboParcelexValor').value=parc.val===undefined?'':roboNum(parc.val).toFixed(2);
+        $('#roboParcelexQtd').value=parc.qtd===undefined?'':roboQuantidade(parc.qtd);
+    }
+    const st=status&&status.texto?String(status.texto):'';
+    $('#roboStatus').textContent=st||'O robô ainda não enviou um status.';
+    $('#roboStatus').classList.toggle('vazio',!st);
+    $('#roboStatusEm').textContent=status&&status.em?`Atualizado em ${dataHoraRobo(status.em)}`:'Sem atualizações.';
+}
+async function carregarRobo(){
+    if(!sb||roboBuscaEmAndamento) return;
+    roboBuscaEmAndamento=true;
+    try{
+        const {data,error}=await sb.from('app_state').select('key,value').in('key',['robo_previsao','robo_status','robo_heartbeat','robo_conexoes']);
+        if(error){
+            registrarBancoRobo(false,'Falha ao consultar os dados. Verifique a internet e o login.');
+            if(currentAba==='robo'){
+                const badge=$('#roboBadge'); badge.className='robo-badge erro'; badge.textContent='Falha ao atualizar';
+                renderRobo();
+            }
+            return;
+        }
+        registrarBancoRobo(true,'Login ativo e banco de dados acessível.');
+        (data||[]).forEach(r=>{
+            if(r.key==='robo_previsao'&&!roboParcelexSujo) roboPrevisao=r.value;
+            if(r.key==='robo_status') roboStatus=r.value;
+            if(r.key==='robo_heartbeat') roboHeartbeat=r.value;
+            if(r.key==='robo_conexoes') roboConexoes=r.value&&typeof r.value==='object'&&!Array.isArray(r.value)?r.value:{};
+        });
+        if(currentAba==='robo') renderRobo();
+    }finally{ roboBuscaEmAndamento=false; }
+}
+function editarParcelexRobo(){
+    if(!roboPrevisao) return;
+    roboParcelexSujo=true;
+    $('#roboParcelexMsg').className='robo-dica';
+    $('#roboParcelexMsg').textContent='Alteração ainda não salva. Saia do campo para gravar e recalcular a mensagem.';
+    renderRobo();
+}
+async function salvarParcelexRobo(){
+    const p=roboPrevisao;
+    if(!p||p.nao_util||!roboParcelexSujo||roboSalvandoParcelex) return;
+    if(!sb) return;
+    roboSalvandoParcelex=true;
+    const parcelex={val:Math.max(0,roboNum($('#roboParcelexValor').value)),qtd:roboQuantidade($('#roboParcelexQtd').value)};
+    const novo={...p,parcelex};
+    novo.total_geral=roboNum(novo.dimo&&novo.dimo.val)+parcelex.val+roboNum(novo.fiserv&&novo.fiserv.total);
+    novo.texto=montarTextoPrevisaoRobo(novo,parcelex);
+    $('#roboParcelexMsg').className='robo-dica';
+    $('#roboParcelexMsg').textContent='Salvando Parcelex…';
+    const {error}=await sb.from('app_state').upsert({key:'robo_previsao',value:novo,updated_at:new Date().toISOString()});
+    roboSalvandoParcelex=false;
+    if(error){
+        $('#roboParcelexMsg').className='robo-dica ba';
+        $('#roboParcelexMsg').textContent='Não foi possível salvar: '+error.message;
+        return;
+    }
+    roboPrevisao=novo;
+    roboParcelexSujo=false;
+    $('#roboParcelexMsg').className='robo-dica ok';
+    $('#roboParcelexMsg').textContent='Parcelex salva. Mensagem e total geral atualizados.';
+    renderRobo();
+}
+async function copiarPrevisaoRobo(){
+    const texto=textoPrevisaoRoboAtual();
+    if(!texto) return;
+    try{
+        if(!navigator.clipboard) throw new Error('clipboard');
+        await navigator.clipboard.writeText(texto);
+    }catch(e){
+        const ta=document.createElement('textarea'); ta.value=texto; ta.style.position='fixed'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    $('#roboCopiar').innerHTML='<span class="emo">✓ </span>Copiado';
+    setTimeout(()=>{ $('#roboCopiar').innerHTML='<span class="emo">📋 </span>Copiar'; },1600);
+}
+function abrirWhatsPrevisaoRobo(){
+    const texto=textoPrevisaoRoboAtual();
+    if(texto) window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank','noopener');
+}
+async function rodarRoboAgora(){
+    if(!sb) return;
+    const botao=$('#roboRodar'),saida=$('#roboComandoStatus'),dataAlvo=$('#roboData').value;
+    const comando={acao:'rodar',em:new Date().toISOString()};
+    if(dataAlvo) comando.data_alvo=dataAlvo;
+    botao.disabled=true; saida.className='robo-comando-status'; saida.textContent='Enviando comando para o painel…';
+    const {error}=await sb.from('app_state').upsert({key:'robo_comando',value:comando,updated_at:comando.em});
+    botao.disabled=false;
+    if(error){ saida.className='robo-comando-status erro'; saida.textContent='Não foi possível enviar: '+error.message; return; }
+    saida.className='robo-comando-status ok';
+    saida.textContent=`Comando enviado às ${dataHoraRobo(comando.em)}. Se o robô estiver aberto no Termux, ele começa em cerca de 30 segundos.`;
+}
+
 // ===== MODO PROFISSIONAL / DIDÁTICO + MENU =====
 function setModo(pro){
     document.body.classList.toggle('pro', !!pro);
@@ -2426,6 +2782,8 @@ conectarBanco();
 const refrescar = () => { if(sb && !document.hidden && !$('dialog[open]') && $('#login').classList.contains('hide')) loadCloud(true); };
 document.addEventListener('visibilitychange', refrescar);
 setInterval(refrescar, 300000);
+// Previsão, conexões e status do robô: atualização rápida somente enquanto a aba estiver aberta
+setInterval(()=>{ if(currentAba==='robo' && sb && !document.hidden) carregarRobo(); },20000);
 </script>
 </body>
 </html>
