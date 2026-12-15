@@ -100,6 +100,10 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 .dep-alert .info b { color: #a15c00; }
 .dep-alert .acoes { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .dep-alert .acoes button { font-size:12px; padding:5px 10px; }
+.btn-wa-resumo { background:#25d366; border-color:#25d366; color:#fff; font-weight:600; }
+#rwTexto { width:100%; min-height:260px; margin:6px 0 0; padding:10px; border:1px solid var(--bd); border-radius:8px; background:var(--bg); color:var(--tx); font:13px/1.45 ui-monospace,Menlo,Consolas,monospace; resize:vertical; }
+.rw-esc { display:flex; gap:6px; margin:8px 0 12px; }
+.rw-esc button.on { background:var(--ac); border-color:var(--ac); color:#fff; }
 .dep-alert .acoes .btn-wa { background:#25d366; border-color:#25d366; color:#fff; font-weight:600; }
 .dep-alert .acoes .btn-ok { background:var(--ok); border-color:var(--ok); color:#fff; font-weight:600; }
 .dep-alert .acoes .btn-no { background:transparent; border-color:var(--ba); color:var(--ba); }
@@ -420,6 +424,7 @@ body.tv #tvBar{display:flex}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <select id="filtroLojaMaq" onchange="renderVisao()" style="width:210px;margin:0;"><option value="">Todas as Lojas</option></select>
+          <button class="btn-wa-resumo" onclick="abrirResumoWhats()">📱 Resumo p/ WhatsApp</button>
           <button class="pri" onclick="gerarRelatorio()">⬇ Baixar relatório PDF</button>
         </div>
       </div>
@@ -600,6 +605,25 @@ body.tv #tvBar{display:flex}
     <button onclick="enviarTV({auto:0})">⏸ Desligar</button>
   </div>
 </div>
+
+<dialog id="dlgResumoWhats" style="width:min(520px,94vw)">
+    <small class="muted">Maquininha × Sistema</small>
+    <h2 style="margin-top:2px;">Resumo do caixa para WhatsApp</h2>
+    <div class="rw-esc">
+      <button id="rwBtnDia" onclick="setEscopoResumo('dia')">Do dia</button>
+      <button id="rwBtnGeral" onclick="setEscopoResumo('geral')">Geral (período selecionado)</button>
+    </div>
+    <div id="rwDiaBox"><label>Dia</label><input type="date" id="rwDia" onchange="atualizarResumoWhats()"></div>
+    <label>Loja</label><select id="rwLoja" onchange="atualizarResumoWhats()"></select>
+    <label>Número do WhatsApp (opcional, com DDD)</label><input type="text" id="rwFone" inputmode="tel" placeholder="Ex.: 11 91234-5678 — em branco você escolhe o contato">
+    <label>Mensagem (pode editar antes de enviar)</label>
+    <textarea id="rwTexto"></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button onclick="$('#dlgResumoWhats').close()">Cancelar</button>
+      <button onclick="copiarResumoWhats()">Copiar</button>
+      <button class="btn-wa-resumo" onclick="enviarResumoWhats()">📱 Enviar p/ WhatsApp</button>
+    </div>
+</dialog>
 
 <dialog id="dlgOcultar" style="width:min(440px,94vw)">
     <small class="muted" id="ocSub"></small>
@@ -1705,6 +1729,95 @@ function removerPixDetalhe(id, loja, dia){
     persist('lista_pix', listaPix);
     renderVisao();
     renderDetalhePix(loja, dia);
+}
+
+/* ===== RESUMO DO CAIXA PARA WHATSAPP ===== */
+let escopoResumo = 'dia';
+// escopo: 'dia' (usa ymdDia) ou 'geral' (usa o período selecionado no topo)
+function montarResumoCaixa(escopo, ymdDia, lojaSel){
+    const linhas = B(1)
+        .map(r => ({ ymd: ymdDe(r[0]), loja: r[1], credMaq:N(r[2]), credSist:N(r[3]), debMaq:N(r[5]), debSist:N(r[6]), pixMaq:N(r[8]), pixSist:N(r[9]) }))
+        .filter(l => l.ymd && (!lojaSel || l.loja === lojaSel) && (escopo === 'dia' ? l.ymd === ymdDia : noPeriodo(l.ymd)))
+        .sort((a, b) => a.ymd.localeCompare(b.ymd) || String(a.loja).localeCompare(String(b.loja)));
+
+    const sinal = v => (v > 0 ? '▲ +' : '▼ ') + brl(v);
+    const NOME = { CREDITO:'Crédito', DEBITO:'Débito', PIX:'PIX' };
+    let recebido = 0, sistema = 0, qtdOc = 0, totOc = 0;
+    const tot = { CREDITO:0, DEBITO:0, PIX:0 };
+    const divs = [];
+
+    linhas.forEach(l => {
+        const man = { CREDITO: valorManual(l.loja, l.ymd, 'CREDITO'), DEBITO: valorManual(l.loja, l.ymd, 'DEBITO'), PIX: valorManual(l.loja, l.ymd, 'PIX') };
+        const maq = { CREDITO: l.credMaq, DEBITO: l.debMaq, PIX: l.pixMaq };
+        const sis = { CREDITO: l.credSist, DEBITO: l.debSist, PIX: l.pixSist };
+        const partes = [];
+        ['CREDITO','DEBITO','PIX'].forEach(m => {
+            recebido += maq[m] + man[m]; sistema += sis[m];
+            const e = difEf(l.loja, l.ymd, m, (maq[m] + man[m]) - sis[m]);
+            tot[m] += e.ef;
+            if(e.o){ qtdOc++; totOc += Math.abs(e.oc); }
+            if(Math.abs(e.ef) >= .005) partes.push(`${NOME[m]} ${sinal(e.ef)}`);
+        });
+        if(partes.length){
+            const obs = obsMaq[`${l.loja}_${l.ymd}`];
+            divs.push(`• ${escopo === 'dia' ? '' : dmyDe(l.ymd).slice(0,5) + ' · '}${l.loja}: ${partes.join(' | ')}${obs ? ` _(${obs})_` : ''}`);
+        }
+    });
+
+    const total = tot.CREDITO + tot.DEBITO + tot.PIX;
+    const cab = escopo === 'dia' ? `📅 *Dia:* ${dmyDe(ymdDia)}` : `📅 *Período:* ${semLimite() ? 'Todo o período' : periodoTexto()}`;
+    let t = `📊 *Resumo do Caixa — Maquininha × Sistema*\n${cab}\n🏬 *Loja:* ${lojaSel || 'Todas'}\n\n`;
+    if(!linhas.length) return t + 'Nenhum dado lançado para esse filtro.';
+
+    t += `*Recebido (máquina + PIX chave):* ${brl(recebido)}\n*Lançado no sistema:* ${brl(sistema)}\n`;
+    if(!divs.length){
+        t += `\n✅ *Sem divergência* — tudo bateu.`;
+    } else {
+        t += `*Diferença total:* ${Math.abs(total) < .005 ? brl(0) + ' (diferenças se compensam)' : sinal(total)}\n\n`;
+        t += `⚠️ *Divergências (${divs.length}):*\n`;
+        const MAX = 40;
+        t += divs.slice(0, MAX).join('\n');
+        if(divs.length > MAX) t += `\n… e mais ${divs.length - MAX}.`;
+        const porMod = ['CREDITO','DEBITO','PIX'].filter(m => Math.abs(tot[m]) >= .005).map(m => `${NOME[m]} ${sinal(tot[m])}`);
+        if(escopo !== 'dia' && porMod.length) t += `\n\n*Por modalidade:* ${porMod.join(' | ')}`;
+        t += `\n\n▲ máquina a mais (faltou lançar) · ▼ sistema a mais (lançado sem receber)`;
+    }
+    if(qtdOc) t += `\n\n⊘ ${qtdOc} ${qtdOc === 1 ? 'diferença oculta' : 'diferenças ocultas'} (${brl(totOc)}) fora da soma.`;
+    return t;
+}
+function abrirResumoWhats(){
+    if(!D) return alert('Carregue a planilha primeiro.');
+    const dias = [...new Set(B(1).map(r => ymdDe(r[0])).filter(Boolean))].sort();
+    const noPer = dias.filter(noPeriodo);
+    $('#rwDia').value = (noPer.length ? noPer : dias).slice(-1)[0] || localYMD();
+    $('#rwLoja').innerHTML = '<option value="">Todas as Lojas</option>' + lojasNomes.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+    $('#rwLoja').value = $('#filtroLojaMaq').value;
+    $('#rwFone').value = store.get('resumo_whats_fone') || '';
+    setEscopoResumo(escopoResumo);
+    $('#dlgResumoWhats').showModal();
+}
+function setEscopoResumo(e){
+    escopoResumo = e;
+    $('#rwBtnDia').classList.toggle('on', e === 'dia');
+    $('#rwBtnGeral').classList.toggle('on', e === 'geral');
+    $('#rwDiaBox').style.display = e === 'dia' ? '' : 'none';
+    atualizarResumoWhats();
+}
+function atualizarResumoWhats(){
+    $('#rwTexto').value = montarResumoCaixa(escopoResumo, $('#rwDia').value, $('#rwLoja').value);
+}
+function enviarResumoWhats(){
+    const texto = $('#rwTexto').value.trim();
+    if(!texto) return alert('A mensagem está vazia.');
+    let fone = $('#rwFone').value.replace(/\D/g, '');
+    store.set('resumo_whats_fone', $('#rwFone').value.trim());
+    if(fone && fone.length <= 11) fone = '55' + fone; // número brasileiro sem código do país
+    window.open(`https://wa.me/${fone}?text=` + encodeURIComponent(texto), '_blank');
+}
+function copiarResumoWhats(){
+    const ta = $('#rwTexto');
+    (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).catch(() => { ta.select(); document.execCommand('copy'); });
+    msg('📋 Resumo copiado.');
 }
 
 /* ===== RELATÓRIO DETALHADO ===== */
