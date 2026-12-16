@@ -515,6 +515,7 @@ body.pro #msg{font-weight:500;font-size:12px}
     <div class="mais">
       <button id="bDias" onclick="abrirDias()"><span class="emo">🗓 </span>Dias lançados</button>
       <button id="bSave" class="hide" disabled><span class="emo">☁ </span>Salvar na nuvem</button>
+      <button id="bClaude" onclick="abrirPedido()" title="Pedir uma mudança no painel"><span class="emo">✨ </span>Pedir ao Claude</button>
       <button id="bCfg" title="Configurar Supabase"><span class="emo">⚙</span><span class="lbl">Configuração</span></button>
       <button onclick="entrarTV()" title="Mostrar na TV"><span class="emo">📺 </span>Modo TV</button>
       <button onclick="abrirControle()" title="Controlar a TV pelo celular"><span class="emo">📱 </span>Controle<span class="lbl"> da TV</span></button>
@@ -930,6 +931,15 @@ body.pro #msg{font-weight:500;font-size:12px}
       <button id="ocMostrar" onclick="mostrarDif()">Mostrar novamente</button>
       <span><button onclick="$('#dlgOcultar').close()">Cancelar</button> <button class="pri" onclick="salvarOcultar()">Ocultar</button></span>
     </div>
+</dialog>
+
+<dialog id="dlgClaude">
+  <h2>✨ Pedir ao Claude</h2>
+  <label for="pedidoTxt">O que você quer melhorar ou mudar no painel?</label>
+  <textarea id="pedidoTxt" rows="6" placeholder="Ex.: deixar os botões maiores no celular" style="width:100%;margin:6px 0;padding:8px;font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:6px;resize:vertical"></textarea>
+  <div style="font-size:12px;color:var(--mu)">O pedido é copiado e o Claude Code abre. Escolha sua sessão, cole e envie.</div>
+  <div id="pedidoMsg" role="status" style="min-height:18px;font-size:13px;margin-top:6px"></div>
+  <div style="text-align:right;margin-top:10px"><button onclick="$('#dlgClaude').close()">Cancelar</button> <button class="pri" onclick="enviarPedido()">Copiar e abrir o Claude</button></div>
 </dialog>
 
 <dialog id="dlg">
@@ -2777,6 +2787,27 @@ conectarBanco();
   addEventListener('appinstalled',()=>esconder());
   setTimeout(()=>{ if(!evt && location.protocol!=='file:') mostrar(); }, 4000);
 })();
+
+/* ===== PEDIR AO CLAUDE (abre o Claude Code; não usa API nem envia dados financeiros) ===== */
+const CLAUDE_URL = 'https://claude.ai/code';
+function abrirPedido(){ $('#pedidoMsg').textContent = ''; $('#dlgClaude').showModal(); $('#pedidoTxt').focus(); }
+async function copiarTexto(t){
+    try { await navigator.clipboard.writeText(t); return true; } catch(e) {}
+    // navegadores sem a API de copiar: usa um campo temporário dentro da janela aberta
+    const a = document.createElement('textarea');
+    a.value = t; $('#dlgClaude').appendChild(a); a.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch(e) {}
+    a.remove(); return ok;
+}
+async function enviarPedido(){
+    const t = $('#pedidoTxt').value.trim();
+    if(!t) { $('#pedidoMsg').textContent = 'Escreva o que você quer mudar.'; $('#pedidoTxt').focus(); return; }
+    const aba = $('nav button.active')?.textContent.trim() || '';
+    const pedido = `No projeto registro-diario- (/root/projetos/registro-diario-/index.html), faça esta mudança no painel:\n\n${t}\n\nAba aberta quando fiz o pedido: ${aba}`;
+    if(!await copiarTexto(pedido)) { $('#pedidoMsg').textContent = 'Não consegui copiar. Copie o texto acima e abra ' + CLAUDE_URL; return; }
+    $('#pedidoMsg').textContent = '✅ Pedido copiado. Se o Claude não abrir, acesse ' + CLAUDE_URL;
+    window.open(CLAUDE_URL, '_blank', 'noopener');
+}
 
 // Sincronização a cada 5 minutos, só depois do login
 const refrescar = () => { if(sb && !document.hidden && !$('dialog[open]') && $('#login').classList.contains('hide')) loadCloud(true); };
