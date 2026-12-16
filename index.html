@@ -327,6 +327,14 @@ body.pro .robo-head h2{font-size:18px}
 @media(max-width:760px){.robo-head{display:block}.robo-badge{margin-top:10px}.robo-texto{min-height:300px;padding:14px;font-size:12.5px}.robo-acoes button{flex:1 1 130px}.robo-card-head{display:block}.robo-card-head .robo-meta{margin-top:5px}.robo-conexoes-principais{grid-template-columns:minmax(0,1fr)}.robo-conexao{padding:13px}.robo-servicos-head{display:block}.robo-servicos-head span{display:block;margin-top:3px}}
 @media(max-width:420px){.robo-servicos{grid-template-columns:minmax(0,1fr)}.robo-conexao-linha{grid-template-columns:minmax(0,1fr);gap:2px}.robo-conexao-linha>strong{text-align:left}}
 
+.bx-comando{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.bx-comando>div{flex:1 1 170px}.bx-comando input{margin:0!important}
+.bx-comando button,.robo-comando .bx-comando .pri{width:auto;flex:1 1 120px;min-height:42px}
+.bx-aviso{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:10px 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--ba) 35%,var(--bd));border-left:4px solid var(--ba);border-radius:10px;background:var(--card);font-size:13px}
+.bx-aviso.hide,body.tv .bx-aviso{display:none}
+.bx-aviso div{display:flex;gap:8px}
+#abaBaixas h3{font-size:14px;margin:0 0 8px}#bxStatus{margin-top:10px}
+
 /* ===== Modo profissional / didático ===== */
 .ico{display:none;width:20px;height:20px;flex:none}
 .sh,.lbl,#bMenu{display:none}
@@ -532,10 +540,12 @@ body.pro #msg{font-weight:500;font-size:12px}
   <button id="navFluxo" onclick="mudarAba('fluxo')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span class="emo mob">💰 </span><span class="lg">Fluxo de Caixa &amp; Depósitos</span><span class="sh">Caixa</span></button>
   <button id="navPix" onclick="mudarAba('pix')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/><circle cx="12" cy="12" r="9"/></svg><span class="emo mob">💠 </span><span class="lg">Lançamentos Manuais</span><span class="sh">Manuais</span></button>
   <button id="navRobo" onclick="mudarAba('robo')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M8 12h.01M16 12h.01M8 16h8"/></svg><span class="emo mob">🤖 </span><span class="lg">Previsão do Robô</span><span class="sh">Robô</span></button>
+  <button id="navBaixas" onclick="mudarAba('baixas')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M8 12l3 3 5-6"/></svg><span class="emo mob">✅ </span><span class="lg">Baixas de Cartão</span><span class="sh">Baixas</span></button>
 </nav>
 
 <main>
   <div id="msg"></div>
+  <div id="bxAviso" class="bx-aviso hide" role="status"></div>
   <div id="drop" class="hide">Arraste a planilha <b>RELATORIO_DIA_…xlsx</b> aqui.</div>
 
   <!-- ABA PAINEL FINANCEIRO -->
@@ -790,6 +800,31 @@ body.pro #msg{font-weight:500;font-size:12px}
       </div>
     </div>
   </div>
+
+  <!-- ABA BAIXAS DE CARTÃO -->
+  <div id="abaBaixas" class="hide">
+    <div class="robo-head">
+      <div>
+        <div class="robo-eyebrow">Automação no PC</div>
+        <h2><span class="emo">✅ </span>Baixas de Cartão</h2>
+        <p class="didat">O robô leva as vendas conferidas aqui para o Controle Celular e dá baixa com a data e a taxa do painel.</p>
+      </div>
+      <span class="robo-badge" id="bxBadge">Aguardando dados</span>
+    </div>
+    <div class="card robo-comando">
+      <div class="robo-card-head"><div><h3>Dar o comando</h3><div class="robo-meta">Escolha o dia em que o dinheiro foi recebido.</div></div></div>
+      <div class="bx-comando">
+        <div><label for="bxDia">Dia do recebimento</label><input type="date" id="bxDia"></div>
+        <button id="bxSimular" onclick="comandarBaixa('simular')">Simular</button>
+        <button class="pri" id="bxBaixar" onclick="comandarBaixa('baixar')">Dar baixa</button>
+      </div>
+      <div class="robo-comando-status" id="bxComando" role="status"></div>
+      <div class="robo-status vazio" id="bxStatus">O robô ainda não enviou um status.</div>
+    </div>
+    <div class="card"><h3>Dias processados</h3><div class="wrap" id="bxDias"></div></div>
+    <div class="card"><h3>Divergências</h3><div class="wrap" id="bxDiverg"></div></div>
+    <div class="card"><h3>Bandeira ou tipo lançado errado</h3><p class="robo-meta">A baixa é feita mesmo assim. A lista mostra qual loja mais erra.</p><div class="wrap" id="bxRank"></div><div class="wrap" id="bxErros" style="margin-top:14px"></div></div>
+  </div>
 </main>
 
 <!-- MODAIS -->
@@ -1038,21 +1073,22 @@ const lojasNomes = ['Castanhal','Paragominas','Bragança','Icoaraci','Abaetetuba
 
 function mudarAba(aba) {
     currentAba = aba;
-    ['Controle','Visao','Fluxo','Pix','Fin','Robo'].forEach(a => {
+    ['Controle','Visao','Fluxo','Pix','Fin','Robo','Baixas'].forEach(a => {
         $('#nav'+a).classList.toggle('active', aba===a.toLowerCase());
         $('#aba'+a).classList.toggle('hide', aba!==a.toLowerCase());
     });
-    $('#drop').classList.toggle('hide', aba==='robo' || !!D);
+    $('#drop').classList.toggle('hide', aba==='robo' || aba==='baixas' || !!D);
     if(aba==='controle') renderControle();
     if(aba==='visao') renderVisao();
     if(aba==='fluxo') renderFluxo();
     if(aba==='pix') renderPix();
     if(aba==='fin') renderFinanceiras();
     if(aba==='robo'){ renderRobo(); carregarRobo(); }
+    if(aba==='baixas'){ renderBaixas(); carregarBaixas(); }
     avisoPeriodo(aba);
 }
 function avisoPeriodo(aba){
-    if(!D || aba==='pix' || aba==='fin' || aba==='robo') return;
+    if(!D || aba==='pix' || aba==='fin' || aba==='robo' || aba==='baixas') return;
     const dias=diasNosDados(D.tabs);
     const ok=!dias.length || dias.some(d=>noPeriodo(d));
     const t=$('#msg').textContent;
@@ -1111,6 +1147,7 @@ async function loadCloud(silent){
         return msg('❌ Erro: ' + error.message);
     }
     registrarBancoRobo(true,'Login ativo e banco de dados acessível.');
+    receberBaixas(data);
 
     const nuvem = {}; const tabs = {};
     data.forEach(r => {
@@ -1133,7 +1170,7 @@ async function loadCloud(silent){
         $('#drop').classList.add('hide');
         if(!silent || !tinhaDados) msg('');
         mudarAba(currentAba);
-    } else if(!D && currentAba !== 'robo') {
+    } else if(!D && currentAba !== 'robo' && currentAba !== 'baixas') {
         $('#drop').classList.remove('hide');
         msg('Anexe a planilha para começar.');
     }
@@ -2679,6 +2716,64 @@ async function rodarRoboAgora(){
     saida.textContent=`Comando enviado às ${dataHoraRobo(comando.em)}. Se o robô estiver aberto no Termux, ele começa em cerca de 30 segundos.`;
 }
 
+// ===== BAIXAS DE CARTÃO (robô do PC) =====
+const BX_CHAVES=['robo_baixa_status','robo_baixa_sinal','robo_baixa_registro','robo_baixa_visto','robo_baixa_comando'];
+let bx={},bxBuscando=false;
+function receberBaixas(linhas){
+    (linhas||[]).forEach(r=>{ if(BX_CHAVES.includes(r.key)) bx[r.key]=r.value||{}; });
+    renderAvisoBaixas(); if(currentAba==='baixas') renderBaixas();
+}
+async function carregarBaixas(){
+    if(!sb||bxBuscando) return;
+    bxBuscando=true;
+    try{
+        const {data,error}=await sb.from('app_state').select('key,value').in('key',BX_CHAVES);
+        if(!error) receberBaixas(data);
+    }finally{ bxBuscando=false; }
+}
+const bxLigado=()=>{ const t=new Date((bx.robo_baixa_sinal||{}).em||'').getTime(); return !Number.isNaN(t)&&Date.now()-t<100000; };
+const bxTabela=(cab,linhas,vazio)=>linhas.length?`<table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l=>`<tr>${l.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:`<p class="robo-meta">${vazio}</p>`;
+function bxDias(){ return Object.values((bx.robo_baixa_registro||{}).dias||{}).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||String(b.em).localeCompare(String(a.em))); }
+function bxNaoVistos(){ const v=bx.robo_baixa_visto||{}; return bxDias().filter(d=>!d.simulacao&&((d.divergencias||[]).length||d.interrompido)&&v[d.dia]!==d.em); }
+function renderAvisoBaixas(){
+    const p=bxNaoVistos(),el=$('#bxAviso'); el.classList.toggle('hide',!p.length);
+    el.innerHTML=p.length?`<span><b>Baixas de cartão com divergência:</b> ${p.map(d=>`${dmyDe(d.dia)} (${(d.divergencias||[]).length})`).map(esc).join(', ')}</span><div><button onclick="mudarAba('baixas')">Ver</button><button onclick="bxVisto()">Já vi</button></div>`:'';
+}
+async function bxVisto(){
+    const v={...(bx.robo_baixa_visto||{})}; bxNaoVistos().forEach(d=>{ v[d.dia]=d.em; });
+    const {error}=await sb.from('app_state').upsert({key:'robo_baixa_visto',value:v,updated_at:new Date().toISOString()});
+    if(error) return msg('❌ Não foi possível salvar: '+error.message);
+    bx.robo_baixa_visto=v; renderAvisoBaixas();
+}
+function renderBaixas(){
+    const on=bxLigado(),st=bx.robo_baixa_status||{},dias=bxDias(),rodando=on&&st.estado==='rodando';
+    if(!$('#bxDia').value){ const h=new Date(); $('#bxDia').value=`${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,'0')}-${String(h.getDate()).padStart(2,'0')}`; }
+    $('#bxBadge').className='robo-badge '+(on?'ok':'erro'); $('#bxBadge').textContent=on?(rodando?'Trabalhando':'Robô ligado'):'Robô desligado';
+    $('#bxSimular').disabled=$('#bxBaixar').disabled=!on||rodando;
+    if(!on) $('#bxComando').textContent='Ligue o robô "Baixa de Cartões" na Central de Robôs do PC para liberar os botões.';
+    else if($('#bxComando').textContent.startsWith('Ligue o robô')) $('#bxComando').textContent='';
+    $('#bxStatus').textContent=st.texto?`${st.texto} (${dataHoraRobo(st.em)})`:'O robô ainda não enviou um status.';
+    $('#bxStatus').classList.toggle('vazio',!st.texto);
+    $('#bxDias').innerHTML=bxTabela(['Recebimento','Situação','Baixadas','Já baixadas antes','Valor','Taxa','Divergências'],dias.map(d=>[
+        esc(dmyDe(d.dia)),d.simulacao?'<span class="tag m">Simulação</span>':d.interrompido?'<span class="tag n">Parou no meio</span>':d.concluido?'<span class="tag s">Concluído</span>':'<span class="tag n">Com divergência</span>',
+        `${+d.baixadas||0} de ${+d.total||0}`,+d.ja_baixadas||0,brl(d.valor),brl(d.taxa),(d.divergencias||[]).length]),'Nenhum dia processado ainda.');
+    $('#bxDiverg').innerHTML=bxTabela(['Recebimento','Loja','Data da venda','Valor','Cartão','Atend.','Motivo'],dias.flatMap(d=>(d.divergencias||[]).map(x=>[
+        esc(dmyDe(d.dia))+(d.simulacao?' (simulação)':''),esc(x.loja),esc(x.data),brl(x.valor),esc(x.bandeira),esc(x.os||'—'),esc(x.motivo)])),'Nenhuma divergência.');
+    const erros=(bx.robo_baixa_registro||{}).erros||[],conta={};
+    erros.forEach(e=>{ conta[e.loja]=(conta[e.loja]||0)+1; });
+    $('#bxRank').innerHTML=bxTabela(['Loja','Erros'],Object.entries(conta).sort((a,b)=>b[1]-a[1]).map(([l,n])=>[esc(l),n]),'Nenhum erro registrado.');
+    $('#bxErros').innerHTML=erros.length?bxTabela(['Data da venda','Loja','Atend.','Valor','No painel','No Controle Celular'],erros.slice().sort((a,b)=>ymdDe(b.data).localeCompare(ymdDe(a.data))).map(e=>[esc(e.data),esc(e.loja),esc(e.os),brl(e.valor),esc(e.painel),esc(e.controle)]),''):'';
+}
+async function comandarBaixa(acao){
+    const dia=$('#bxDia').value,saida=$('#bxComando');
+    if(!sb||!dia||!bxLigado()) return renderBaixas();
+    if(acao==='baixar'&&!confirm(`Dar baixa no Controle Celular das vendas recebidas em ${dmyDe(dia)}?`)) return;
+    const em=new Date().toISOString();
+    const {error}=await sb.from('app_state').upsert({key:'robo_baixa_comando',value:{acao,dia,em},updated_at:em});
+    saida.className='robo-comando-status '+(error?'erro':'ok');
+    saida.textContent=error?'Não foi possível enviar: '+error.message:'Comando enviado. O robô começa em alguns segundos.';
+}
+
 // ===== MODO PROFISSIONAL / DIDÁTICO + MENU =====
 function setModo(pro){
     document.body.classList.toggle('pro', !!pro);
@@ -2850,6 +2945,7 @@ document.addEventListener('visibilitychange', refrescar);
 setInterval(refrescar, 300000);
 // Previsão, conexões e status do robô: atualização rápida somente enquanto a aba estiver aberta
 setInterval(()=>{ if(currentAba==='robo' && sb && !document.hidden) carregarRobo(); },20000);
+setInterval(()=>{ if(currentAba==='baixas' && sb && !document.hidden){ renderBaixas(); carregarBaixas(); } },10000);
 </script>
 </body>
 </html>
