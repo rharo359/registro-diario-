@@ -618,7 +618,12 @@ body.pro #msg{font-weight:500;font-size:12px}
     <div id="detalheLoja" class="card hide" style="margin-top:20px;">
         <button onclick="$('#detalheLoja').classList.add('hide');$('#resumoMensal').classList.remove('hide')" style="margin-bottom:15px;font-weight:bold;"><span class="emo">⬅ </span>Voltar para o Resumo</button>
         <h2 id="tituloLoja" style="text-align:center; text-transform:uppercase;"></h2>
-        <div class="wrap"><table id="tabelaDias"><thead id="theadDias"></thead><tbody id="tbodyDias"></tbody></table></div>
+        <div style="text-align:center;margin-bottom:12px">
+          <button id="bVerVendas" class="pri" onclick="verDetalheLoja('vendas')">Venda a venda</button>
+          <button id="bVerDias" onclick="verDetalheLoja('dias')">Resumo por dia</button>
+        </div>
+        <div id="boxVendas" class="wrap"><table id="tabelaVendas"><thead id="theadVendas"></thead><tbody id="tbodyVendas"></tbody></table></div>
+        <div id="boxDias" class="wrap hide"><table id="tabelaDias"><thead id="theadDias"></thead><tbody id="tbodyDias"></tbody></table></div>
         <div style="display:flex; gap:20px; flex-wrap:wrap; margin-top:20px;">
             <div style="flex:1; min-width:300px;"><h4>Quebra por Bandeira</h4><table id="tabelaBandeiras"><thead id="theadBand"></thead><tbody id="tbodyBand"></tbody></table></div>
         </div>
@@ -1625,8 +1630,9 @@ function renderControle(){
         const loja = r[0]; const data = r[1];
         if(!noPeriodo(ymdDe(data))) return;
         const mod = String(r[4]).toUpperCase(); const bruto = N(r[6]); const liq = N(r[7]); const taxa = N(r[8]); const band = r[5];
-        if(!dadosControleGeral[loja]) dadosControleGeral[loja] = { totalBruto:0, totalLiq:0, totalTaxa:0, creditoBruto:0, debitoBruto:0, pixBruto:0, dias: {}, bandeiras: {} };
+        if(!dadosControleGeral[loja]) dadosControleGeral[loja] = { totalBruto:0, totalLiq:0, totalTaxa:0, creditoBruto:0, debitoBruto:0, pixBruto:0, dias: {}, bandeiras: {}, vendas: [] };
         const L = dadosControleGeral[loja];
+        L.vendas.push({ loja, data, hora: r[2], prev: r[3], mod: r[4], band, bruto, liq, taxa });
         L.totalBruto += bruto; L.totalLiq += liq; L.totalTaxa += taxa;
         if(isCred(mod)) L.creditoBruto += bruto;
         else if(mod.includes('DEBITO') || mod.includes('DÉBITO')) L.debitoBruto += bruto;
@@ -1657,6 +1663,25 @@ function renderControle(){
     if(gBruto > 0) { $('#mixC').style.width = `${(gCred/gBruto)*100}%`; $('#mixD').style.width = `${(gDeb/gBruto)*100}%`; $('#mixP').style.width = `${(gPix/gBruto)*100}%`; $('#pctC').innerText = pct((gCred/gBruto)*100); $('#pctD').innerText = pct((gDeb/gBruto)*100); $('#pctP').innerText = pct((gPix/gBruto)*100); }
 }
 
+// Alterna o detalhe da loja entre "venda a venda" e "resumo por dia"
+let modoDetalheLoja = 'vendas';
+function verDetalheLoja(modo){
+    modoDetalheLoja = modo;
+    $('#boxVendas').classList.toggle('hide', modo !== 'vendas');
+    $('#boxDias').classList.toggle('hide', modo !== 'dias');
+    $('#bVerVendas').classList.toggle('pri', modo === 'vendas');
+    $('#bVerDias').classList.toggle('pri', modo === 'dias');
+}
+// Hora e data podem vir como texto ou como número do Excel
+function horaTxt(v){
+    if(typeof v === 'number' && v >= 0 && v < 1){ const t = Math.round(v*86400); return [Math.floor(t/3600), Math.floor(t%3600/60), t%60].map(n=>String(n).padStart(2,'0')).join(':'); }
+    return String(v ?? '').trim();
+}
+function dataTxt(v){
+    if(typeof v === 'number' && v > 20000 && v < 80000){ const d = new Date(Math.round((v - 25569) * 86400000)); return [d.getUTCDate(), d.getUTCMonth()+1].map(n=>String(n).padStart(2,'0')).join('/') + '/' + d.getUTCFullYear(); }
+    return String(v ?? '').trim();
+}
+
 function abrirDetalheLoja(nome) {
     const L = dadosControleGeral[nome]; if(!L) return;
     $('#resumoMensal').classList.add('hide'); $('#detalheLoja').classList.remove('hide'); $('#tituloLoja').innerText = `FILIAL ${nome.toUpperCase()}`;
@@ -1666,6 +1691,16 @@ function abrirDetalheLoja(nome) {
     dias.forEach(d => { const D = L.dias[d]; tb += `<tr><td>${d}</td><td>${brl(D.credito)}</td><td>${brl(D.debito)}</td><td>${brl(D.pix)}</td><td><b>${brl(D.bruto)}</b></td><td class="ok">${brl(D.liq)}</td></tr>`; });
     tb += `<tr style="font-weight:bold; background:rgba(0,0,0,0.05);"><td>TOTAL DA LOJA</td><td>${brl(L.creditoBruto)}</td><td>${brl(L.debitoBruto)}</td><td>${brl(L.pixBruto)}</td><td>${brl(L.totalBruto)}</td><td class="ok">${brl(L.totalLiq)}</td></tr>`;
     $('#theadDias').innerHTML = th; $('#tbodyDias').innerHTML = tb;
+
+    // Venda a venda, no mesmo formato da 3ª aba da planilha
+    const chave = v => (ymdDe(v.data) || '') + ' ' + horaTxt(v.hora);
+    const vendas = (L.vendas || []).slice().sort((a,b) => chave(a).localeCompare(chave(b)));
+    $('#theadVendas').innerHTML = '<tr><th>LOJA</th><th>DATA VENDA</th><th>HORA</th><th>PREV. RECEBIMENTO</th><th>MODALIDADE</th><th>BANDEIRA</th><th>VALOR BRUTO</th><th>VALOR LÍQUIDO (DAR BAIXA)</th><th>TAXA MÁQUINA (RETIDA)</th></tr>';
+    let tv = '';
+    vendas.forEach(v => { tv += `<tr><td>${esc(v.loja)}</td><td>${esc(dataTxt(v.data))}</td><td>${esc(horaTxt(v.hora))}</td><td>${esc(dataTxt(v.prev))}</td><td>${esc(v.mod)}</td><td>${esc(v.band)}</td><td>${brl(v.bruto)}</td><td class="ok">${brl(v.liq)}</td><td class="ba">${brl(v.taxa)}</td></tr>`; });
+    tv += `<tr style="font-weight:bold; background:rgba(0,0,0,0.05);"><td colspan="6">TOTAL DA LOJA · ${vendas.length} venda${vendas.length===1?'':'s'}</td><td>${brl(L.totalBruto)}</td><td class="ok">${brl(L.totalLiq)}</td><td class="ba">${brl(L.totalTaxa)}</td></tr>`;
+    $('#tbodyVendas').innerHTML = tv;
+    verDetalheLoja(modoDetalheLoja);
     let thB = '<tr><th>BANDEIRA / TIPO</th><th>BRUTO</th><th>LÍQUIDO</th><th>TAXA</th><th>TAXA %</th></tr>';
     let tbB = '';
     Object.keys(L.bandeiras).sort().forEach(b => { const B = L.bandeiras[b]; const pctTaxa = B.bruto > 0 ? (B.taxa / B.bruto) * 100 : 0; tbB += `<tr><td>${b}</td><td>${brl(B.bruto)}</td><td>${brl(B.liq)}</td><td class="ba">${brl(B.taxa)}</td><td>${pct(pctTaxa)}</td></tr>`; });
