@@ -333,6 +333,8 @@ body.pro .robo-head h2{font-size:18px}
 .bx-aviso{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:10px 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--ba) 35%,var(--bd));border-left:4px solid var(--ba);border-radius:10px;background:var(--card);font-size:13px}
 .bx-aviso.hide,body.tv .bx-aviso{display:none}
 .bx-aviso div{display:flex;gap:8px}
+.bx-legenda{font-size:12.5px;color:var(--mu);margin:0 0 8px}.bx-legenda::before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--okb);border:1px solid var(--ok);vertical-align:-2px;margin-right:6px}
+#tbodyVendas tr.bx-pago td,#tbodyVendas tr.bx-pago:hover td{background:var(--okb);color:var(--ok)}
 #abaBaixas h3{font-size:14px;margin:0 0 8px}#bxStatus{margin-top:10px}
 
 /* ===== Modo profissional / didático ===== */
@@ -632,6 +634,7 @@ body.pro #msg{font-weight:500;font-size:12px}
           <button id="bVerVendas" class="pri" onclick="verDetalheLoja('vendas')">Venda a venda</button>
           <button id="bVerDias" onclick="verDetalheLoja('dias')">Resumo por dia</button>
         </div>
+        <p id="bxLegenda" class="bx-legenda"></p>
         <div id="boxVendas" class="wrap"><table id="tabelaVendas"><thead id="theadVendas"></thead><tbody id="tbodyVendas"></tbody></table></div>
         <div id="boxDias" class="wrap hide"><table id="tabelaDias"><thead id="theadDias"></thead><tbody id="tbodyDias"></tbody></table></div>
         <div style="display:flex; gap:20px; flex-wrap:wrap; margin-top:20px;">
@@ -1735,9 +1738,10 @@ function abrirDetalheLoja(nome) {
     const vendas = (L.vendas || []).slice().sort((a,b) => chave(a).localeCompare(chave(b)));
     $('#theadVendas').innerHTML = '<tr><th>LOJA</th><th>DATA VENDA</th><th>HORA</th><th>PREV. RECEBIMENTO</th><th>MODALIDADE</th><th>BANDEIRA</th><th>VALOR BRUTO</th><th>VALOR LÍQUIDO (DAR BAIXA)</th><th>TAXA MÁQUINA (RETIDA)</th></tr>';
     let tv = '';
-    vendas.forEach(v => { tv += `<tr><td>${esc(v.loja)}</td><td>${esc(dataTxt(v.data))}</td><td>${esc(horaTxt(v.hora))}</td><td>${esc(dataTxt(v.prev))}</td><td>${esc(v.mod)}</td><td>${esc(v.band)}</td><td>${brl(v.bruto)}</td><td class="ok">${brl(v.liq)}</td><td class="ba">${brl(v.taxa)}</td></tr>`; });
+    vendas.forEach(v => { tv += `<tr data-bx="${esc(bxChave(v.loja,dataTxt(v.data),v.bruto,v.taxa))}"><td>${esc(v.loja)}</td><td>${esc(dataTxt(v.data))}</td><td>${esc(horaTxt(v.hora))}</td><td>${esc(dataTxt(v.prev))}</td><td>${esc(v.mod)}</td><td>${esc(v.band)}</td><td>${brl(v.bruto)}</td><td class="ok">${brl(v.liq)}</td><td class="ba">${brl(v.taxa)}</td></tr>`; });
     tv += `<tr style="font-weight:bold; background:rgba(0,0,0,0.05);"><td colspan="6">TOTAL DA LOJA · ${vendas.length} venda${vendas.length===1?'':'s'}</td><td>${brl(L.totalBruto)}</td><td class="ok">${brl(L.totalLiq)}</td><td class="ba">${brl(L.totalTaxa)}</td></tr>`;
     $('#tbodyVendas').innerHTML = tv;
+    pintarBaixas();
     verDetalheLoja(modoDetalheLoja);
     let thB = '<tr><th>BANDEIRA / TIPO</th><th>BRUTO</th><th>LÍQUIDO</th><th>TAXA</th><th>TAXA %</th></tr>';
     let tbB = '';
@@ -2722,7 +2726,7 @@ const BX_CHAVES=['robo_baixa_status','robo_baixa_sinal','robo_baixa_registro','r
 let bx={},bxBuscando=false;
 function receberBaixas(linhas){
     (linhas||[]).forEach(r=>{ if(BX_CHAVES.includes(r.key)) bx[r.key]=r.value||{}; });
-    renderAvisoBaixas(); if(currentAba==='baixas') renderBaixas();
+    renderAvisoBaixas(); pintarBaixas(); if(currentAba==='baixas') renderBaixas();
 }
 async function carregarBaixas(){
     if(!sb||bxBuscando) return;
@@ -2731,6 +2735,14 @@ async function carregarBaixas(){
         const {data,error}=await sb.from('app_state').select('key,value').in('key',BX_CHAVES);
         if(!error) receberBaixas(data);
     }finally{ bxBuscando=false; }
+}
+// Verde no "Venda a venda": baixas feitas no Controle Celular (vendas iguais são contadas uma a uma)
+function bxChave(loja,data,valor,taxa){ return [String(loja).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase(),ymdDe(data),(+valor||0).toFixed(2),(+taxa||0).toFixed(2)].join('|'); }
+function pintarBaixas(){
+    const conta={}; let n=0; const linhas=document.querySelectorAll('#tbodyVendas tr[data-bx]');
+    Object.values((bx.robo_baixa_registro||{}).dias||{}).filter(d=>!d.simulacao).forEach(d=>(d.pagas||d.itens||[]).forEach(i=>{ const k=bxChave(i.loja,i.data,i.valor,i.taxa); conta[k]=(conta[k]||0)+1; }));
+    linhas.forEach(tr=>{ const pago=conta[tr.dataset.bx]>0; if(pago){ conta[tr.dataset.bx]--; n++; } tr.classList.toggle('bx-pago',pago); });
+    $('#bxLegenda').textContent=`Linha verde: já tem baixa no Controle Celular (${n} de ${linhas.length}). PIX não entra nessa baixa.`;
 }
 const bxLigado=()=>{ const t=new Date((bx.robo_baixa_sinal||{}).em||'').getTime(); return !Number.isNaN(t)&&Date.now()-t<100000; };
 const bxTabela=(cab,linhas,vazio)=>linhas.length?`<table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l=>`<tr>${l.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:`<p class="robo-meta">${vazio}</p>`;
@@ -2949,7 +2961,7 @@ document.addEventListener('visibilitychange', refrescar);
 setInterval(refrescar, 300000);
 // Previsão, conexões e status do robô: atualização rápida somente enquanto a aba estiver aberta
 setInterval(()=>{ if(currentAba==='robo' && sb && !document.hidden) carregarRobo(); },20000);
-setInterval(()=>{ if(currentAba==='baixas' && sb && !document.hidden){ renderBaixas(); carregarBaixas(); } },10000);
+setInterval(()=>{ if(!sb || document.hidden) return; if(currentAba==='baixas'){ renderBaixas(); carregarBaixas(); } else if(currentAba==='controle') carregarBaixas(); },10000);
 </script>
 </body>
 </html>
