@@ -812,9 +812,10 @@ body.pro #msg{font-weight:500;font-size:12px}
       <span class="robo-badge" id="bxBadge">Aguardando dados</span>
     </div>
     <div class="card robo-comando">
-      <div class="robo-card-head"><div><h3>Dar o comando</h3><div class="robo-meta">Escolha o dia em que o dinheiro foi recebido.</div></div></div>
+      <div class="robo-card-head"><div><h3>Dar o comando</h3><div class="robo-meta">Escolha o período em que o dinheiro foi recebido. Para um dia só, repita a data.</div></div></div>
       <div class="bx-comando">
-        <div><label for="bxDia">Dia do recebimento</label><input type="date" id="bxDia"></div>
+        <div><label for="bxDia">Recebido de</label><input type="date" id="bxDia" onchange="if($('#bxAte').value<this.value) $('#bxAte').value=this.value"></div>
+        <div><label for="bxAte">Até</label><input type="date" id="bxAte"></div>
         <button id="bxSimular" onclick="comandarBaixa('simular')">Simular</button>
         <button class="pri" id="bxBaixar" onclick="comandarBaixa('baixar')">Dar baixa</button>
       </div>
@@ -2748,6 +2749,7 @@ async function bxVisto(){
 function renderBaixas(){
     const on=bxLigado(),st=bx.robo_baixa_status||{},dias=bxDias(),rodando=on&&st.estado==='rodando';
     if(!$('#bxDia').value){ const h=new Date(); $('#bxDia').value=`${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,'0')}-${String(h.getDate()).padStart(2,'0')}`; }
+    if(!$('#bxAte').value) $('#bxAte').value=$('#bxDia').value;
     $('#bxBadge').className='robo-badge '+(on?'ok':'erro'); $('#bxBadge').textContent=on?(rodando?'Trabalhando':'Robô ligado'):'Robô desligado';
     $('#bxSimular').disabled=$('#bxBaixar').disabled=!on||rodando;
     if(!on) $('#bxComando').textContent='Ligue o robô "Baixa de Cartões" na Central de Robôs do PC para liberar os botões.';
@@ -2765,11 +2767,13 @@ function renderBaixas(){
     $('#bxErros').innerHTML=erros.length?bxTabela(['Data da venda','Loja','Atend.','Valor','No painel','No Controle Celular'],erros.slice().sort((a,b)=>ymdDe(b.data).localeCompare(ymdDe(a.data))).map(e=>[esc(e.data),esc(e.loja),esc(e.os),brl(e.valor),esc(e.painel),esc(e.controle)]),''):'';
 }
 async function comandarBaixa(acao){
-    const dia=$('#bxDia').value,saida=$('#bxComando');
+    const dia=$('#bxDia').value,ate=$('#bxAte').value||dia,saida=$('#bxComando');
     if(!sb||!dia||!bxLigado()) return renderBaixas();
-    if(acao==='baixar'&&!confirm(`Dar baixa no Controle Celular das vendas recebidas em ${dmyDe(dia)}?`)) return;
+    if(ate<dia){ saida.className='robo-comando-status erro'; saida.textContent='A data "Até" é anterior à data inicial.'; return; }
+    const quando=dia===ate?`em ${dmyDe(dia)}`:`de ${dmyDe(dia)} até ${dmyDe(ate)}`;
+    if(acao==='baixar'&&!confirm(`Dar baixa no Controle Celular das vendas recebidas ${quando}?`)) return;
     const em=new Date().toISOString();
-    const {error}=await sb.from('app_state').upsert({key:'robo_baixa_comando',value:{acao,dia,em},updated_at:em});
+    const {error}=await sb.from('app_state').upsert({key:'robo_baixa_comando',value:{acao,dia,ate,em},updated_at:em});
     saida.className='robo-comando-status '+(error?'erro':'ok');
     saida.textContent=error?'Não foi possível enviar: '+error.message:'Comando enviado. O robô começa em alguns segundos.';
 }
