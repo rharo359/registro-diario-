@@ -2072,7 +2072,7 @@ function renderVisao(){
     const txt=cls==='ok'?'Tudo certo: o valor recebido é igual ao lançado no sistema.':cls==='up'?`Entrou ${brl(d)} a mais do que foi lançado. Verifique vendas não registradas no sistema.`:`O sistema tem ${brl(-d)} a mais do que foi recebido. Verifique lançamentos duplicados ou pagamentos não passados.`;
     return `<div class="mx-mod" style="--c:var(${c})"><h4>${t} ${badgeDif(d)}</h4>
       <div class="mx-row"><span>Máquina</span><b>${brl(g.m)}</b></div>
-      <div class="mx-row"><span>+ PIX/chave manual</span><b>${brl(g.k)}</b></div>
+      ${k==='P'?`<div class="mx-row"><span>+ PIX/chave manual</span><b>${brl(g.k)}</b></div>`:g.k?`<div class="mx-row"><span>+ Lançamento manual</span><b>${brl(g.k)}</b></div>`:''}
       <div class="mx-row"><span>= Total recebido</span><b>${brl(tot)}</b></div>
       <div class="mx-row"><span>− Sistema</span><b>${brl(g.s)}</b></div>
       <div class="mx-bars"><div><span style="width:${tot/mx*100}%;background:var(${c})"></span></div><div><span style="width:${g.s/mx*100}%;background:var(--mu)"></span></div></div>
