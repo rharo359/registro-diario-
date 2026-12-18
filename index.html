@@ -3389,6 +3389,7 @@ async function gravarSaida(){
         const soma=s.rateio.reduce((t,r)=>t+r.valor,0);
         if(Math.abs(soma-s.valor)>=.01) return erro(null,`O rateio soma ${brl(soma)}, mas o Valor Total é ${brl(s.valor)}. Use "Dividir igual" ou acerte os valores.`);
     }
+    if(s.vencimento<s.data&&!confirm(`O vencimento (${dmyDe(s.vencimento)}) é antes da data do documento (${dmyDe(s.data)}). Confira o ano.\n\nGravar assim mesmo?`)){ $('#sfVenc').focus(); return; }
     const avisos=[];
     if(!(s.categoria in L.cat)) avisos.push(`a categoria "${s.categoria}" não está na lista conhecida`);
     if(!L.contas.includes(s.conta)) avisos.push(`a conta "${s.conta}" é nova`);
@@ -3406,8 +3407,14 @@ async function gravarSaida(){
     });
     if(!ok) return;
     $('#dlgSaida').close();
-    if(!id){ sdSel=saidas[saidas.length-1].id; const por_=$('#sdPor').value,d=por_==='data'?s.data:por_==='pago'?s.pagoDia:s.vencimento;
-        if($('#sdDe').value&&d&&(d<$('#sdDe').value||d>($('#sdAte').value||$('#sdDe').value))) msg(`✅ Saída gravada. Ela não aparece na lista porque ${por_==='data'?'a data':'o vencimento'} (${dmyDe(d)}) está fora do período escolhido.`); }
+    // a saída gravada sempre aparece: se estiver fora do filtro, o período e a situação se abrem para ela
+    const por_=$('#sdPor').value,d=(por_==='data'?s.data:por_==='pago'?s.pagoDia:s.vencimento)||s.vencimento;
+    if(!id) sdSel=saidas[saidas.length-1].id;
+    if(por_==='pago'&&!s.paga) $('#sdPor').value='vencimento';
+    const de=$('#sdDe').value,ate=$('#sdAte').value||de;
+    if(de&&d&&(d<de||d>ate)){ $('#sdDe').value=d<de?d:de; $('#sdAte').value=d>ate?d:ate; msg(`✅ Saída gravada. O período foi ajustado para ${dmyDe($('#sdDe').value)} a ${dmyDe($('#sdAte').value)} para ela aparecer na lista.`); }
+    if($('#sdConta').value&&$('#sdConta').value!==s.conta) $('#sdConta').value='';
+    if($('#sdSit').value&&$('#sdSit').value!=='pendente') $('#sdSit').value='';
     renderSaidas();
 }
 function alterarSaida(){
