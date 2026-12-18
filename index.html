@@ -380,6 +380,17 @@ dialog#dlgSaida{width:min(1000px,97vw);max-height:96vh}
 .sd-pe{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:12px;border-top:1px solid var(--bd);padding-top:12px}
 .sd-pe .sd-botoes button{min-width:110px}
 .sd-aviso{padding:9px 12px;border-radius:8px;background:var(--wab);color:var(--wa);font-size:13px;margin-bottom:10px}
+.sd-topo{display:flex;justify-content:space-between;align-items:center;gap:10px}.sd-topo h2{margin:0 0 10px}
+.sd-fechar{border:0;background:transparent;font-size:20px;line-height:1;padding:4px 8px;color:var(--mu)}.sd-fechar:hover{color:var(--tx)}
+#balao{position:fixed;z-index:60;left:auto;top:auto;right:16px;bottom:110px;width:60px;height:60px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;font-size:26px;line-height:1;color:#fff;
+  background:radial-gradient(circle at 32% 28%,#93c5fd,#2563eb 55%,#1e3a8a);box-shadow:0 12px 28px rgba(29,78,216,.45),0 2px 6px rgba(0,0,0,.25);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;animation:balaoVoa 3.2s ease-in-out infinite}
+#balao.hide{display:none}
+#balao.arrastando{animation:none;cursor:grabbing;transform:scale(1.1)}
+#balao .balao-ponto{position:absolute;top:1px;right:1px;width:16px;height:16px;border-radius:50%;background:#f59e0b;border:2px solid #fff;display:none}
+#balao.rascunho .balao-ponto{display:block}
+@keyframes balaoVoa{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){#balao{animation:none}}
+body.tv #balao{display:none!important}
 @media(max-width:760px){.sd-barra>div,.sd-barra>div.sd-conta{flex:1 1 140px;max-width:none}.sd-form{grid-template-columns:minmax(0,1fr)}.sd-l3,.sd-lv{grid-template-columns:1fr 1fr}.sd-totais b{min-width:110px}}
 
 /* ===== Modo profissional / didático ===== */
@@ -572,6 +583,7 @@ body.pro #msg{font-weight:500;font-size:12px}
       <button id="bSave" class="hide" disabled><span class="emo">☁ </span>Salvar na nuvem</button>
       <button id="bClaude" onclick="abrirPedido()" title="Pedir uma mudança no painel"><span class="emo">✨ </span>Pedir ao Claude</button>
       <button id="bCfg" title="Configurar Supabase"><span class="emo">⚙</span><span class="lbl">Configuração</span></button>
+      <button id="bBalao" onclick="alternarBalao()" title="Botão flutuante para lançar saída de qualquer tela"><span class="emo">🎈 </span><span id="bBalaoTxt">Ativar balão</span></button>
       <button onclick="entrarTV()" title="Mostrar na TV"><span class="emo">📺 </span>Modo TV</button>
       <button onclick="abrirControle()" title="Controlar a TV pelo celular"><span class="emo">📱 </span>Controle<span class="lbl"> da TV</span></button>
       <button id="bSair" onclick="sair()" title="Sair"><span class="emo">⏻ </span>Sair</button>
@@ -924,9 +936,11 @@ body.pro #msg{font-weight:500;font-size:12px}
   </div>
 </main>
 
+<button type="button" id="balao" class="hide" aria-label="Lançar saída" title="Lançar saída (arraste para mudar de lugar)">📤<span class="balao-ponto" aria-hidden="true"></span></button>
+
 <!-- MODAIS -->
 <dialog id="dlgSaida">
-  <h2 id="sdTitulo">SAÍDA - Incluir</h2>
+  <div class="sd-topo"><h2 id="sdTitulo">SAÍDA - Incluir</h2><button type="button" class="sd-fechar" onclick="$('#dlgSaida').close()" title="Fechar (o que você digitou fica guardado)" aria-label="Fechar e continuar depois">✕</button></div>
   <div id="sdAvisoForm" class="sd-aviso hide"></div>
   <div class="sd-form">
     <div>
@@ -981,7 +995,7 @@ body.pro #msg{font-weight:500;font-size:12px}
     <span class="sd-por" id="sfSituacao"></span>
     <div class="sd-botoes">
       <button class="pri" id="sfGravar" onclick="gravarSaida()">✔ Gravar</button>
-      <button onclick="$('#dlgSaida').close()">⦸ Cancelar</button>
+      <button onclick="cancelarSaida()" title="Apaga o que foi digitado">⦸ Cancelar</button>
     </div>
   </div>
   <datalist id="sdListaCat"></datalist><datalist id="sdListaConta"></datalist><datalist id="sdListaForma"></datalist><datalist id="sdListaVend"></datalist><datalist id="sdListaForn"></datalist>
@@ -3263,9 +3277,9 @@ function sdPreencherListas(){
     return L;
 }
 function abrirSaida(s){
-    const L=sdPreencherListas(),hoje=sdHoje();
+    const L=sdPreencherListas(),hoje=sdHoje(),rasc=s?null:sdRascunho();
     sdEdit=s?s.id:null;
-    const v=s||{data:hoje,numero:'0',valor:'',tipoPessoa:'F',pessoaCod:'',pessoaNome:'',vendedor:'',categoria:'',parcela:1,parcelas:1,forma:'BOLETO',
+    const v=s||(rasc&&rasc.dados)||{data:hoje,numero:'0',valor:'',tipoPessoa:'F',pessoaCod:'',pessoaNome:'',vendedor:'',categoria:'',parcela:1,parcelas:1,forma:'BOLETO',
         conta:L.contas.includes('SANTANDER MATRIZ')?'SANTANDER MATRIZ':'',historico:'',vencimento:sdMaisDias(hoje,30),numVenc:'',valorVenc:'',paga:false,pagoDia:'',valorPago:'',
         compMes:new Date().getMonth()+1,compAno:new Date().getFullYear(),local:L.locais[0],ratear:false,somenteLojas:false,rateio:[],previsto:false,repetir:false,repetirN:12};
     $('#sfData').value=v.data||''; $('#sfData').dataset.antes=v.data||''; $('#sfNumero').value=v.numero||'0';
@@ -3286,9 +3300,10 @@ function abrirSaida(s){
     const st=s?sdSituacao(s):{k:'pendente'},so=st.k==='lancada'||!!(s&&sdNaFila(s.id));
     $('#sdTitulo').textContent=`SAÍDA - ${!s?'Incluir':so?'Consultar':'Alterar'}`;
     const av=$('#sdAvisoForm');
-    av.classList.toggle('hide',!so&&st.k!=='erro');
+    av.classList.toggle('hide',!so&&st.k!=='erro'&&!rasc);
     av.textContent=st.k==='lancada'?'Esta saída já foi lançada no Controle Celular. Para mudar, altere lá no sistema.'
-        :so?'O robô está lançando esta saída agora. Espere ele terminar.':st.k==='erro'?`O robô não conseguiu lançar: ${st.m.motivo||'motivo não informado'}. Corrija e grave para tentar de novo.`:'';
+        :so?'O robô está lançando esta saída agora. Espere ele terminar.':st.k==='erro'?`O robô não conseguiu lançar: ${st.m.motivo||'motivo não informado'}. Corrija e grave para tentar de novo.`
+        :rasc?`Continuando a saída que você começou em ${dataHoraRobo(rasc.em)}. Cancelar apaga o que foi digitado.`:'';
     $('#dlgSaida').querySelectorAll('input,select,.sd-copiar,.sd-rateio-acoes button').forEach(e=>{ e.disabled=so; });
     $('#sfGravar').classList.toggle('hide',so);
     $('#sfCategoriaMae').disabled=true;
@@ -3350,16 +3365,20 @@ function sdRenderRateio(){
         <tfoot><tr><td><b>Total</b></td><td class="num"><b>${brl(soma)}</b></td><td></td></tr></tfoot></table>`;
 }
 // ----- gravar, alterar, excluir, pagamento -----
-async function gravarSaida(){
-    const L=sdListas(),f=id=>$(id).value.trim();
-    const s={data:f('#sfData'),numero:f('#sfNumero')||'0',valor:sdNum(f('#sfValor')),tipoPessoa:(document.querySelector('input[name=sfTipo]:checked')||{}).value||'F',
+// bruto: guarda os valores como foram digitados (para o rascunho)
+function sdLerForm(bruto){
+    const f=id=>$(id).value.trim(),n=id=>bruto?f(id):sdNum(f(id));
+    return {data:f('#sfData'),numero:f('#sfNumero')||'0',valor:n('#sfValor'),tipoPessoa:(document.querySelector('input[name=sfTipo]:checked')||{}).value||'F',
         pessoaCod:f('#sfPessoaCod'),pessoaNome:f('#sfPessoaNome'),vendedor:f('#sfVendedor'),categoria:f('#sfCategoria'),categoriaMae:f('#sfCategoriaMae'),
         parcela:+$('#sfParcela').value||1,parcelas:+$('#sfParcelas').value||1,forma:f('#sfForma'),conta:f('#sfConta'),historico:f('#sfHistorico'),
-        vencimento:f('#sfVenc'),numVenc:f('#sfNumVenc'),valorVenc:sdNum(f('#sfValorVenc')),paga:$('#sfPaga').checked,
-        pagoDia:$('#sfPaga').checked?f('#sfPagoDia'):'',valorPago:$('#sfPaga').checked?sdNum(f('#sfValorPago')):0,
+        vencimento:f('#sfVenc'),numVenc:f('#sfNumVenc'),valorVenc:n('#sfValorVenc'),paga:$('#sfPaga').checked,
+        pagoDia:$('#sfPaga').checked?f('#sfPagoDia'):'',valorPago:$('#sfPaga').checked?n('#sfValorPago'):(bruto?'':0),
         compMes:+$('#sfCompMes').value,compAno:+$('#sfCompAno').value,local:$('#sfLocal').value,
         ratear:$('#sfRatear').checked,somenteLojas:$('#sfRatear').checked,rateioPadrao:true,rateio:$('#sfRatear').checked?sdRateio.map(r=>({local:r.local,perc:sdNum(r.perc),valor:sdNum(r.valor)})):[],
         previsto:$('#sfPrevisto').checked,repetir:$('#sfRepetir').checked,repetirN:$('#sfRepetir').checked?(+$('#sfRepetirN').value||0):0};
+}
+async function gravarSaida(){
+    const L=sdListas(),s=sdLerForm();
     const erro=(campo,texto)=>{ alert(texto); if(campo) $(campo).focus(); return false; };
     if(!s.data) return erro('#sfData','Informe a data do documento.');
     if(!(s.valor>0)) return erro('#sfValor','Informe o Valor Total.');
@@ -3394,6 +3413,7 @@ async function gravarSaida(){
         return lista;
     });
     if(!ok) return;
+    if(!id) sdApagarRascunho();
     $('#dlgSaida').close();
     // a saída gravada sempre aparece: se estiver fora do filtro, o período e a situação se abrem para ela
     const por_=$('#sdPor').value,d=(por_==='data'?s.data:por_==='pago'?s.pagoDia:s.vencimento)||s.vencimento;
@@ -3405,6 +3425,71 @@ async function gravarSaida(){
     if($('#sdSit').value&&$('#sdSit').value!=='pendente') $('#sdSit').value='';
     renderSaidas();
 }
+// ----- rascunho da saída nova: só some ao Gravar ou Cancelar -----
+const SD_RASC='sd_rascunho';
+function sdRascunho(){ try{ const r=JSON.parse(store.get(SD_RASC)||'null'); return r&&r.dados?r:null; }catch(e){ return null; } }
+function sdGuardarRascunho(){
+    if(sdEdit!==null||!$('#dlgSaida').open||$('#sfGravar').classList.contains('hide')) return;
+    store.set(SD_RASC,JSON.stringify({dados:sdLerForm(true),em:(sdRascunho()||{}).em||new Date().toISOString()}));
+    sdMarcarBalao();
+}
+function sdApagarRascunho(){ store.set(SD_RASC,''); sdMarcarBalao(); }
+function cancelarSaida(){
+    if(sdEdit===null&&sdRascunho()&&!confirm('Apagar o que você digitou nesta saída?')) return;
+    if(sdEdit===null) sdApagarRascunho();
+    $('#dlgSaida').close();
+}
+['input','change'].forEach(ev=>$('#dlgSaida').addEventListener(ev,()=>setTimeout(sdGuardarRascunho,0)));
+
+// ----- balão: botão flutuante que abre "Lançar saída" de qualquer tela -----
+const balaoLigado=()=>store.get('gf_balao')==='1';
+function sdMarcarBalao(){ $('#balao').classList.toggle('rascunho',!!sdRascunho()); }
+function mostrarBalao(){
+    const on=balaoLigado();
+    $('#balao').classList.toggle('hide',!on);
+    $('#bBalaoTxt').textContent=on?'Desativar balão':'Ativar balão';
+    if(on){ posicionarBalao(); sdMarcarBalao(); }
+}
+function alternarBalao(){
+    store.set('gf_balao',balaoLigado()?'0':'1'); mostrarBalao();
+    msg(balaoLigado()?'🎈 Balão ativado: toque nele para lançar uma saída. Arraste para mudar de lugar.':'Balão desativado.');
+}
+async function abrirBalao(){
+    if(sb&&!sdr.robo_saidas_listas) await carregarSaidas();
+    abrirSaida();
+}
+// tamanho da parte visível da tela (no celular, innerWidth cresce se a página passar da largura)
+const telaVisivel=()=>({w:Math.min(innerWidth,document.documentElement.clientWidth||innerWidth,(window.visualViewport||{}).width||innerWidth),h:Math.min(innerHeight,(window.visualViewport||{}).height||innerHeight)});
+function posicionarBalao(x,y){
+    const b=$('#balao'),t=60,{w:vw,h:vh}=telaVisivel();
+    if(x===undefined){ const p=JSON.parse(store.get('gf_balao_pos')||'null'); x=p?p.x*vw:vw-t-16; y=p?p.y*vh:vh-t-120; }
+    x=Math.min(Math.max(8,x),vw-t-8); y=Math.min(Math.max(70,y),vh-t-90);
+    Object.assign(b.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto'});
+    return {x,y};
+}
+(function(){
+    const b=$('#balao'); let ini=null,moveu=false;
+    b.addEventListener('pointerdown',e=>{ ini={x:e.clientX,y:e.clientY,l:b.offsetLeft,t:b.offsetTop}; moveu=false; b.setPointerCapture(e.pointerId); });
+    b.addEventListener('pointermove',e=>{
+        if(!ini) return;
+        const dx=e.clientX-ini.x,dy=e.clientY-ini.y;
+        if(!moveu&&Math.hypot(dx,dy)<8) return;
+        moveu=true; b.classList.add('arrastando'); posicionarBalao(ini.l+dx,ini.t+dy);
+    });
+    const soltar=e=>{
+        if(!ini) return;
+        const arrastou=moveu; ini=null; b.classList.remove('arrastando');
+        if(!arrastou){ if(e.type==='pointerup') abrirBalao(); return; }
+        // gruda na borda mais perto, como os balões de conversa do celular
+        const {w,h}=telaVisivel(),x=b.offsetLeft+30<w/2?8:w-68,p=posicionarBalao(x,b.offsetTop);
+        store.set('gf_balao_pos',JSON.stringify({x:p.x/w,y:p.y/h}));
+    };
+    b.addEventListener('pointerup',soltar); b.addEventListener('pointercancel',soltar);
+    b.addEventListener('click',e=>{ if(e.detail===0) abrirBalao(); });  // teclado (Enter/Espaço)
+    addEventListener('resize',()=>{ if(balaoLigado()) posicionarBalao(); });
+})();
+mostrarBalao();
+
 function alterarSaida(){
     const s=sdSelecionada();
     if(!s) return alert('Clique em uma saída da lista primeiro.');
