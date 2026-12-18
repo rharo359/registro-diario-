@@ -344,7 +344,7 @@ body.pro .robo-head h2{font-size:18px}
 .sd-barra input,.sd-barra select{margin:0!important;min-height:40px}
 .sd-barra .sd-fim{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #sdTabela table{width:100%;white-space:nowrap}
-#sdTabela th,#sdTabela td,.sd-rateio th,.sd-rateio td{text-align:left}#sdTabela td,#sdTabela th{padding:7px 9px}
+#sdTabela th,#sdTabela td,.sd-rateio th,.sd-rateio td{text-align:left}.sd-rateio .num{text-align:right}#sdTabela td,#sdTabela th{padding:7px 9px}
 #sdTabela .num{text-align:right}
 #sdTabela tbody tr{cursor:pointer;user-select:none}
 #sdTabela tbody tr.sel td{background:var(--ac-soft);box-shadow:inset 0 1px 0 var(--ac),inset 0 -1px 0 var(--ac)}
@@ -918,6 +918,8 @@ body.pro #msg{font-weight:500;font-size:12px}
       </div>
       <div class="robo-comando-status" id="sdComando" role="status"></div>
       <div class="robo-status vazio" id="sdStatus">O robô ainda não enviou um status.</div>
+      <h3 style="margin:14px 0 6px;font-size:14px">Último resultado do robô</h3>
+      <div class="wrap" id="sdRelatorio"></div>
     </div>
   </div>
 </main>
@@ -938,7 +940,7 @@ body.pro #msg{font-weight:500;font-size:12px}
       <label class="sd-chk"><input type="radio" name="sfTipo" value="C"> Cliente</label>
       <div class="sd-pessoa">
         <input type="text" id="sfPessoaCod" inputmode="numeric" placeholder="Código" aria-label="Código do fornecedor ou cliente">
-        <input type="text" id="sfPessoaNome" list="sdListaForn" placeholder="Nome (opcional)" aria-label="Nome do fornecedor ou cliente">
+        <input type="text" id="sfPessoaNome" list="sdListaForn" placeholder="Nome (o robô usa o código)" aria-label="Nome do fornecedor ou cliente">
       </div>
       <label for="sfVendedor">Vendedor</label><input type="text" id="sfVendedor" list="sdListaVend">
       <label for="sfCategoria">Categoria</label><input type="text" id="sfCategoria" list="sdListaCat" oninput="sdCategoriaMudou()" autocomplete="off">
@@ -967,9 +969,9 @@ body.pro #msg{font-weight:500;font-size:12px}
       <div class="sd-comp"><select id="sfCompMes"></select><span>de</span><input type="number" id="sfCompAno" min="2000" max="2100"></div>
       <label for="sfLocal">Local</label><select id="sfLocal"></select>
       <label class="sd-chk"><input type="checkbox" id="sfRatear" onchange="sdRatearMudou()"> Ratear Saída</label>
-      <label class="sd-chk"><input type="checkbox" id="sfSomenteLojas" onchange="sdRatearMudou(true)"> Somente Lojas</label>
+      <label class="sd-chk"><input type="checkbox" id="sfSomenteLojas" disabled> Somente Lojas</label>
       <div class="sd-rateio" id="sfRateio"></div>
-      <div class="sd-rateio-acoes" id="sfRateioAcoes"><button type="button" onclick="sdRateioIgual()">Dividir igual</button><button type="button" onclick="sdRateioMais()">+ Local</button></div>
+      <div class="sd-por" id="sfRateioAcoes" style="margin-bottom:8px">Como no sistema: divide igual entre todos os locais.</div>
       <label class="sd-chk"><input type="checkbox" id="sfPrevisto"> Valor previsto</label><br>
       <label class="sd-chk"><input type="checkbox" id="sfRepetir" onchange="$('#sfRepetirN').disabled=!this.checked"> Repetir Lançamento</label>
       <label class="sd-chk">por <input type="number" id="sfRepetirN" min="2" max="60" value="12" style="width:70px" disabled> meses</label>
@@ -3140,7 +3142,7 @@ const SD_LOCAIS=['ABAETETUBA','BRAGANÇA','CASTANHAL','ICOARACI','INOVACELL MATR
 const SD_CONTAS=['SANTANDER MATRIZ'];
 const SD_FORMAS=['BOLETO','PIX','DINHEIRO','TRANSFERÊNCIA','DÉBITO AUTOMÁTICO','CARTÃO DE CRÉDITO','CARTÃO DE DÉBITO','CHEQUE'];
 const SD_MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const SD_CHAVES=['robo_saidas_status','robo_saidas_sinal','robo_saidas_comando','robo_saidas_lancadas','robo_saidas_listas'];
+const SD_CHAVES=['robo_saidas_status','robo_saidas_sinal','robo_saidas_comando','robo_saidas_lancadas','robo_saidas_listas','robo_saidas_relatorio'];
 let sdr={},sdSel=null,sdEdit=null,sdRateio=[],sdBuscando=false,sdSalvando=false,sdIniciado=false;
 
 const sdYmd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -3149,14 +3151,15 @@ const sdMaisDias=(ymd,n)=>{ const d=new Date(ymd+'T12:00:00'); d.setDate(d.getDa
 const sdNum=v=>{ const n=parseFloat(String(v??'').replace(',','.')); return Number.isFinite(n)?Math.round(n*100)/100:0; };
 const sdUnicos=a=>[...new Set(a.filter(Boolean).map(x=>String(x).trim()).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt-BR'));
 const sdLigado=()=>{ const t=new Date((sdr.robo_saidas_sinal||{}).em||'').getTime(); return !Number.isNaN(t)&&Date.now()-t<100000; };
+const sdTeste=()=>(sdr.robo_saidas_sinal||{}).modo==='testar';
 const sdRodando=()=>sdLigado()&&(sdr.robo_saidas_status||{}).estado==='rodando';
 const sdNaFila=id=>sdRodando()&&((sdr.robo_saidas_comando||{}).ids||[]).includes(id);
 
 // Listas: as que o robô leu do Controle Celular valem mais; sem elas, usa as conhecidas e as já usadas
 function sdListas(){
     const r=sdr.robo_saidas_listas||{},cat={};
-    Object.entries(SD_CATEGORIAS).forEach(([m,fs])=>fs.forEach(f=>{ cat[f]=m; }));
-    (r.categorias||[]).forEach(c=>{ if(c&&c.nome) cat[c.nome]=c.mae||cat[c.nome]||''; });
+    if(r.categorias&&r.categorias.length) r.categorias.forEach(c=>{ if(c&&c.nome) cat[c.nome]=c.mae||''; });
+    else Object.entries(SD_CATEGORIAS).forEach(([m,fs])=>fs.forEach(f=>{ cat[f]=m; }));
     saidas.forEach(s=>{ if(s.categoria&&!(s.categoria in cat)) cat[s.categoria]=s.categoriaMae||''; });
     return {cat,
         contas:sdUnicos([...(r.contas&&r.contas.length?r.contas:SD_CONTAS),...saidas.map(s=>s.conta)]),
@@ -3200,9 +3203,12 @@ function renderSaidas(){
     $('#sdPago').textContent=brl(lista.filter(s=>s.paga).reduce((t,s)=>t+sdNum(s.valorPago),0));
     const pend=saidas.filter(s=>sdSituacao(s).k!=='lancada'),on=sdLigado(),rodando=sdRodando(),st=sdr.robo_saidas_status||{};
     $('#sdPendentesTxt').textContent=pend.length?`${pend.length} saída(s) ainda não lançada(s) no sistema, somando ${brl(pend.reduce((t,s)=>t+sdNum(s.valorVenc),0))}. O robô lança todas, de qualquer data.`:'Nenhuma saída pendente.';
-    $('#sdBadge').className='robo-badge '+(on?'ok':'erro'); $('#sdBadge').textContent=on?(rodando?'Lançando':'Robô ligado'):'Robô desligado';
+    $('#sdBadge').className='robo-badge '+(on?'ok':'erro'); $('#sdBadge').textContent=on?(rodando?'Lançando':sdTeste()?'Robô ligado (teste)':'Robô ligado'):'Robô desligado';
     $('#sdLancar').disabled=!on||rodando||!pend.length;
-    if(!on) $('#sdComando').textContent='Ligue o robô "Lançar Saídas" na Central de Robôs do PC para liberar o botão.';
+    $('#sdLancar').textContent=on&&sdTeste()?'🧪 Testar lançamento (não grava)':'📤 Lançar saídas';
+    const rel=sdr.robo_saidas_relatorio||{},nomeRes={lancada:'<span class="tag s">Lançada</span>',erro:'<span class="tag n">Não lançada</span>',teste:'<span class="tag ed">Teste OK</span>',parou:'<span class="tag n">Robô parou</span>'};
+    $('#sdRelatorio').innerHTML=(rel.itens||[]).length?`<p class="robo-meta">${rel.modo==='testar'?'Teste (nada foi gravado)':'Lançamento'} de ${esc(dataHoraRobo(rel.em))}</p>`+bxTabela(['Saída','Resultado','Detalhe'],rel.itens.map(i=>[esc(i.historico||'—'),nomeRes[i.resultado]||esc(i.resultado),esc(i.motivo||'')]),''):'<p class="robo-meta">O robô ainda não lançou nada.</p>';
+    if(!on) $('#sdComando').textContent='Ligue o robô "Lançar Saídas" na Central de Robôs do PC para liberar o botão. Para conferir sem gravar, ligue no modo "Testar (não grava)".';
     else if($('#sdComando').textContent.startsWith('Ligue o robô')) $('#sdComando').textContent='';
     $('#sdStatus').textContent=st.texto?`${st.texto} (${dataHoraRobo(st.em)})`:'O robô ainda não enviou um status.';
     $('#sdStatus').classList.toggle('vazio',!st.texto);
@@ -3287,7 +3293,8 @@ function abrirSaida(s){
     $('#sfGravar').classList.toggle('hide',so);
     $('#sfCategoriaMae').disabled=true;
     if(!so){ sdPagaMudou(true); $('#sfRepetirN').disabled=!$('#sfRepetir').checked; }
-    sdRenderRateio(so);
+    if(!so&&$('#sfRatear').checked) sdRatearMudou(); else sdRenderRateio(so);
+    $('#sfLocal').disabled=so||$('#sfRatear').checked;
     $('#sfSituacao').innerHTML=s?'Situação no sistema: '+sdSituacaoTag(s):'';
     $('#dlgSaida').showModal();
     if(!so) setTimeout(()=>$(s?'#sfHistorico':'#sfValor').focus(),50);
@@ -3305,7 +3312,7 @@ function sdValorMudou(){
     if(!$('#sfValorVenc').value||sdNum($('#sfValorVenc').value)===sdNum(antes)) $('#sfValorVenc').value=v;
     if($('#sfPaga').checked&&(!$('#sfValorPago').value||sdNum($('#sfValorPago').value)===sdNum(antes))) $('#sfValorPago').value=v;
     $('#sfValor').dataset.antes=v;
-    if($('#sfRatear').checked){ sdRateio.forEach(r=>{ r.valor=Math.round(sdNum($('#sfValor').value)*sdNum(r.perc))/100; }); sdAcertarCentavos(); sdRenderRateio(); }
+    if($('#sfRatear').checked) sdRateioIgual();
 }
 function sdCategoriaMudou(){ const c=$('#sfCategoria').value.trim(); $('#sfCategoriaMae').value=sdListas().cat[c]||''; }
 function sdPagaMudou(abrindo){
@@ -3315,11 +3322,11 @@ function sdPagaMudou(abrindo){
     if(abrindo!==true){ if(!$('#sfPagoDia').value) $('#sfPagoDia').value=sdHoje(); if(!$('#sfValorPago').value) $('#sfValorPago').value=$('#sfValorVenc').value||$('#sfValor').value; }
 }
 // ----- rateio entre locais -----
-function sdRatearMudou(lojas){
-    if(lojas===true&&$('#sfSomenteLojas').checked) $('#sfRatear').checked=true;
-    if(!$('#sfRatear').checked){ sdRateio=[]; $('#sfSomenteLojas').checked=false; return sdRenderRateio(); }
-    const locais=sdListas().locais.filter(l=>!$('#sfSomenteLojas').checked||!/MATRIZ/i.test(l));
-    if(lojas===true||!sdRateio.length) sdRateio=locais.map(local=>({local,perc:0,valor:0}));
+function sdRatearMudou(){
+    // no Controle Celular, marcar "Ratear Saída" divide igual entre todos os locais, marca "Somente Lojas" e apaga o Local
+    const r=$('#sfRatear').checked;
+    $('#sfSomenteLojas').checked=r; $('#sfLocal').disabled=r||$('#sfGravar').classList.contains('hide');
+    sdRateio=r?sdListas().locais.map(local=>({local,perc:0,valor:0})):[];
     sdRateioIgual();
 }
 function sdAcertarCentavos(){
@@ -3335,30 +3342,12 @@ function sdRateioIgual(){
     sdRateio[n-1].perc=Math.round((100-sdRateio.slice(0,-1).reduce((t,r)=>t+r.perc,0))*100)/100;
     sdRenderRateio();
 }
-function sdRateioMais(){
-    if(!$('#sfRatear').checked) $('#sfRatear').checked=true;
-    const usados=new Set(sdRateio.map(r=>r.local)),livre=sdListas().locais.find(l=>!usados.has(l));
-    if(!livre) return;
-    sdRateio.push({local:livre,perc:0,valor:0}); sdRenderRateio();
-}
-function sdRateioMudou(i,campo,valor){
-    const r=sdRateio[i],total=sdNum($('#sfValor').value);
-    if(campo==='local') r.local=valor;
-    if(campo==='perc'){ r.perc=sdNum(valor); r.valor=Math.round(total*r.perc)/100; }
-    if(campo==='valor'){ r.valor=sdNum(valor); r.perc=total?Math.round(r.valor/total*10000)/100:0; }
-    sdRenderRateio();
-}
-function sdRenderRateio(so){
-    const bloq=so===true||$('#sfGravar').classList.contains('hide'),locais=sdListas().locais;
-    $('#sfRateioAcoes').classList.toggle('hide',!$('#sfRatear').checked||bloq);
+function sdRenderRateio(){
+    $('#sfRateioAcoes').classList.toggle('hide',!$('#sfRatear').checked);
     if(!sdRateio.length){ $('#sfRateio').innerHTML=''; return; }
-    const soma=sdRateio.reduce((t,r)=>t+sdNum(r.valor),0),dif=Math.round((sdNum($('#sfValor').value)-soma)*100)/100;
-    $('#sfRateio').innerHTML=`<table><thead><tr><th>Local</th><th>%</th><th>Valor</th><th></th></tr></thead><tbody>${sdRateio.map((r,i)=>`<tr>
-        <td><select ${bloq?'disabled':''} onchange="sdRateioMudou(${i},'local',this.value)">${[...new Set([...locais,r.local])].map(l=>`<option ${l===r.local?'selected':''}>${esc(l)}</option>`).join('')}</select></td>
-        <td><input type="number" step="0.01" style="width:62px" value="${sdNum(r.perc)}" ${bloq?'disabled':''} onchange="sdRateioMudou(${i},'perc',this.value)"></td>
-        <td><input type="number" step="0.01" style="width:88px" value="${sdNum(r.valor).toFixed(2)}" ${bloq?'disabled':''} onchange="sdRateioMudou(${i},'valor',this.value)"></td>
-        <td>${bloq?'':`<button type="button" title="Tirar" onclick="sdRateio.splice(${i},1);sdRenderRateio()">×</button>`}</td></tr>`).join('')}</tbody>
-        <tfoot><tr><td><b>Total</b></td><td></td><td><b>${brl(soma)}</b></td><td>${Math.abs(dif)>=.01?`<span class="ba" title="Diferença para o Valor Total">${brl(dif)}</span>`:''}</td></tr></tfoot></table>`;
+    const soma=sdRateio.reduce((t,r)=>t+sdNum(r.valor),0);
+    $('#sfRateio').innerHTML=`<table><thead><tr><th>Local</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>${sdRateio.map(r=>`<tr><td>${esc(r.local)}</td><td class="num">${brl(r.valor)}</td><td class="num">${sdNum(r.perc).toLocaleString('pt-BR')}%</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td><b>Total</b></td><td class="num"><b>${brl(soma)}</b></td><td></td></tr></tfoot></table>`;
 }
 // ----- gravar, alterar, excluir, pagamento -----
 async function gravarSaida(){
@@ -3369,7 +3358,7 @@ async function gravarSaida(){
         vencimento:f('#sfVenc'),numVenc:f('#sfNumVenc'),valorVenc:sdNum(f('#sfValorVenc')),paga:$('#sfPaga').checked,
         pagoDia:$('#sfPaga').checked?f('#sfPagoDia'):'',valorPago:$('#sfPaga').checked?sdNum(f('#sfValorPago')):0,
         compMes:+$('#sfCompMes').value,compAno:+$('#sfCompAno').value,local:$('#sfLocal').value,
-        ratear:$('#sfRatear').checked,somenteLojas:$('#sfSomenteLojas').checked,rateio:$('#sfRatear').checked?sdRateio.map(r=>({local:r.local,perc:sdNum(r.perc),valor:sdNum(r.valor)})):[],
+        ratear:$('#sfRatear').checked,somenteLojas:$('#sfRatear').checked,rateioPadrao:true,rateio:$('#sfRatear').checked?sdRateio.map(r=>({local:r.local,perc:sdNum(r.perc),valor:sdNum(r.valor)})):[],
         previsto:$('#sfPrevisto').checked,repetir:$('#sfRepetir').checked,repetirN:$('#sfRepetir').checked?(+$('#sfRepetirN').value||0):0};
     const erro=(campo,texto)=>{ alert(texto); if(campo) $(campo).focus(); return false; };
     if(!s.data) return erro('#sfData','Informe a data do documento.');
@@ -3384,15 +3373,14 @@ async function gravarSaida(){
     if(s.paga&&!s.pagoDia) return erro('#sfPagoDia','Informe a data do pagamento.');
     if(s.paga&&!(s.valorPago>0)) return erro('#sfValorPago','Informe o valor pago.');
     if(s.ratear){
-        if(s.rateio.length<2) return erro(null,'Para ratear, escolha pelo menos dois locais.');
-        if(new Set(s.rateio.map(r=>r.local)).size!==s.rateio.length) return erro(null,'Há um local repetido no rateio.');
-        const soma=s.rateio.reduce((t,r)=>t+r.valor,0);
-        if(Math.abs(soma-s.valor)>=.01) return erro(null,`O rateio soma ${brl(soma)}, mas o Valor Total é ${brl(s.valor)}. Use "Dividir igual" ou acerte os valores.`);
+        s.local='';
     }
     if(s.vencimento<s.data&&!confirm(`O vencimento (${dmyDe(s.vencimento)}) é antes da data do documento (${dmyDe(s.data)}). Confira o ano.\n\nGravar assim mesmo?`)){ $('#sfVenc').focus(); return; }
     const avisos=[];
     if(!(s.categoria in L.cat)) avisos.push(`a categoria "${s.categoria}" não está na lista conhecida`);
     if(!L.contas.includes(s.conta)) avisos.push(`a conta "${s.conta}" é nova`);
+    const manual=[s.parcelas>1||s.parcela>1?'parcelado':'',s.repetir?'repetir lançamento':'',s.pessoaNome&&!(s.pessoaCod&&s.pessoaCod!=='0')?'fornecedor sem código':''].filter(Boolean);
+    if(manual.length&&!confirm(`O robô ainda não lança saída com ${manual.join(', ')}. Ela vai ficar com erro e terá de ser lançada à mão no Controle Celular.\n\nGravar assim mesmo?`)) return;
     if(avisos.length&&!confirm(`Atenção: ${avisos.join(' e ')}. Ela precisa existir no Controle Celular com o mesmo nome, senão o robô não lança.\n\nGravar assim mesmo?`)) return;
     const {data:ses}=sb?await sb.auth.getSession():{data:{}};
     const agora=new Date().toISOString(),por=ses?.session?.user?.email||user.email||'';
@@ -3449,7 +3437,7 @@ async function confirmarPagamento(){
 async function lancarSaidas(){
     const pend=saidas.filter(s=>sdSituacao(s).k!=='lancada'),saida=$('#sdComando');
     if(!sb||!pend.length||!sdLigado()||sdRodando()) return renderSaidas();
-    if(!confirm(`Lançar ${pend.length} saída(s) no Controle Celular?\n\nTotal: ${brl(pend.reduce((t,s)=>t+sdNum(s.valorVenc),0))}`)) return;
+    if(!confirm(`${sdTeste()?'TESTE (não grava): preencher e cancelar':'Lançar'} ${pend.length} saída(s) no Controle Celular?\n\nTotal: ${brl(pend.reduce((t,s)=>t+sdNum(s.valorVenc),0))}`)) return;
     const em=new Date().toISOString();
     const {error}=await sb.from('app_state').upsert({key:'robo_saidas_comando',value:{acao:'lancar',ids:pend.map(s=>s.id),em},updated_at:em});
     saida.className='robo-comando-status '+(error?'erro':'ok');
