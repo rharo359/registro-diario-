@@ -391,6 +391,14 @@ dialog#dlgSaida{width:min(1000px,97vw);max-height:96vh}
 @keyframes balaoVoa{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
 @media(prefers-reduced-motion:reduce){#balao{animation:none}}
 body.tv #balao{display:none!important}
+/* modo balão: o painel aberto dentro do balão do celular mostra só a tela de lançar saída */
+#balaoVazio{display:none}
+body.modo-balao>*:not(main):not(dialog):not(#login):not(#balaoVazio){display:none!important}
+body.modo-balao main>*:not(#msg){display:none!important}
+body.modo-balao #balao{display:none!important}
+body.modo-balao #balaoVazio{display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;min-height:60vh;padding:24px;text-align:center}
+body.modo-balao #balaoVazio button{font-size:18px;padding:14px 26px}
+body.modo-balao dialog#dlgSaida{width:100vw;max-width:100vw;max-height:100vh;height:100vh;margin:0;border-radius:0}
 @media(max-width:760px){.sd-barra>div,.sd-barra>div.sd-conta{flex:1 1 140px;max-width:none}.sd-form{grid-template-columns:minmax(0,1fr)}.sd-l3,.sd-lv{grid-template-columns:1fr 1fr}.sd-totais b{min-width:110px}}
 
 /* ===== Modo profissional / didático ===== */
@@ -939,6 +947,7 @@ body.pro #msg{font-weight:500;font-size:12px}
 <button type="button" id="balao" class="hide" aria-label="Lançar saída" title="Lançar saída (arraste para mudar de lugar)">📤<span class="balao-ponto" aria-hidden="true"></span></button>
 
 <!-- MODAIS -->
+<div id="balaoVazio"><div id="balaoVazioTxt">Toque em Nova saída para lançar.</div><button class="pri" onclick="abrirBalao()">➕ Nova saída</button></div>
 <dialog id="dlgSaida">
   <div class="sd-topo"><h2 id="sdTitulo">SAÍDA - Incluir</h2><button type="button" class="sd-fechar" onclick="$('#dlgSaida').close()" title="Fechar (o que você digitou fica guardado)" aria-label="Fechar e continuar depois">✕</button></div>
   <div id="sdAvisoForm" class="sd-aviso hide"></div>
@@ -1192,6 +1201,8 @@ let metasFin = JSON.parse(store.get('metas_financeiras')||'{}');
 let alertasDeposito = JSON.parse(store.get('alertas_deposito')||'{}');
 
 const msg=t=>$('#msg').textContent=t||'';
+const MODO_BALAO=new URLSearchParams(location.search).has('balao');  // painel aberto dentro do balão do celular
+if(MODO_BALAO) document.body.classList.add('modo-balao');
 const N=v=>typeof v==='number'?v:parseFloat(String(v).replace(',','.'))||0;
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const pad2=n=>String(n).padStart(2,'0');
@@ -3026,6 +3037,7 @@ async function entrarNoApp(){
     msg('☁ Conectando ao banco de dados...');
     await loadCloud(true);
     msg('✅ Conectado.');
+    if(MODO_BALAO){ abrirBalao(); return; }
     iniciarCanalTV();
 }
 async function fazerLogin(){
@@ -3447,10 +3459,23 @@ function sdMarcarBalao(){ $('#balao').classList.toggle('rascunho',!!sdRascunho()
 function mostrarBalao(){
     const on=balaoLigado();
     $('#balao').classList.toggle('hide',!on);
-    $('#bBalaoTxt').textContent=on?'Desativar balão':'Ativar balão';
+    $('#bBalaoTxt').textContent=(balaoNoCelular()?AppGestao.balaoLigado():on)?'Desativar balão':'Ativar balão';
     if(on){ posicionarBalao(); sdMarcarBalao(); }
 }
+// no app do celular (versão 1.2 ou mais nova) o balão flutua por cima de qualquer app, como o WhatsApp
+const balaoNoCelular=()=>!!(window.AppGestao&&AppGestao.balaoSistema);
+window.balaoApp=()=>{ if(!$('#dlgSaida').open) abrirBalao(); };
+$('#dlgSaida').addEventListener('close',()=>{
+    if(!MODO_BALAO) return;
+    $('#balaoVazioTxt').textContent=sdRascunho()?'O que você digitou ficou guardado. Toque em Nova saída para continuar.':'Toque em Nova saída para lançar outra.';
+    if(window.AppGestao&&AppGestao.recolherBalao) AppGestao.recolherBalao();
+});
 function alternarBalao(){
+    if(balaoNoCelular()){
+        const on=!AppGestao.balaoLigado();
+        if(AppGestao.balaoSistema(on)) msg(on?'🎈 Balão ligado: ele fica por cima de qualquer app (WhatsApp, etc.). Toque nele para lançar uma saída e toque de novo para recolher.':'Balão desligado.');
+        store.set('gf_balao','0'); setTimeout(mostrarBalao,800); return;
+    }
     store.set('gf_balao',balaoLigado()?'0':'1'); mostrarBalao();
     msg(balaoLigado()?'🎈 Balão ativado: toque nele para lançar uma saída. Arraste para mudar de lugar.':'Balão desativado.');
 }
