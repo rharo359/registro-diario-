@@ -6,190 +6,176 @@
 <title>Ensinar o Robô · Controle Celular</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1b2430;--mu:#6b7686;--bd:#e3e7ed;--ac:#2563eb;--ok:#16794a;--okb:#e3f5ec;--wa:#a15c00;--wab:#fff1d6;--ba:#b42318;--bab:#fde8e6;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--tx:#e8ecf2;--mu:#93a0b2;--bd:#262d38;--ac:#6ea0ff;--ok:#5fd39a;--okb:#12301f;--wa:#f2b24d;--wab:#3a2c0e;--ba:#ff8a80;--bab:#3d1815;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:15px}
-header{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
-header h1{font-size:17px;margin:0}
-main{padding:12px;max-width:1300px;margin:0 auto}
-button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px}
-button{cursor:pointer}
-button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
-button.perigo{color:var(--ba)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin-top:12px}
-.mu{color:var(--mu);font-size:13px}
+html,body{margin:0;background:#1d4f86;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;color:#000}
+body{min-height:100vh;padding-bottom:60px}
 .hide{display:none!important}
-.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.fn{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin:8px 0;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.fn b{font-size:15px}
-.tela-topo{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
-.chip{border-radius:99px;padding:6px 12px;font-size:13.5px}
-.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
-.palco{overflow:auto;border:1px solid var(--bd);border-radius:8px;background:#ddd;max-height:72vh}
-.quadro{position:relative;transform-origin:0 0}
-.quadro img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
-.alvo{position:absolute;border:2px solid rgba(37,99,235,.55);background:rgba(37,99,235,.08);border-radius:3px;cursor:pointer}
-.alvo:hover,.alvo.sel{background:rgba(37,99,235,.28);border-color:#1d4ed8}
-.alvo.feito{border-color:#16a34a;background:rgba(22,163,74,.18)}
-.alvo .n{position:absolute;top:-9px;left:-9px;background:#16a34a;color:#fff;border-radius:99px;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px}
-.menu{max-height:60vh;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:6px}
-.menu details{margin-left:10px}
-.menu summary{cursor:pointer;padding:4px 2px;font-weight:600}
-.menu .item{display:block;width:100%;text-align:left;border:0;padding:6px 10px;margin:1px 0;background:transparent}
-.menu .item:hover{background:rgba(37,99,235,.1)}
-.menu .item[disabled]{opacity:.45}
-.passo{border-left:4px solid var(--ac);background:var(--bg);border-radius:6px;padding:8px 10px;margin:6px 0;display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
-.passo .t{font-size:14px}
-.passo .o{font-size:12.5px;color:var(--mu);margin-top:2px}
-.passo button{padding:4px 9px;font-size:13px}
-dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:min(520px,94vw);padding:18px}
+/* ---------- "área de trabalho" do Windows ---------- */
+#fundo{background:linear-gradient(#2a6db5,#174a80);min-height:calc(100vh - 60px);overflow:auto}
+#escala{transform-origin:0 0;position:relative}
+#palco{position:relative;width:1282px}
+.janela{position:absolute;background:#fff;border:1px solid #1883d7;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+.janela.principal{border-color:#999;box-shadow:none}
+.titulo{height:30px;display:flex;align-items:center;justify-content:space-between;background:#fff;font-size:12px;user-select:none}
+.titulo .nome{padding-left:10px;display:flex;align-items:center;gap:8px}
+.titulo .nome i{display:inline-block;width:16px;height:16px;border-radius:3px;background:linear-gradient(135deg,#e53935,#b71c1c)}
+.titulo .bts{display:flex;height:100%}
+.titulo .bts span{width:46px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#222}
+.titulo .bts span.x{cursor:pointer}
+.titulo .bts span.x:hover{background:#e81123;color:#fff}
+.barra-menu{height:20px;background:#fff;display:flex;font-size:12px;border-bottom:1px solid #f0f0f0;user-select:none}
+.barra-menu span{padding:2px 7px;cursor:default}
+.barra-menu span:hover,.barra-menu span.on{background:#cce8ff;outline:1px solid #99d1ff;outline-offset:-1px}
+.foto{position:relative}
+.foto img{display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.alvo{position:absolute;cursor:pointer;border-radius:2px}
+.alvo:hover{outline:2px solid rgba(0,120,215,.65);background:rgba(0,120,215,.08)}
+.alvo .n{position:absolute;top:-8px;left:-8px;background:#16a34a;color:#fff;border-radius:99px;font:600 11px/18px system-ui;min-width:18px;height:18px;text-align:center;padding:0 4px;box-shadow:0 0 0 2px #fff}
+/* ---------- menu suspenso (fora da escala, para ficar legível no celular) ---------- */
+.dd{position:fixed;z-index:50;background:#f2f2f2;border:1px solid #ccc;box-shadow:2px 3px 6px rgba(0,0,0,.3);padding:2px 0;min-width:190px;font:13px "Segoe UI",Tahoma,sans-serif;max-height:85vh;overflow:auto}
+.dd div{padding:5px 26px 5px 28px;position:relative;white-space:nowrap;cursor:default}
+.dd div:hover,.dd div.on{background:#91c9f7}
+.dd div.off{color:#999}
+.dd div.off:hover{background:transparent}
+.dd div.sub::after{content:"›";position:absolute;right:9px;font-size:15px;top:2px}
+/* ---------- barrinha de gravação ---------- */
+#barra{position:fixed;left:0;right:0;bottom:0;z-index:40;height:60px;background:#111827;color:#fff;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:0 10px;font:14px system-ui,sans-serif}
+#barra button{font:inherit;border:0;border-radius:8px;padding:9px 11px;background:#374151;color:#fff;cursor:pointer}
+#barra button.pri{background:#2563eb}
+#barra button.rec{background:#dc2626}
+#barra .st{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}
+#barra .bola{width:11px;height:11px;flex-shrink:0;border-radius:99px;background:#ef4444;animation:pis 1.2s infinite}
+@keyframes pis{50%{opacity:.25}}
+#barra .grupo{display:flex;gap:6px;flex-shrink:0}
+#aviso{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:60;background:#111827;color:#fff;padding:9px 14px;border-radius:10px;font:14px system-ui;width:max-content;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center}
+#aviso button{background:transparent;border:0;color:#93c5fd;font:600 14px system-ui;cursor:pointer}
+/* ---------- janelinhas de pergunta ---------- */
+dialog{border:0;border-radius:12px;background:#fff;color:#1b2430;width:min(500px,94vw);padding:18px;font:15px system-ui,sans-serif}
 dialog::backdrop{background:rgba(0,0,0,.45)}
-dialog label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
-dialog input,dialog select,dialog textarea{width:100%}
-.dl-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
-.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--wab);color:var(--wa)}
-#login{max-width:380px;margin:12vh auto}
-#login input{width:100%;margin:6px 0}
-.grava{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px;margin:12px -12px -12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+dialog h3{margin:0 0 4px;font-size:17px}
+dialog .mu,.mu{color:#6b7686;font-size:13px}
+dialog label{display:block;font-size:13px;color:#6b7686;margin:10px 0 4px}
+dialog input,dialog select,dialog textarea{font:inherit;width:100%;border:1px solid #d6dbe2;border-radius:8px;padding:8px 10px;background:#fff;color:#1b2430}
+dialog button{font:inherit;border:1px solid #d6dbe2;border-radius:8px;padding:8px 12px;background:#fff;cursor:pointer;color:#1b2430}
+dialog button.pri{background:#2563eb;color:#fff;border-color:#2563eb}
+dialog button.perigo{color:#b42318}
+.acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.passo{border-left:4px solid #2563eb;background:#f4f6f9;border-radius:6px;padding:7px 10px;margin:6px 0;display:flex;gap:8px;justify-content:space-between;align-items:flex-start;font-size:14px}
+.passo .o{font-size:12px;color:#6b7686;margin-top:2px}
+.passo button{padding:3px 8px;font-size:13px}
+.tag{display:inline-block;padding:0 8px;border-radius:99px;font-size:12px;font-weight:600;background:#fff1d6;color:#a15c00}
+.fn{border:1px solid #e3e7ed;border-radius:10px;padding:9px 11px;margin:7px 0;display:flex;gap:10px;justify-content:space-between;align-items:center}
+#login{max-width:360px;margin:14vh auto;background:#fff;border-radius:12px;padding:20px;font:15px system-ui}
+#login input{width:100%;margin:6px 0;font:inherit;padding:9px;border:1px solid #d6dbe2;border-radius:8px}
+#login button{width:100%;margin-top:8px;font:inherit;padding:10px;border:0;border-radius:8px;background:#2563eb;color:#fff}
 </style>
 </head>
 <body>
-<header><h1>🎓 Ensinar o Robô · Controle Celular</h1><a href="./" class="mu">← Painel</a></header>
-<main>
-  <div id="login" class="card hide">
-    <h2 style="margin-top:0">Entrar</h2>
-    <input id="lgEmail" type="email" placeholder="E-mail" autocomplete="username">
-    <input id="lgSenha" type="password" placeholder="Senha" autocomplete="current-password">
-    <button class="pri" style="width:100%;margin-top:8px" onclick="entrar()">Entrar</button>
-    <p id="lgErro" class="mu"></p>
-  </div>
+<div id="login" class="hide">
+  <b>Entrar</b>
+  <input id="lgEmail" type="email" placeholder="E-mail" autocomplete="username">
+  <input id="lgSenha" type="password" placeholder="Senha" autocomplete="current-password">
+  <button onclick="entrar()">Entrar</button>
+  <p id="lgErro" style="color:#b42318;font-size:13px"></p>
+</div>
 
-  <!-- LISTA DE FUNÇÕES -->
-  <section id="vLista" class="hide">
-    <div class="card">
-      <div class="linha" style="justify-content:space-between">
-        <div><b>Funções ensinadas</b><div class="mu">Cada função é um caminho no Controle Celular. Depois é só pedir ao Claude: "faça a função tal".</div></div>
-        <button class="pri" onclick="novaFuncao()">➕ Ensinar nova função</button>
-      </div>
-      <div id="listaFn"></div>
-    </div>
-    <div class="card mu">
-      <b>Como ensinar:</b> toque em <b>Ensinar nova função</b>, escolha a tela onde começa e vá tocando nos campos e botões na ordem em que você faria.
-      A cada toque, diga o que fazer ali (clicar, digitar, escolher, marcar) e se o valor é sempre o mesmo ou muda a cada vez.
-      No fim, dê um nome e salve. Nada é feito no Controle Celular enquanto você ensina.
-    </div>
-  </section>
+<div id="fundo" class="hide"><div id="escala"><div id="palco"></div></div></div>
+<div id="dd"></div>
+<div id="barra" class="hide"><div class="st" id="bStatus"></div><div class="grupo" id="bBotoes"></div></div>
+<div id="aviso" class="hide"></div>
 
-  <!-- GRAVAÇÃO -->
-  <section id="vGrava" class="hide">
-    <div class="card">
-      <div class="tela-topo">
-        <b id="gTitulo">Nova função</b>
-        <span class="mu">Tela:</span>
-        <select id="selTela" onchange="irTela(this.value,false)"></select>
-        <span class="mu">Zoom:</span>
-        <select id="selZoom" onchange="desenhar()"><option value="1">Caber na tela</option><option value="1.6">Maior</option><option value="2.4">Bem maior</option></select>
-      </div>
-      <div id="abas" class="chips"></div>
-      <div id="menuBox" class="hide"><div class="mu" style="margin:4px 0">Menu do sistema: toque no item que você abriria.</div><div id="menu" class="menu"></div></div>
-      <div id="palco" class="palco"><div id="quadro" class="quadro"><img id="img" alt=""><div id="alvos"></div></div></div>
-      <div class="mu" style="margin-top:6px">Toque num quadradinho azul (campo, botão ou lista). Os verdes já estão no caminho.</div>
-    </div>
-    <div class="card">
-      <b>Caminho gravado</b> <span class="mu" id="nPassos"></span>
-      <div id="passos"></div>
-      <div class="linha" style="margin-top:8px">
-        <button onclick="passoLivre()">✍ Acrescentar instrução escrita</button>
-      </div>
-      <div class="grava">
-        <button onclick="sairGravacao()">Cancelar</button>
-        <button class="pri" onclick="abrirSalvar()">💾 Salvar função</button>
-      </div>
-    </div>
-  </section>
-</main>
-
-<!-- passo -->
 <dialog id="dlgPasso">
-  <h3 style="margin:0 0 4px" id="dpTitulo">O que fazer aqui?</h3>
+  <h3>O que fazer aqui?</h3>
   <div class="mu" id="dpOnde"></div>
-  <label for="dpNome">Nome deste campo/botão (como você chama)</label>
-  <input id="dpNome" placeholder="Ex.: Data de vencimento">
+  <label for="dpNome">Nome deste campo (como você chama)</label>
+  <input id="dpNome">
   <label for="dpAcao">O que o robô faz</label>
   <select id="dpAcao" onchange="dpAjustar()">
-    <option value="clicar">Clicar</option>
     <option value="digitar">Digitar um texto ou número</option>
     <option value="escolher">Escolher um item da lista</option>
     <option value="marcar">Marcar a caixinha</option>
     <option value="desmarcar">Desmarcar a caixinha</option>
-    <option value="linha">Escolher uma linha da lista (tabela)</option>
+    <option value="linha">Escolher uma linha da tabela</option>
+    <option value="clicar">Só clicar</option>
     <option value="ler">Só ler o que está escrito (para conferir)</option>
   </select>
   <div id="dpValorBox">
     <label for="dpTipo">O valor</label>
     <select id="dpTipo" onchange="dpAjustar()">
+      <option value="dado">Muda a cada vez (eu digo quando pedir a função)</option>
       <option value="fixo">É sempre o mesmo</option>
-      <option value="dado">Muda a cada vez (eu informo quando pedir a função)</option>
     </select>
     <div id="dpFixoBox"><label for="dpFixo">Valor fixo</label><input id="dpFixo" placeholder="Ex.: SANTANDER MATRIZ"></div>
-    <div id="dpDadoBox" class="hide"><label for="dpDado">Nome do dado</label><input id="dpDado" placeholder="Ex.: data, valor, loja, histórico"></div>
-  </div>
-  <div id="dpDestinoBox" class="hide">
-    <label for="dpDestino">Depois deste clique, qual tela aparece?</label>
-    <select id="dpDestino"></select>
+    <div id="dpDadoBox"><label for="dpDado">Nome do dado</label><input id="dpDado" placeholder="Ex.: valor, data, loja"></div>
   </div>
   <label for="dpObs">Explicação (opcional)</label>
   <textarea id="dpObs" rows="2" placeholder="Ex.: usar a data em que o dinheiro caiu na conta"></textarea>
-  <div class="dl-acoes"><button onclick="dlgPasso.close()">Cancelar</button><button class="pri" onclick="salvarPasso()">✔ Pôr no caminho</button></div>
+  <div class="acoes"><button onclick="dlgPasso.close()">Cancelar</button><button class="pri" onclick="salvarPasso()">✔ Gravar este passo</button></div>
 </dialog>
 
-<!-- instrução livre -->
-<dialog id="dlgLivre">
-  <h3 style="margin:0 0 8px">Instrução escrita</h3>
-  <div class="mu">Para algo que não está nas telas, ou uma regra. Ex.: "se aparecer aviso de duplicado, clicar em Não".</div>
-  <label for="dlTexto">Instrução</label>
-  <textarea id="dlTexto" rows="4"></textarea>
-  <div class="dl-acoes"><button onclick="dlgLivre.close()">Cancelar</button><button class="pri" onclick="salvarLivre()">✔ Pôr no caminho</button></div>
+<dialog id="dlgCaminho">
+  <h3>Caminho gravado</h3>
+  <div id="cmLista" style="max-height:55vh;overflow:auto"></div>
+  <label for="cmTexto">Acrescentar uma instrução escrita (regra, exceção…)</label>
+  <textarea id="cmTexto" rows="2" placeholder='Ex.: se aparecer aviso de duplicado, clicar em "Não"'></textarea>
+  <div class="acoes"><button onclick="addLivre()">➕ Acrescentar</button><button class="pri" onclick="dlgCaminho.close()">Fechar</button></div>
 </dialog>
 
-<!-- salvar -->
 <dialog id="dlgSalvar">
-  <h3 style="margin:0 0 8px">Salvar função</h3>
+  <h3>Salvar função</h3>
   <label for="dsNome">Nome da função</label>
   <input id="dsNome" placeholder="Ex.: Lançar saída simples">
   <label for="dsDesc">Para que serve</label>
-  <textarea id="dsDesc" rows="3" placeholder="Ex.: lança uma saída paga no dia, sem rateio"></textarea>
+  <textarea id="dsDesc" rows="3"></textarea>
   <div class="mu" id="dsDados" style="margin-top:8px"></div>
-  <div class="dl-acoes"><button onclick="dlgSalvar.close()">Voltar</button><button class="pri" onclick="salvarFuncao()">💾 Salvar</button></div>
+  <div class="acoes"><button onclick="dlgSalvar.close()">Voltar</button><button class="pri" onclick="salvarFuncao()">💾 Salvar</button></div>
 </dialog>
 
-<!-- ver função -->
+<dialog id="dlgFuncoes">
+  <h3>Funções ensinadas</h3>
+  <div class="mu">Para usar, peça ao Claude: "faça a função tal".</div>
+  <div id="fnLista"></div>
+  <div class="acoes"><button class="pri" onclick="dlgFuncoes.close()">Fechar</button></div>
+</dialog>
+
 <dialog id="dlgVer">
-  <h3 style="margin:0 0 4px" id="dvNome"></h3>
+  <h3 id="dvNome"></h3>
   <div class="mu" id="dvDesc"></div>
-  <div id="dvPassos" style="margin-top:8px;max-height:60vh;overflow:auto"></div>
-  <div class="dl-acoes"><button class="perigo" id="dvApagar">Apagar</button><button id="dvEditar">✏ Editar</button><button class="pri" onclick="dlgVer.close()">Fechar</button></div>
+  <div id="dvPassos" style="margin-top:8px;max-height:58vh;overflow:auto"></div>
+  <div class="acoes"><button class="perigo" id="dvApagar">Apagar</button><button id="dvEditar">✏ Editar</button><button class="pri" onclick="dlgVer.close()">Fechar</button></div>
 </dialog>
 
 <script>
 const SUPABASE_URL='https://lcwoikdvztrouvxiabqo.supabase.co';
 const SUPABASE_KEY='sb_publishable_kgmFjTo2HtADaR09YuwocQ_qNVojCF6';
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let sb=null,telas=[],cache={},funcoes=[],tela=null,passos=[],editando=null,alvoSel=null;
+let sb=null,cache={},funcoes=[],gravando=false,passos=[],editando=null,alvoSel=null;
+// o que está aberto, como no sistema: a principal sempre; o Financeiro (com a aba) e a janela de incluir por cima
+const est={fin:null,form:null},alvosAbertos={};
 
-// controles que não são clicáveis (moldura, painel, aba inteira)
-const NAO_ALVO=new Set(['TPanel','TPageControl','TTabSheet','TGroupBox','TScrollBox','TAdvBadge','TWinControl','TSplitter']);
-const TIPO_ACAO={TBitBtn:'clicar',TButton:'clicar',Button:'clicar',TSpeedButton:'clicar',TAdvBadgeButton:'clicar',
+const ABAS=[['fin_saidas','SAÍDAS',4,62],['fin_cartao','Cartão de Crédito',62,175],['fin_outras','Outras Entradas',175,280],
+  ['fin_receber','Contas a Receber',280,394],['fin_saldo','SALDO',394,446],['fin_planilha','Planilha Geral',446,535]];
+const ICONES=['Produtos','Clientes','Atendimento','OS','Caixa','Metas','Compras','Status GED','Tabela','Claro Troca','Suporte','Senha','LogOff','Finalizar'];
+const ABAS_PRINC={10:'Histórico',163:'Ativações',316:'Painel',469:'Promoções',622:'Foco Oferta'};
+// nomes dos campos sem texto, pela posição (tela|x,y), tirados dos rótulos da própria tela
+const NOMES={
+ 'fin|10,25':'Conta','fin|330,25':'Período (de)','fin|458,25':'Período (até)','fin|9,84':'Lista de lançamentos',
+ 'principal|10,140':'Loja','principal|570,140':'Data do Sistema','principal|279,245':'Número de série / NTC','principal|21,297':'Lista do histórico',
+ 'saida_incluir|5,35':'Data','saida_incluir|135,35':'Número','saida_incluir|245,35':'Valor Total','saida_incluir|445,35':'Competência (mês)',
+ 'saida_incluir|569,35':'Competência (ano)','saida_incluir|445,75':'Local','saida_incluir|5,80':'Fornecedor (código)','saida_incluir|90,80':'Fornecedor (nome)',
+ 'saida_incluir|445,100':'Ratear Saída','saida_incluir|574,100':'Somente Lojas','saida_incluir|445,120':'Lista do rateio',
+ 'saida_incluir|5,120':'Vendedor','saida_incluir|5,160':'Categoria','saida_incluir|5,200':'Categoria Mãe',
+ 'saida_incluir|69,229':'Parcela','saida_incluir|139,229':'Total de parcelas','saida_incluir|214,229':'Forma (boleto…)',
+ 'saida_incluir|5,265':'Conta','saida_incluir|5,305':'Histórico','saida_incluir|5,345':'Vencimento','saida_incluir|135,345':'Número (parcela)',
+ 'saida_incluir|245,345':'Valor','saida_incluir|114,375':'Paga','saida_incluir|5,410':'Data do pagamento','saida_incluir|135,410':'Valor Pago'};
+const PULA=new Set(['TPanel','TPageControl','TTabSheet','TGroupBox','TScrollBox','TAdvBadge','TWinControl','TSplitter','TStatusBar','TToolBar','Edit','TF_PrincipalHistorico']);
+const ACAO={TBitBtn:'clicar',TButton:'clicar',TSpeedButton:'clicar',TAdvBadgeButton:'clicar',TRadioButton:'clicar',
   TEdit:'digitar',TDBEdit:'digitar',TDateEdit:'digitar',TDBDateEdit:'digitar',TMemo:'digitar',TDBMemo:'digitar',TMaskEdit:'digitar',
-  TComboBox:'escolher',TDBLookupComboBox:'escolher',TDBComboBox:'escolher',
-  TCheckBox:'marcar',TDBCheckBox:'marcar',TRadioButton:'clicar',TDBGrid:'linha'};
-// o que cada botão abre (o resto continua na mesma tela)
-const LIGA={'fin_saidas|Incluir':'saida_incluir','fin_saidas|Alterar':'saida_incluir','saida_incluir|Cancelar':'fin_saidas','saida_incluir|Gravar':'fin_saidas'};
-const ABAS_FIN=['fin_saidas','fin_cartao','fin_outras','fin_receber','fin_saldo','fin_planilha'];
-const NOME_ACAO={clicar:'Clicar em',digitar:'Digitar em',escolher:'Escolher em',marcar:'Marcar',desmarcar:'Desmarcar',linha:'Escolher a linha em',ler:'Ler',menu:'Abrir no menu',aba:'Abrir a aba',livre:'Instrução'};
+  TComboBox:'escolher',TDBLookupComboBox:'escolher',TDBComboBox:'escolher',TCheckBox:'marcar',TDBCheckBox:'marcar',TDBGrid:'linha'};
+const VERBO={clicar:'Clicar em',digitar:'Digitar em',escolher:'Escolher em',marcar:'Marcar',desmarcar:'Desmarcar',linha:'Escolher a linha em',ler:'Ler',menu:'Abrir no menu',aba:'Abrir a aba',livre:'📝'};
+const TITULO={principal:'Controle Celular',fin:'Financeiro',form:'SAÍDA - Incluir'};
 
+// ---------- entrada ----------
 async function iniciar(){
   sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
   const {data:{session}}=await sb.auth.getSession();
@@ -206,133 +192,194 @@ async function ler(chave,padrao){
   if(error) throw error;
   return data?data.value:padrao;
 }
+async function pegar(id){ if(!cache[id]) cache[id]=await ler('cc_tela:'+id,null); return cache[id]; }
 async function carregar(){
-  telas=await ler('cc_telas',[])||[];
   funcoes=await ler('cc_funcoes',[])||[];
-  $('#selTela').innerHTML=telas.map(t=>`<option value="${esc(t.id)}">${esc(t.titulo)}</option>`).join('');
-  mostrarLista();
-}
-async function pegarTela(id){
-  if(!cache[id]) cache[id]=await ler('cc_tela:'+id,null);
-  return cache[id];
+  await pegar('principal');
+  $('#fundo').classList.remove('hide'); $('#barra').classList.remove('hide');
+  desenhar(); barra();
 }
 
-// ---------- lista ----------
-function mostrarLista(){
-  $('#vGrava').classList.add('hide'); $('#vLista').classList.remove('hide');
-  $('#listaFn').innerHTML=funcoes.length?funcoes.map((f,i)=>`<div class="fn"><div><b>${esc(f.nome)}</b><div class="mu">${esc(f.descricao||'')}</div>
-    <div class="mu">${f.passos.length} passo(s)${dadosDe(f.passos).length?' · dados: '+dadosDe(f.passos).map(esc).join(', '):''}</div></div>
-    <button onclick="verFuncao(${i})">Ver</button></div>`).join(''):'<p class="mu">Nenhuma função ainda. Toque em "Ensinar nova função".</p>';
+// ---------- desenho: as janelas do sistema, uma por cima da outra ----------
+const chave=c=>`${c.classe}@${c.wx},${c.wy}`;
+function alvosDe(tid,t){
+  const grupo=tid.startsWith('fin_')?'fin':tid,lista=[];
+  if(tid==='principal') ICONES.forEach((n,i)=>lista.push({nome:n,classe:'Ícone',x:Math.round(2+i*78.8),y:2,w:74,h:68,wx:'i'+i,wy:0,acao:'clicar'}));
+  if(grupo==='fin') ABAS.forEach(([aid,n,x1,x2])=>lista.push({nome:n,classe:'Aba',x:x1,y:56,w:x2-x1,h:21,wx:'a'+aid,wy:0,acao:'aba',aba:aid}));
+  t.controles.forEach(c=>{
+    const abaPrinc=tid==='principal'&&c.classe==='TPanel'&&ABAS_PRINC[c.x];
+    if(PULA.has(c.classe)&&!abaPrinc) return;
+    if(c.w<6||c.h<6||c.x>=t.largura||c.y>=t.altura) return;
+    const nome=abaPrinc?ABAS_PRINC[c.x]:(c.texto&&ACAO[c.classe]!=='digitar'?c.texto:(NOMES[`${grupo}|${c.x},${c.y}`]||c.texto||''));
+    lista.push({...c,nome,acao:abaPrinc?'clicar':(ACAO[c.classe]||'clicar')});
+  });
+  return lista;
 }
-const dadosDe=ps=>[...new Set(ps.filter(p=>p.tipo==='dado'&&p.dado).map(p=>p.dado))];
-
-// ---------- gravação ----------
-function novaFuncao(){ editando=null; passos=[]; $('#gTitulo').textContent='Nova função'; abrirGravacao('principal'); }
-function abrirGravacao(inicio){
-  $('#vLista').classList.add('hide'); $('#vGrava').classList.remove('hide');
-  irTela(inicio||'principal',false); renderPassos();
-}
-function sairGravacao(){ if(passos.length&&!confirm('Sair sem salvar? O caminho gravado será perdido.')) return; mostrarLista(); }
-async function irTela(id,anotar){
-  const t=await pegarTela(id);
-  if(!t){ alert('Esta tela ainda não foi copiada do Controle Celular.'); return; }
-  tela=t; $('#selTela').value=id;
-  $('#img').src='data:image/jpeg;base64,'+t.img;
-  const fin=ABAS_FIN.includes(id);
-  $('#abas').innerHTML=fin?ABAS_FIN.filter(a=>telas.some(x=>x.id===a)).map(a=>{ const tt=telas.find(x=>x.id===a);
-      return `<button class="chip ${a===id?'on':''}" onclick="clicarAba('${a}')">${esc(tt.titulo.replace('Financeiro · ',''))}</button>`; }).join(''):'';
-  $('#menuBox').classList.toggle('hide',!t.menu);
-  if(t.menu) $('#menu').innerHTML=menuHtml(t.menu,[]);
-  desenhar();
-}
-function menuHtml(itens,caminho){
-  return itens.map(it=>{
-    const c=[...caminho,it.nome];
-    if(it.itens&&it.itens.length) return `<details><summary>${esc(it.nome)}</summary>${menuHtml(it.itens,c)}</details>`;
-    return `<button class="item" ${it.ativo?'':'disabled'} onclick='clicarMenu(${JSON.stringify(JSON.stringify(c))})'>${esc(it.nome)}</button>`;
-  }).join('');
+function janelaHtml(id,tid,t,left,top){
+  const principal=id==='principal',numeros=new Map();
+  if(gravando) passos.forEach((p,i)=>{ if(p.tela===tid&&p.controle) numeros.set(p.controle.chave,i+1); });
+  const alvos=alvosAbertos[id]=alvosDe(tid,t);
+  return `<div class="janela ${principal?'principal':''}" style="left:${left}px;top:${top}px;width:${t.largura+2}px">
+    <div class="titulo"><div class="nome">${principal?'<i></i>':''}${esc(TITULO[id])}</div>
+      <div class="bts"><span>─</span><span>☐</span><span class="x" onclick="fechar('${id}')">✕</span></div></div>
+    ${principal?`<div class="barra-menu">${t.menu.map((m,i)=>`<span onclick="abrirMenu(event,${i})">${esc(m.nome)}</span>`).join('')}</div>`:''}
+    <div class="foto" style="width:${t.largura}px;height:${t.altura}px"><img src="data:image/jpeg;base64,${t.img}" width="${t.largura}" height="${t.altura}" alt="">
+      ${alvos.map((a,i)=>{ const n=numeros.get(chave(a));
+        return `<div class="alvo" title="${esc(a.nome)}" style="left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px" onclick="tocar('${id}',${i})">${n?`<span class="n">${n}</span>`:''}</div>`; }).join('')}
+    </div></div>`;
 }
 function desenhar(){
-  if(!tela) return;
-  const z=+$('#selZoom').value,q=$('#quadro');
-  q.style.width=(z*100)+'%';
-  const usados=new Map(); passos.forEach((p,i)=>{ if(p.tela===tela.id&&p.controle) usados.set(chaveCtrl(p.controle),i+1); });
-  $('#alvos').innerHTML=tela.controles.map((c,i)=>{
-    if(NAO_ALVO.has(c.classe)||c.w<6||c.h<6) return '';
-    const n=usados.get(chaveCtrl(c));
-    const st=`left:${c.x/tela.largura*100}%;top:${c.y/tela.altura*100}%;width:${c.w/tela.largura*100}%;height:${c.h/tela.altura*100}%`;
-    return `<div class="alvo ${n?'feito':''}" style="${st}" title="${esc(c.texto||c.classe)}" onclick="tocar(${i})">${n?`<span class="n">${n}</span>`:''}</div>`;
-  }).join('');
+  const p=cache.principal; let h=janelaHtml('principal','principal',p,0,0),alt=p.altura+53;
+  if(est.fin&&cache[est.fin]) h+=janelaHtml('fin',est.fin,cache[est.fin],20,92);
+  if(est.form&&cache[est.form]){ const f=cache[est.form]; h+=janelaHtml('form',est.form,f,Math.round((1282-f.largura)/2),118); alt=Math.max(alt,118+f.altura+34); }
+  const palco=$('#palco'); palco.style.height=alt+'px'; palco.innerHTML=h;
+  ajustarEscala();
 }
-const chaveCtrl=c=>`${c.classe}@${c.wx},${c.wy}`;
+function ajustarEscala(){
+  const w=$('#fundo').clientWidth||innerWidth,e=Math.min(1,w/1282),alt=$('#palco').offsetHeight;
+  $('#escala').style.transform=`scale(${e})`; $('#escala').style.width=(1282*e)+'px'; $('#escala').style.height=(alt*e)+'px';
+}
+let larguraAntes=innerWidth;
+addEventListener('resize',()=>{ if(innerWidth!==larguraAntes){ larguraAntes=innerWidth; fecharMenu(); } ajustarEscala(); });
 
-function tocar(i){
-  const c=tela.controles[i]; alvoSel=c;
-  $('#dpTitulo').textContent='O que fazer aqui?';
-  $('#dpOnde').textContent=`${tela.titulo} · ${c.texto?'"'+c.texto+'" · ':''}${c.classe}`;
-  $('#dpNome').value=c.texto&&TIPO_ACAO[c.classe]==='clicar'?c.texto:'';
-  $('#dpAcao').value=TIPO_ACAO[c.classe]||'clicar';
-  $('#dpTipo').value='fixo'; $('#dpFixo').value=''; $('#dpDado').value=''; $('#dpObs').value='';
-  const destino=LIGA[tela.id+'|'+(c.texto||'')]||tela.id;
-  $('#dpDestino').innerHTML=telas.map(t=>`<option value="${esc(t.id)}">${t.id===tela.id?'Continua nesta tela':esc(t.titulo)}</option>`).join('')+'<option value="outra">Outra tela (ainda não copiada)</option>';
-  $('#dpDestino').value=destino;
-  dpAjustar(); dlgPasso.showModal();
-  setTimeout(()=>$('#dpNome').focus(),50);
-}
-function dpAjustar(){
-  const a=$('#dpAcao').value;
-  $('#dpValorBox').classList.toggle('hide',!['digitar','escolher','linha'].includes(a));
-  const dado=$('#dpTipo').value==='dado';
-  $('#dpFixoBox').classList.toggle('hide',dado); $('#dpDadoBox').classList.toggle('hide',!dado);
-  $('#dpFixo').placeholder=a==='linha'?'Ex.: a linha da venda com o mesmo valor':'Ex.: SANTANDER MATRIZ';
-  $('#dpDestinoBox').classList.toggle('hide',a!=='clicar');
-}
-function salvarPasso(){
-  const a=$('#dpAcao').value,c=alvoSel,temValor=['digitar','escolher','linha'].includes(a);
-  const p={tela:tela.id,acao:a,nome:$('#dpNome').value.trim()||c.texto||c.classe,
-    controle:{classe:c.classe,texto:c.texto,wx:c.wx,wy:c.wy,x:c.x,y:c.y,w:c.w,h:c.h},obs:$('#dpObs').value.trim()};
-  if(temValor){
-    p.tipo=$('#dpTipo').value;
-    if(p.tipo==='dado'){ p.dado=$('#dpDado').value.trim(); if(!p.dado) return alert('Dê um nome ao dado. Ex.: valor'); }
-    else p.valor=$('#dpFixo').value;
-  }
-  if(a==='clicar'&&$('#dpDestino').value!==tela.id) p.vai_para=$('#dpDestino').value;
-  passos.push(p); dlgPasso.close(); renderPassos();
-  if(p.vai_para&&p.vai_para!=='outra') irTela(p.vai_para,false); else desenhar();
-}
-function clicarAba(id){
-  const t=telas.find(x=>x.id===id);
-  passos.push({tela:tela.id,acao:'aba',nome:t.titulo.replace('Financeiro · ',''),aba:id,vai_para:id});
-  renderPassos(); irTela(id,false);
-}
-function clicarMenu(cj){
-  const c=JSON.parse(cj),destino=c.join('>')==='Operações>Financeiro>Lançamentos'?'fin_saidas':null;
-  passos.push({tela:'principal',acao:'menu',nome:c.join(' › '),menu:c,vai_para:destino||'outra'});
-  renderPassos();
-  if(destino) irTela(destino,false);
-  else alert('Anotado. Essa tela ainda não foi copiada: escreva o que fazer nela com "Acrescentar instrução escrita", ou peça ao Claude para copiar essa tela.');
-}
-function passoLivre(){ $('#dlTexto').value=''; dlgLivre.showModal(); }
-function salvarLivre(){ const t=$('#dlTexto').value.trim(); if(!t) return; passos.push({tela:tela?tela.id:'',acao:'livre',nome:t}); dlgLivre.close(); renderPassos(); }
-function textoPasso(p){
-  let t=`${NOME_ACAO[p.acao]||p.acao} <b>${esc(p.nome)}</b>`;
-  if(p.tipo==='dado') t+=` → <span class="tag">${esc(p.dado)}</span>`;
-  else if(p.valor) t+=` → "${esc(p.valor)}"`;
-  return t;
-}
-function renderPassos(){
-  $('#nPassos').textContent=passos.length?`(${passos.length} passo${passos.length>1?'s':''})`:'';
-  $('#passos').innerHTML=passos.length?passos.map((p,i)=>`<div class="passo"><div><div class="t">${i+1}. ${textoPasso(p)}</div>
-    <div class="o">${esc((telas.find(t=>t.id===p.tela)||{}).titulo||'')}${p.obs?' · '+esc(p.obs):''}</div></div>
-    <div class="linha">${i?`<button onclick="mover(${i},-1)">↑</button>`:''}<button onclick="tirar(${i})">✖</button></div></div>`).join('')
-    :'<p class="mu">Ainda vazio. Comece pelo menu da tela principal ou escolha outra tela no alto.</p>';
+// ---------- navegação como no sistema ----------
+async function irPara(destino){
+  if(destino.startsWith('fin_')){ await pegar(destino); est.fin=destino; est.form=null; }
+  else { await pegar(destino); est.form=destino; }
   desenhar();
 }
-function mover(i,d){ [passos[i],passos[i+d]]=[passos[i+d],passos[i]]; renderPassos(); }
-function tirar(i){ passos.splice(i,1); renderPassos(); }
+function telaDe(id){ return id==='principal'?'principal':id==='fin'?est.fin:est.form; }
+function fechar(id){
+  if(id==='principal') return aviso('A tela principal fica sempre aberta.');
+  if(gravando) gravar({tela:telaDe(id),acao:'clicar',nome:'Fechar a janela (✕)',controle:{chave:'fechar:'+id}});
+  if(id==='form') est.form=null; else { est.fin=null; est.form=null; }
+  desenhar();
+}
+function destinoDoBotao(id,a){
+  if(id==='fin'&&a.nome==='Sair') return 'fechar-fin';
+  if(id==='fin'&&est.fin==='fin_saidas'&&(a.nome==='Incluir'||a.nome==='Alterar')) return 'saida_incluir';
+  if(id==='form'&&(a.nome==='Cancelar'||a.nome==='Gravar')) return 'fechar-form';
+  return null;
+}
+function tocar(id,i){
+  fecharMenu();
+  const a=alvosAbertos[id][i],tid=telaDe(id);
+  if(a.acao==='aba'){
+    if(gravando) gravar({tela:tid,acao:'aba',nome:a.nome,aba:a.aba,vai_para:a.aba,controle:{chave:chave(a)}});
+    return irPara(a.aba);
+  }
+  if(a.acao==='clicar'){
+    const d=destinoDoBotao(id,a);
+    if(gravando) gravar({tela:tid,acao:'clicar',nome:a.nome||a.classe,...(d?{vai_para:d}:{}),controle:ctrl(a)});
+    if(d==='fechar-fin'){ est.fin=null; est.form=null; desenhar(); }
+    else if(d==='fechar-form'){ est.form=null; desenhar(); }
+    else if(d) irPara(d);
+    else if(a.classe==='Ícone'||a.classe==='TPanel') setTimeout(()=>aviso(`A tela de "${a.nome}" ainda não foi copiada. ${gravando?'O passo foi anotado. ':''}Peça ao Claude para copiar.`),gravando?1600:0);
+    else if(!gravando) aviso(`"${a.nome||a.classe}": para ensinar, toque em ● Ensinar nova função.`);
+    return;
+  }
+  if(!gravando) return aviso('Para ensinar o que fazer neste campo, toque em ● Ensinar nova função.');
+  alvoSel={a,tid};
+  $('#dpOnde').textContent=`${TITULO[id]}${id==='fin'?' · '+(ABAS.find(x=>x[0]===est.fin)||[,''])[1]:''}`;
+  $('#dpNome').value=a.nome||''; $('#dpAcao').value=a.acao;
+  $('#dpTipo').value='dado'; $('#dpFixo').value=''; $('#dpDado').value=''; $('#dpObs').value='';
+  dpAjustar(); dlgPasso.showModal();
+}
+const ctrl=a=>({chave:chave(a),classe:a.classe,texto:a.texto||'',x:a.x,y:a.y,w:a.w,h:a.h,wx:a.wx,wy:a.wy});
+function dpAjustar(){
+  const ac=$('#dpAcao').value,dado=$('#dpTipo').value==='dado';
+  $('#dpValorBox').classList.toggle('hide',!['digitar','escolher','linha'].includes(ac));
+  $('#dpFixoBox').classList.toggle('hide',dado); $('#dpDadoBox').classList.toggle('hide',!dado);
+}
+function salvarPasso(){
+  const {a,tid}=alvoSel,ac=$('#dpAcao').value;
+  const p={tela:tid,acao:ac,nome:$('#dpNome').value.trim()||a.nome||a.classe,controle:ctrl(a),obs:$('#dpObs').value.trim()};
+  if(['digitar','escolher','linha'].includes(ac)){
+    p.tipo=$('#dpTipo').value;
+    if(p.tipo==='dado') p.dado=$('#dpDado').value.trim()||p.nome.toLowerCase(); else p.valor=$('#dpFixo').value;
+  }
+  dlgPasso.close(); gravar(p);
+}
 
+// ---------- menu do sistema (Cadastros, Operações…) ----------
+let menuAberto=null;
+function abrirMenu(ev,i){
+  ev.stopPropagation();
+  if(menuAberto===i) return fecharMenu();
+  fecharMenu(); menuAberto=i;
+  const sp=ev.currentTarget; sp.classList.add('on');
+  const r=sp.getBoundingClientRect(),m=cache.principal.menu[i];
+  mostrarLista(m.itens||[],[m.nome],r.left,r.bottom,0);
+}
+function mostrarLista(itens,caminho,x,y,nivel){
+  document.querySelectorAll('.dd').forEach(d=>{ if(+d.dataset.n>=nivel) d.remove(); });
+  const d=document.createElement('div'); d.className='dd'; d.dataset.n=nivel;
+  itens.forEach(it=>{
+    const e=document.createElement('div'); e.textContent=it.nome;
+    if(!it.ativo) e.className='off';
+    else if(it.itens&&it.itens.length){ e.className='sub';
+      e.onclick=ev=>{ ev.stopPropagation(); d.querySelectorAll('.on').forEach(o=>o.classList.remove('on')); e.classList.add('on');
+        const r=e.getBoundingClientRect(); mostrarLista(it.itens,[...caminho,it.nome],r.right-2,r.top-3,nivel+1); };
+    } else e.onclick=ev=>{ ev.stopPropagation(); escolherMenu([...caminho,it.nome]); };
+    d.appendChild(e);
+  });
+  $('#dd').appendChild(d);
+  const w=d.offsetWidth,h=d.offsetHeight;
+  if(x+w>innerWidth-4) x=Math.max(4,innerWidth-w-4);
+  if(y+h>innerHeight-64) y=Math.max(4,innerHeight-64-h);
+  d.style.left=x+'px'; d.style.top=y+'px';
+}
+function fecharMenu(){ menuAberto=null; $('#dd').innerHTML=''; document.querySelectorAll('.barra-menu .on').forEach(o=>o.classList.remove('on')); }
+document.addEventListener('click',e=>{ if(!e.target.closest('.dd')&&!e.target.closest('.barra-menu')) fecharMenu(); });
+function escolherMenu(c){
+  fecharMenu();
+  const destino=c.join('>')==='Operações>Financeiro>Lançamentos'?'fin_saidas':null;
+  if(gravando) gravar({tela:'principal',acao:'menu',nome:c.join(' › '),menu:c,vai_para:destino||'outra'});
+  if(destino) irPara(destino);
+  else setTimeout(()=>aviso(`"${c.at(-1)}": essa tela ainda não foi copiada. ${gravando?'O passo foi anotado. ':''}Peça ao Claude para copiar.`),gravando?1600:0);
+}
+
+// ---------- gravação ----------
+function gravar(p){ passos.push(p); barra(); desenhar(); aviso(`Passo ${passos.length}: ${textoSimples(p)}`,true); }
+function textoSimples(p){
+  let t=`${VERBO[p.acao]||p.acao} ${p.nome}`;
+  if(p.tipo==='dado') t+=` → [${p.dado}]`; else if(p.valor) t+=` → "${p.valor}"`;
+  return t;
+}
+function textoPasso(p){
+  let t=`${VERBO[p.acao]||p.acao} <b>${esc(p.nome)}</b>`;
+  if(p.tipo==='dado') t+=` → <span class="tag">${esc(p.dado)}</span>`; else if(p.valor) t+=` → "${esc(p.valor)}"`;
+  return t;
+}
+const nomeTela=id=>id==='principal'?'Tela principal':id&&id.startsWith('fin_')?'Financeiro · '+(ABAS.find(x=>x[0]===id)||[,''])[1]:id==='saida_incluir'?'SAÍDA - Incluir':'';
+let timerAviso=null;
+function aviso(txt,desfazer){
+  const a=$('#aviso'); a.innerHTML=`<span>${esc(txt)}</span>${desfazer?'<button onclick="desfazer()">Desfazer</button>':''}`;
+  a.classList.remove('hide'); clearTimeout(timerAviso); timerAviso=setTimeout(()=>a.classList.add('hide'),desfazer?4500:3500);
+}
+function desfazer(){ passos.pop(); $('#aviso').classList.add('hide'); barra(); desenhar(); }
+function barra(){
+  if(gravando){
+    $('#bStatus').innerHTML=`<span class="bola"></span><span>${passos.length} passo${passos.length===1?'':'s'}</span>`;
+    $('#bBotoes').innerHTML=`<button onclick="verCaminho()">Caminho</button><button onclick="cancelar()">Parar</button><button class="pri" onclick="abrirSalvar()">💾 Salvar</button>`;
+  } else {
+    $('#bStatus').innerHTML=`<span>🎓 Ensinar o Robô</span>`;
+    $('#bBotoes').innerHTML=`<button onclick="verFuncoes()">Funções (${funcoes.length})</button><button class="rec" onclick="comecar()">● Ensinar</button>`;
+  }
+}
+function comecar(){ gravando=true; editando=null; passos=[]; est.fin=null; est.form=null; barra(); desenhar(); aviso('Gravando. Faça o caminho como no sistema, começando pelo menu lá em cima.'); }
+function cancelar(){ if(passos.length&&!confirm('Parar sem salvar? O caminho gravado será perdido.')) return; gravando=false; editando=null; passos=[]; barra(); desenhar(); }
+function verCaminho(){
+  $('#cmLista').innerHTML=passos.length?passos.map((p,i)=>`<div class="passo"><div><div>${i+1}. ${textoPasso(p)}</div><div class="o">${esc(nomeTela(p.tela))}${p.obs?' · '+esc(p.obs):''}</div></div>
+    <div style="display:flex;gap:4px">${i?`<button onclick="mover(${i})">↑</button>`:''}<button onclick="tirar(${i})">✖</button></div></div>`).join(''):'<p class="mu">Nenhum passo ainda.</p>';
+  $('#cmTexto').value=''; if(!dlgCaminho.open) dlgCaminho.showModal();
+}
+function mover(i){ [passos[i-1],passos[i]]=[passos[i],passos[i-1]]; verCaminho(); barra(); desenhar(); }
+function tirar(i){ passos.splice(i,1); verCaminho(); barra(); desenhar(); }
+function addLivre(){ const t=$('#cmTexto').value.trim(); if(!t) return; passos.push({tela:est.form||est.fin||'principal',acao:'livre',nome:t}); verCaminho(); barra(); }
+const dadosDe=ps=>[...new Set(ps.filter(p=>p.tipo==='dado'&&p.dado).map(p=>p.dado))];
 function abrirSalvar(){
-  if(!passos.length) return alert('O caminho está vazio.');
+  if(!passos.length) return aviso('O caminho está vazio.');
   const f=editando!==null?funcoes[editando]:null;
   $('#dsNome').value=f?f.nome:''; $('#dsDesc').value=f?f.descricao||'':'';
   const d=dadosDe(passos);
@@ -341,27 +388,31 @@ function abrirSalvar(){
 }
 async function salvarFuncao(){
   const nome=$('#dsNome').value.trim(); if(!nome) return alert('Dê um nome à função.');
-  const {data:ses}=await sb.auth.getSession(),por=ses?.session?.user?.email||'',em=new Date().toISOString();
-  let lista=await ler('cc_funcoes',[])||[];
-  const f={id:editando!==null?funcoes[editando].id:'f'+Date.now().toString(36),nome,descricao:$('#dsDesc').value.trim(),passos,dados:dadosDe(passos),atualizado:em,por};
-  const i=lista.findIndex(x=>x.id===f.id);
-  if(i>=0) lista[i]=f; else lista.push(f);
+  const {data:ses}=await sb.auth.getSession(),em=new Date().toISOString();
+  const lista=await ler('cc_funcoes',[])||[];
+  const f={id:editando!==null?funcoes[editando].id:'f'+Date.now().toString(36),nome,descricao:$('#dsDesc').value.trim(),passos,dados:dadosDe(passos),atualizado:em,por:ses?.session?.user?.email||''};
+  const i=lista.findIndex(x=>x.id===f.id); if(i>=0) lista[i]=f; else lista.push(f);
   const {error}=await sb.from('app_state').upsert({key:'cc_funcoes',value:lista,updated_at:em});
   if(error) return alert('Não consegui salvar: '+error.message);
-  funcoes=lista; dlgSalvar.close(); passos=[]; editando=null; mostrarLista();
-  alert(`Função "${nome}" salva. Para usar, peça ao Claude: "faça a função ${nome}".`);
+  funcoes=lista; dlgSalvar.close(); gravando=false; editando=null; passos=[]; est.fin=null; est.form=null; barra(); desenhar();
+  aviso(`Função "${nome}" salva. Peça ao Claude: "faça a função ${nome}".`);
+}
+function verFuncoes(){
+  $('#fnLista').innerHTML=funcoes.length?funcoes.map((f,i)=>`<div class="fn"><div><b>${esc(f.nome)}</b><div class="mu">${f.passos.length} passo(s)${f.dados&&f.dados.length?' · pede: '+f.dados.map(esc).join(', '):''}</div></div><button onclick="verFuncao(${i})">Ver</button></div>`).join('')
+    :'<p class="mu">Nenhuma função ainda. Toque em ● Ensinar.</p>';
+  dlgFuncoes.showModal();
 }
 function verFuncao(i){
-  const f=funcoes[i];
+  const f=funcoes[i]; dlgFuncoes.close();
   $('#dvNome').textContent=f.nome; $('#dvDesc').textContent=f.descricao||'';
-  $('#dvPassos').innerHTML=f.passos.map((p,k)=>`<div class="passo"><div><div class="t">${k+1}. ${textoPasso(p)}</div><div class="o">${esc((telas.find(t=>t.id===p.tela)||{}).titulo||'')}${p.obs?' · '+esc(p.obs):''}</div></div></div>`).join('');
-  $('#dvEditar').onclick=()=>{ dlgVer.close(); editando=i; passos=f.passos.map(p=>({...p})); $('#gTitulo').textContent='Editando: '+f.nome; abrirGravacao(f.passos[0]&&f.passos[0].tela||'principal'); };
+  $('#dvPassos').innerHTML=f.passos.map((p,k)=>`<div class="passo"><div><div>${k+1}. ${textoPasso(p)}</div><div class="o">${esc(nomeTela(p.tela))}${p.obs?' · '+esc(p.obs):''}</div></div></div>`).join('');
+  $('#dvEditar').onclick=()=>{ dlgVer.close(); gravando=true; editando=i; passos=f.passos.map(p=>({...p})); est.fin=null; est.form=null; barra(); desenhar(); aviso('Editando: os passos novos entram no fim. Em "Caminho" você muda a ordem ou apaga.'); };
   $('#dvApagar').onclick=async()=>{
     if(!confirm(`Apagar a função "${f.nome}"?`)) return;
-    let lista=(await ler('cc_funcoes',[])||[]).filter(x=>x.id!==f.id);
+    const lista=(await ler('cc_funcoes',[])||[]).filter(x=>x.id!==f.id);
     const {error}=await sb.from('app_state').upsert({key:'cc_funcoes',value:lista,updated_at:new Date().toISOString()});
     if(error) return alert('Não consegui apagar: '+error.message);
-    funcoes=lista; dlgVer.close(); mostrarLista();
+    funcoes=lista; dlgVer.close(); barra();
   };
   dlgVer.showModal();
 }
