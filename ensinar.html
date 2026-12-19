@@ -177,7 +177,7 @@ const NOMES={
  'principal|10,140':'Loja','principal|570,140':'Data do Sistema','principal|279,245':'Número de série / NTC','principal|21,297':'Lista do histórico',
  'saida_incluir|5,35':'Data','saida_incluir|135,35':'Número','saida_incluir|245,35':'Valor Total','saida_incluir|445,35':'Competência (mês)',
  'saida_incluir|569,35':'Competência (ano)','saida_incluir|445,75':'Local','saida_incluir|5,80':'Fornecedor (código)','saida_incluir|90,80':'Fornecedor (nome)',
- 'saida_incluir|445,100':'Ratear Saída','saida_incluir|574,100':'Somente Lojas','saida_incluir|445,120':'Lista do rateio',
+ 'saida_incluir|445,100':'Ratear','saida_incluir|574,100':'Somente Lojas','saida_incluir|445,120':'Lista do rateio',
  'saida_incluir|5,120':'Vendedor','saida_incluir|5,160':'Categoria','saida_incluir|5,200':'Categoria Mãe',
  'saida_incluir|69,229':'Parcela','saida_incluir|139,229':'Total de parcelas','saida_incluir|214,229':'Forma (boleto…)',
  'saida_incluir|5,265':'Conta','saida_incluir|5,305':'Histórico','saida_incluir|5,345':'Vencimento','saida_incluir|135,345':'Número (parcela)',
@@ -221,7 +221,8 @@ async function carregar(){
 // ---------- desenho: as janelas do sistema, uma por cima da outra ----------
 const chave=c=>`${c.classe}@${c.wx},${c.wy}`;
 function alvosDe(tid,t){
-  const grupo=tid.startsWith('fin_')?'fin':tid,lista=[];
+  // ENTRADA - Incluir tem o mesmo formulário da SAÍDA - Incluir: usa os mesmos nomes de campos
+  const grupo=tid.startsWith('fin_')?'fin':tid==='tf_opefinanceiros'?'saida_incluir':tid,lista=[];
   if(tid==='principal') ICONES.forEach((n,i)=>lista.push({nome:n,classe:'Ícone',x:Math.round(2+i*78.8),y:2,w:74,h:68,wx:'i'+i,wy:0,acao:'clicar'}));
   if(grupo==='fin') ABAS.forEach(([aid,n,x1,x2])=>lista.push({nome:n,classe:'Aba',x:x1,y:56,w:x2-x1,h:21,wx:'a'+aid,wy:0,acao:'aba',aba:aid}));
   else if(t.abas) t.abas.forEach(b=>lista.push({nome:b.nome,classe:'Aba',x:b.x,y:b.y,w:b.w,h:b.h,wx:'a'+b.id,wy:0,acao:'aba',aba:b.id}));
