@@ -132,10 +132,17 @@ dialog button.perigo{color:#b42318}
   <label for="dsDesc">Para que serve</label>
   <textarea id="dsDesc" rows="3"></textarea>
   <div class="mu" id="dsDados" style="margin-top:8px"></div>
-  <label>A função está completa?</label>
-  <label class="op"><input type="radio" name="dsSit" value="completa"><span>✅ <b>Está completa</b>: ensinei tudo o que o robô tem que fazer</span></label>
-  <label class="op"><input type="radio" name="dsSit" value="falta_tela" checked><span>➡ <b>Falta tela</b>: o robô refaz meu caminho, copia a próxima tela e eu continuo depois</span></label>
+  <label>E agora?</label>
+  <label class="op"><input type="radio" name="dsSit" value="falta_tela" checked><span>⤵ <b>Carregar próxima tela</b>: acabaram os campos aqui; quero a continuação do caminho para seguir ensinando</span></label>
+  <label class="op"><input type="radio" name="dsSit" value="completa"><span>✅ <b>Ensinamento completo</b>: já ensinei tudo o que o robô tem que fazer</span></label>
   <div class="acoes"><button onclick="dlgSalvar.close()">Voltar</button><button class="pri" onclick="salvarFuncao()">💾 Salvar</button></div>
+</dialog>
+
+<dialog id="dlgEspera">
+  <h3>⤵ Carregando a próxima tela…</h3>
+  <p id="esTexto" class="mu" style="font-size:14px"></p>
+  <p class="mu">Quando a tela chegar, esta página atualiza sozinha e você continua de onde parou. Pode fechar e voltar depois: em <b>Funções</b> ela aparece como 🆕.</p>
+  <div class="acoes"><button onclick="pararEspera()">Fechar e continuar depois</button></div>
 </dialog>
 
 <dialog id="dlgFuncoes">
@@ -207,6 +214,8 @@ async function carregar(){
   await pegar('principal');
   $('#fundo').classList.remove('hide'); $('#barra').classList.remove('hide');
   desenhar(); barra();
+  const ped=await ler('cc_pedido_tela',null);
+  if(ped&&['pedido','esperando','rodando'].includes(ped.estado)&&funcoes.some(f=>f.id===ped.funcao&&f.situacao==='falta_tela')) esperar(ped.funcao);
 }
 
 // ---------- desenho: as janelas do sistema, uma por cima da outra ----------
@@ -376,8 +385,8 @@ function aviso(txt,desfazer){
 function desfazer(){ passos.pop(); $('#aviso').classList.add('hide'); barra(); desenhar(); }
 function barra(){
   if(gravando){
-    $('#bStatus').innerHTML=`<span class="bola"></span><span>${passos.length} passo${passos.length===1?'':'s'}</span>`;
-    $('#bBotoes').innerHTML=`<button onclick="verCaminho()">Caminho</button><button onclick="cancelar()">Parar</button><button class="pri" onclick="abrirSalvar()">💾 Salvar</button>`;
+    $('#bStatus').innerHTML=`<span class="bola"></span><span>${passos.length}</span>`;
+    $('#bBotoes').innerHTML=`<button onclick="verCaminho()">Caminho</button><button onclick="cancelar()">Parar</button><button class="pri" onclick="abrirSalvar('falta_tela')">⤵ Próxima tela</button><button class="pri" style="background:#16794a" onclick="abrirSalvar('completa')">✅</button>`;
   } else {
     $('#bStatus').innerHTML=`<span>🎓 Ensinar o Robô</span>`;
     const novas=funcoes.filter(f=>f.situacao==='tela_pronta').length;
@@ -395,11 +404,11 @@ function mover(i){ [passos[i-1],passos[i]]=[passos[i],passos[i-1]]; verCaminho()
 function tirar(i){ passos.splice(i,1); verCaminho(); barra(); desenhar(); }
 function addLivre(){ const t=$('#cmTexto').value.trim(); if(!t) return; passos.push({tela:est.form||est.fin||'principal',acao:'livre',nome:t}); verCaminho(); barra(); }
 const dadosDe=ps=>[...new Set(ps.filter(p=>p.tipo==='dado'&&p.dado).map(p=>p.dado))];
-function abrirSalvar(){
+function abrirSalvar(sit){
   if(!passos.length) return aviso('O caminho está vazio.');
   const f=editando!==null?funcoes[editando]:null;
   $('#dsNome').value=f?f.nome:''; $('#dsDesc').value=f?f.descricao||'':'';
-  document.querySelector('input[name=dsSit][value=falta_tela]').checked=true;
+  document.querySelector(`input[name=dsSit][value=${sit||'falta_tela'}]`).checked=true;
   const d=dadosDe(passos);
   $('#dsDados').textContent=d.length?`Quando pedir esta função, você vai informar: ${d.join(', ')}.`:'Esta função não pede nenhum dado.';
   dlgSalvar.showModal();
@@ -415,6 +424,7 @@ async function salvarFuncao(){
   if(error) return alert('Não consegui salvar: '+error.message);
   if(situacao==='falta_tela') await sb.from('app_state').upsert({key:'cc_pedido_tela',value:{funcao:f.id,nome,estado:'pedido',texto:'Na fila: o robô vai refazer o caminho e copiar a próxima tela.',em},updated_at:em});
   funcoes=lista; dlgSalvar.close(); gravando=false; editando=null; passos=[]; est.fin=null; est.form=null; barra(); desenhar();
+  if(situacao==='falta_tela') return esperar(f.id);
   aviso(situacao==='completa'?`Função "${nome}" completa. Peça ao Claude: "faça a função ${nome}".`:`Função "${nome}" salva. O robô vai copiar a próxima tela; veja em Funções.`);
 }
 // ao editar, abre a tela em que o caminho parou
@@ -435,7 +445,7 @@ async function continuarDe(ps){
 }
 async function verFuncoes(){
   funcoes=await ler('cc_funcoes',[])||[]; const ped=await ler('cc_pedido_tela',null); barra();
-  $('#fnLista').innerHTML=funcoes.length?funcoes.map((f,i)=>`<div class="fn"><div><b>${esc(f.nome)}</b> ${selo(f,ped)}<div class="mu">${f.passos.length} passo(s)${f.dados&&f.dados.length?' · pede: '+f.dados.map(esc).join(', '):''}</div></div><button onclick="verFuncao(${i})">Ver</button></div>`).join('')
+  $('#fnLista').innerHTML=funcoes.length?funcoes.map((f,i)=>`<div class="fn"><div><b>${esc(f.nome)}</b> ${selo(f,ped)}<div class="mu">${f.passos.length} passo(s)${f.dados&&f.dados.length?' · pede: '+f.dados.map(esc).join(', '):''}</div></div><div style="display:flex;gap:6px">${f.situacao==='tela_pronta'?`<button class="pri" onclick="dlgFuncoes.close();continuar(${i})">Continuar</button>`:''}<button onclick="verFuncao(${i})">Ver</button></div></div>`).join('')
     :'<p class="mu">Nenhuma função ainda. Toque em ● Ensinar.</p>';
   dlgFuncoes.showModal();
 }
@@ -447,11 +457,32 @@ function selo(f,ped){
   if(f.aviso) return `<span class="sit err">⚠ ${esc(f.aviso)}</span>`;
   return '<span class="sit esp">Falta tela</span>';
 }
+// espera o robô copiar a próxima tela e continua sozinho
+let timerEspera=null;
+async function esperar(fid){
+  clearTimeout(timerEspera);
+  if(!dlgEspera.open) dlgEspera.showModal();
+  try{
+    const ped=await ler('cc_pedido_tela',null),lista=await ler('cc_funcoes',[])||[],f=lista.find(x=>x.id===fid);
+    funcoes=lista; barra();
+    if(f&&f.situacao==='tela_pronta'){ dlgEspera.close(); return continuar(lista.indexOf(f)); }
+    if(f&&f.aviso&&ped&&ped.funcao===fid&&!['pedido','esperando','rodando'].includes(ped.estado)){ $('#esTexto').textContent='⚠ '+f.aviso; return; }
+    $('#esTexto').textContent=ped&&ped.funcao===fid?ped.texto:'Na fila…';
+  }catch(e){ $('#esTexto').textContent='Sem conexão, tentando de novo…'; }
+  timerEspera=setTimeout(()=>esperar(fid),8000);
+}
+function pararEspera(){ clearTimeout(timerEspera); dlgEspera.close(); }
+async function continuar(i){
+  telas=await ler('cc_telas',[])||[];
+  const f=funcoes[i]; gravando=true; editando=i; passos=f.passos.map(p=>({...p})); est.fin=null; est.form=null; barra(); desenhar();
+  await continuarDe(passos);
+  aviso('Tela nova carregada. Continue de onde parou.');
+}
 function verFuncao(i){
   const f=funcoes[i]; dlgFuncoes.close();
   $('#dvNome').textContent=f.nome; $('#dvDesc').textContent=f.descricao||'';
   $('#dvPassos').innerHTML=f.passos.map((p,k)=>`<div class="passo"><div><div>${k+1}. ${textoPasso(p)}</div><div class="o">${esc(nomeTela(p.tela))}${p.obs?' · '+esc(p.obs):''}</div></div></div>`).join('');
-  $('#dvEditar').onclick=()=>{ dlgVer.close(); gravando=true; editando=i; passos=f.passos.map(p=>({...p})); est.fin=null; est.form=null; barra(); desenhar(); continuarDe(passos); aviso('Editando: continue de onde parou. Os passos novos entram no fim.'); };
+  $('#dvEditar').onclick=()=>{ dlgVer.close(); continuar(i); };
   $('#dvApagar').onclick=async()=>{
     if(!confirm(`Apagar a função "${f.nome}"?`)) return;
     const lista=(await ler('cc_funcoes',[])||[]).filter(x=>x.id!==f.id);
