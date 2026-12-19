@@ -391,6 +391,17 @@ dialog#dlgSaida{width:min(1000px,97vw);max-height:96vh}
 @keyframes balaoVoa{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
 @media(prefers-reduced-motion:reduce){#balao{animation:none}}
 body.tv #balao{display:none!important}
+/* correções de categoria propostas pelo Claude: o usuário aprova uma por uma */
+.cc-item{border:1px solid var(--bd,#e5e7eb);border-radius:12px;padding:12px 14px;margin:10px 0;background:var(--card,#fff)}
+.cc-hist{font-weight:700;font-size:15px;word-break:break-word}
+.cc-meta{font-size:12.5px;opacity:.75;margin:2px 0 8px}
+.cc-cat{font-size:14px;margin:2px 0}
+.cc-cat b{font-weight:700}
+.cc-para b{color:#1d4ed8}
+.cc-obs{font-size:12.5px;margin-top:6px;color:#92400e}
+.cc-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.cc-acoes button{padding:8px 16px}
+.cc-topo{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 /* modo balão: o painel aberto dentro do balão do celular mostra só a tela de lançar saída */
 #balaoVazio{display:none}
 body.modo-balao>*:not(main):not(dialog):not(#login):not(#balaoVazio){display:none!important}
@@ -907,6 +918,16 @@ body.pro #msg{font-weight:500;font-size:12px}
         <p class="didat">Cadastre aqui as saídas, como no Controle Celular. Com o robô "Saídas" ligado no PC, o botão <b>Lançar saídas</b> passa as pendentes para o sistema.</p>
       </div>
       <span class="robo-badge" id="sdBadge">Robô desligado</span>
+    </div>
+    <div class="card hide" id="ccBox">
+      <div class="robo-card-head"><div><h3>🗂️ Correções de categoria para aprovar</h3>
+        <div class="robo-meta">Saídas que já estão no Controle Celular com a categoria errada. Só a categoria muda; o resto fica igual. O que você aprovar, o robô grava no sistema.</div></div></div>
+      <div class="cc-topo">
+        <select id="ccFiltro" onchange="renderCorrecoes()"><option value="pendente">Para aprovar</option><option value="aprovar">Aprovadas (aguardando gravar)</option><option value="gravada">Gravadas no sistema</option><option value="recusar">Recusadas</option><option value="">Todas</option></select>
+        <span id="ccResumo" class="robo-meta"></span>
+        <button id="ccTodas" onclick="ccAprovarTodas()">✔ Aprovar todas desta lista</button>
+      </div>
+      <div id="ccLista"></div>
     </div>
     <div class="card">
       <div class="sd-barra">
@@ -3238,6 +3259,54 @@ function renderSaidas(){
     else if($('#sdComando').textContent.startsWith('Ligue o robô')) $('#sdComando').textContent='';
     $('#sdStatus').textContent=st.texto?`${st.texto} (${dataHoraRobo(st.em)})`:'O robô ainda não enviou um status.';
     $('#sdStatus').classList.toggle('vazio',!st.texto);
+    renderCorrecoes();
+}
+// ----- correções de categoria: o Claude propõe (correcoes_categoria), o usuário decide (correcoes_decisao), o robô grava (correcoes_resultado) -----
+const CC_CHAVES=['correcoes_categoria','correcoes_decisao','correcoes_resultado'];
+function ccSituacao(it){
+    const r=(sdr.correcoes_resultado||{})[it.id];
+    if(r&&(r.situacao==='gravada'||r.situacao==='erro')) return r.situacao;
+    const d=(sdr.correcoes_decisao||{})[it.id];
+    return d&&d.d?d.d:'pendente';
+}
+const CC_TAG={pendente:'<span class="tag m">Aguardando você</span>',aprovar:'<span class="tag ed">Aprovada · o robô vai gravar</span>',
+    recusar:'<span class="tag n">Recusada</span>',gravada:'<span class="tag s">✅ Gravada no sistema</span>',erro:'<span class="tag n">Não gravada</span>'};
+function ccFiltrados(){ const f=$('#ccFiltro').value; return ((sdr.correcoes_categoria||{}).itens||[]).filter(i=>!f||ccSituacao(i)===f||(f==='aprovar'&&ccSituacao(i)==='erro')); }
+function renderCorrecoes(){
+    const itens=(sdr.correcoes_categoria||{}).itens||[],box=$('#ccBox');
+    box.classList.toggle('hide',!itens.length);
+    if(!itens.length) return;
+    const n={pendente:0,aprovar:0,recusar:0,gravada:0,erro:0}; itens.forEach(i=>n[ccSituacao(i)]++);
+    $('#ccResumo').textContent=`${n.pendente} para aprovar · ${n.aprovar+n.erro} aprovadas · ${n.gravada} gravadas · ${n.recusar} recusadas`;
+    const lista=ccFiltrados();
+    $('#ccTodas').classList.toggle('hide',$('#ccFiltro').value!=='pendente'||!lista.length);
+    $('#ccLista').innerHTML=lista.length?lista.map(i=>{
+        const sit=ccSituacao(i),r=(sdr.correcoes_resultado||{})[i.id]||{};
+        const acoes=sit==='pendente'?`<button class="pri" onclick="ccDecidir(['${esc(i.id)}'],'aprovar')">✔ Aprovar</button><button onclick="ccDecidir(['${esc(i.id)}'],'recusar')">✖ Recusar</button>`
+            :(sit==='aprovar'||sit==='recusar'||sit==='erro')?`${CC_TAG[sit]}<button onclick="ccDecidir(['${esc(i.id)}'],'')">↩ Desfazer</button>`:CC_TAG[sit];
+        return `<div class="cc-item"><div class="cc-hist">${esc(i.historico)}</div>
+            <div class="cc-meta">Vencimento ${esc(i.venc)} · ${brl(i.valor)}${i.local?' · '+esc(i.local):''}${i.qtd>1?` · ${i.qtd} lançamentos iguais`:''}</div>
+            <div class="cc-cat">Está em: <b>${esc(i.de||'(sem categoria)')}</b></div>
+            <div class="cc-cat cc-para">Mudar para: <b>${esc(i.para)}</b>${i.mae?` <span class="robo-meta">(${esc(i.mae)})</span>`:''}</div>
+            ${i.obs?`<div class="cc-obs">⚠ ${esc(i.obs)}</div>`:''}${sit==='erro'&&r.motivo?`<div class="cc-obs">Motivo: ${esc(r.motivo)}</div>`:''}
+            <div class="cc-acoes">${acoes}</div></div>`;
+    }).join(''):'<p class="robo-meta">Nada nesta lista.</p>';
+}
+// grava a decisão partindo da versão mais nova da nuvem (o robô e outros aparelhos também mexem)
+async function ccDecidir(ids,d){
+    if(!sb) return;
+    const {data,error}=await sb.from('app_state').select('value').eq('key','correcoes_decisao').maybeSingle();
+    if(error) return msg('❌ Não consegui ler as decisões: '+error.message);
+    const v={...((data&&data.value)||{})},{data:ses}=await sb.auth.getSession(),por=ses?.session?.user?.email||'',em=new Date().toISOString();
+    ids.forEach(id=>{ if(d) v[id]={d,em,por}; else delete v[id]; });
+    const {error:e2}=await sb.from('app_state').upsert({key:'correcoes_decisao',value:v,updated_at:em});
+    if(e2) return msg('❌ Não consegui salvar: '+e2.message);
+    sdr.correcoes_decisao=v; renderCorrecoes();
+    msg(d==='aprovar'?`✅ ${ids.length>1?ids.length+' correções aprovadas':'Correção aprovada'}. O robô grava no Controle Celular.`:d==='recusar'?'Correção recusada: nada muda.':'Decisão desfeita.');
+}
+function ccAprovarTodas(){
+    const ids=ccFiltrados().filter(i=>ccSituacao(i)==='pendente').map(i=>i.id);
+    if(ids.length&&confirm(`Aprovar as ${ids.length} correções desta lista?`)) ccDecidir(ids,'aprovar');
 }
 function sdPeriodoTudo(){ $('#sdDe').value=$('#sdAte').value=''; renderSaidas(); }
 function sdSelecionar(id){ sdSel=id; document.querySelectorAll('#sdTabela tbody tr').forEach(tr=>{ const s=tr.dataset.id===id; tr.classList.toggle('sel',s); tr.firstElementChild.textContent=s?'▶':''; }); }
@@ -3246,7 +3315,7 @@ async function carregarSaidas(){
     if(!sb||sdBuscando) return;
     sdBuscando=true;
     try{
-        const {data,error}=await sb.from('app_state').select('key,value').in('key',[...SD_CHAVES,'saidas']);
+        const {data,error}=await sb.from('app_state').select('key,value').in('key',[...SD_CHAVES,...CC_CHAVES,'saidas']);
         if(error) return;
         (data||[]).forEach(r=>{
             if(r.key==='saidas'){ if(!sdSalvando&&!$('#dlgSaida').open){ saidas=Array.isArray(r.value)?r.value:[]; store.set('saidas',JSON.stringify(saidas)); } }
