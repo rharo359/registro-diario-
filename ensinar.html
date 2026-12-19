@@ -149,7 +149,7 @@ dialog button.perigo{color:#b42318}
 const SUPABASE_URL='https://lcwoikdvztrouvxiabqo.supabase.co';
 const SUPABASE_KEY='sb_publishable_kgmFjTo2HtADaR09YuwocQ_qNVojCF6';
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let sb=null,cache={},funcoes=[],gravando=false,passos=[],editando=null,alvoSel=null;
+let sb=null,telas=[],cache={},funcoes=[],gravando=false,passos=[],editando=null,alvoSel=null;
 // o que está aberto, como no sistema: a principal sempre; o Financeiro (com a aba) e a janela de incluir por cima
 const est={fin:null,form:null},alvosAbertos={};
 
@@ -174,6 +174,7 @@ const ACAO={TBitBtn:'clicar',TButton:'clicar',TSpeedButton:'clicar',TAdvBadgeBut
   TComboBox:'escolher',TDBLookupComboBox:'escolher',TDBComboBox:'escolher',TCheckBox:'marcar',TDBCheckBox:'marcar',TDBGrid:'linha'};
 const VERBO={clicar:'Clicar em',digitar:'Digitar em',escolher:'Escolher em',marcar:'Marcar',desmarcar:'Desmarcar',linha:'Escolher a linha em',ler:'Ler',menu:'Abrir no menu',aba:'Abrir a aba',livre:'📝'};
 const TITULO={principal:'Controle Celular',fin:'Financeiro',form:'SAÍDA - Incluir'};
+const tituloJanela=(id,tid,t)=>id==='principal'?TITULO.principal:tid.startsWith('fin_')?'Financeiro':id==='form'&&tid==='saida_incluir'?TITULO.form:(t.titulo||tid);
 
 // ---------- entrada ----------
 async function iniciar(){
@@ -194,6 +195,7 @@ async function ler(chave,padrao){
 }
 async function pegar(id){ if(!cache[id]) cache[id]=await ler('cc_tela:'+id,null); return cache[id]; }
 async function carregar(){
+  telas=await ler('cc_telas',[])||[];
   funcoes=await ler('cc_funcoes',[])||[];
   await pegar('principal');
   $('#fundo').classList.remove('hide'); $('#barra').classList.remove('hide');
@@ -206,6 +208,7 @@ function alvosDe(tid,t){
   const grupo=tid.startsWith('fin_')?'fin':tid,lista=[];
   if(tid==='principal') ICONES.forEach((n,i)=>lista.push({nome:n,classe:'Ícone',x:Math.round(2+i*78.8),y:2,w:74,h:68,wx:'i'+i,wy:0,acao:'clicar'}));
   if(grupo==='fin') ABAS.forEach(([aid,n,x1,x2])=>lista.push({nome:n,classe:'Aba',x:x1,y:56,w:x2-x1,h:21,wx:'a'+aid,wy:0,acao:'aba',aba:aid}));
+  else if(t.abas) t.abas.forEach(b=>lista.push({nome:b.nome,classe:'Aba',x:b.x,y:b.y,w:b.w,h:b.h,wx:'a'+b.id,wy:0,acao:'aba',aba:b.id}));
   t.controles.forEach(c=>{
     const abaPrinc=tid==='principal'&&c.classe==='TPanel'&&ABAS_PRINC[c.x];
     if(PULA.has(c.classe)&&!abaPrinc) return;
@@ -220,7 +223,7 @@ function janelaHtml(id,tid,t,left,top){
   if(gravando) passos.forEach((p,i)=>{ if(p.tela===tid&&p.controle) numeros.set(p.controle.chave,i+1); });
   const alvos=alvosAbertos[id]=alvosDe(tid,t);
   return `<div class="janela ${principal?'principal':''}" style="left:${left}px;top:${top}px;width:${t.largura+2}px">
-    <div class="titulo"><div class="nome">${principal?'<i></i>':''}${esc(TITULO[id])}</div>
+    <div class="titulo"><div class="nome">${principal?'<i></i>':''}${esc(tituloJanela(id,tid,t))}</div>
       <div class="bts"><span>─</span><span>☐</span><span class="x" onclick="fechar('${id}')">✕</span></div></div>
     ${principal?`<div class="barra-menu">${t.menu.map((m,i)=>`<span onclick="abrirMenu(event,${i})">${esc(m.nome)}</span>`).join('')}</div>`:''}
     <div class="foto" style="width:${t.largura}px;height:${t.altura}px"><img src="data:image/jpeg;base64,${t.img}" width="${t.largura}" height="${t.altura}" alt="">
@@ -230,7 +233,7 @@ function janelaHtml(id,tid,t,left,top){
 }
 function desenhar(){
   const p=cache.principal; let h=janelaHtml('principal','principal',p,0,0),alt=p.altura+53;
-  if(est.fin&&cache[est.fin]) h+=janelaHtml('fin',est.fin,cache[est.fin],20,92);
+  if(est.fin&&cache[est.fin]){ const m=cache[est.fin],x=Math.max(0,Math.min(20,Math.round((1282-m.largura-2)/2))); h+=janelaHtml('fin',est.fin,m,x,92); alt=Math.max(alt,92+m.altura+34); }
   if(est.form&&cache[est.form]){ const f=cache[est.form]; h+=janelaHtml('form',est.form,f,Math.round((1282-f.largura)/2),118); alt=Math.max(alt,118+f.altura+34); }
   const palco=$('#palco'); palco.style.height=alt+'px'; palco.innerHTML=h;
   ajustarEscala();
@@ -244,8 +247,9 @@ addEventListener('resize',()=>{ if(innerWidth!==larguraAntes){ larguraAntes=inne
 
 // ---------- navegação como no sistema ----------
 async function irPara(destino){
-  if(destino.startsWith('fin_')){ await pegar(destino); est.fin=destino; est.form=null; }
-  else { await pegar(destino); est.form=destino; }
+  const t=await pegar(destino);
+  if(!t) return aviso('Essa tela ainda não foi copiada. Peça ao Claude para copiar.');
+  if(destino==='saida_incluir') est.form=destino; else { est.fin=destino; est.form=null; }
   desenhar();
 }
 function telaDe(id){ return id==='principal'?'principal':id==='fin'?est.fin:est.form; }
@@ -256,7 +260,7 @@ function fechar(id){
   desenhar();
 }
 function destinoDoBotao(id,a){
-  if(id==='fin'&&a.nome==='Sair') return 'fechar-fin';
+  if(id==='fin'&&['Sair','Fechar'].includes(a.nome)) return 'fechar-fin';
   if(id==='fin'&&est.fin==='fin_saidas'&&(a.nome==='Incluir'||a.nome==='Alterar')) return 'saida_incluir';
   if(id==='form'&&(a.nome==='Cancelar'||a.nome==='Gravar')) return 'fechar-form';
   return null;
@@ -280,7 +284,7 @@ function tocar(id,i){
   }
   if(!gravando) return aviso('Para ensinar o que fazer neste campo, toque em ● Ensinar nova função.');
   alvoSel={a,tid};
-  $('#dpOnde').textContent=`${TITULO[id]}${id==='fin'?' · '+(ABAS.find(x=>x[0]===est.fin)||[,''])[1]:''}`;
+  $('#dpOnde').textContent=nomeTela(tid);
   $('#dpNome').value=a.nome||''; $('#dpAcao').value=a.acao;
   $('#dpTipo').value='dado'; $('#dpFixo').value=''; $('#dpDado').value=''; $('#dpObs').value='';
   dpAjustar(); dlgPasso.showModal();
@@ -333,7 +337,8 @@ function fecharMenu(){ menuAberto=null; $('#dd').innerHTML=''; document.querySel
 document.addEventListener('click',e=>{ if(!e.target.closest('.dd')&&!e.target.closest('.barra-menu')) fecharMenu(); });
 function escolherMenu(c){
   fecharMenu();
-  const destino=c.join('>')==='Operações>Financeiro>Lançamentos'?'fin_saidas':null;
+  const k=c.join('>'),achada=telas.find(t=>t.menu&&t.menu.join('>')===k);
+  const destino=k==='Operações>Financeiro>Lançamentos'?'fin_saidas':achada?achada.id:null;
   if(gravando) gravar({tela:'principal',acao:'menu',nome:c.join(' › '),menu:c,vai_para:destino||'outra'});
   if(destino) irPara(destino);
   else setTimeout(()=>aviso(`"${c.at(-1)}": essa tela ainda não foi copiada. ${gravando?'O passo foi anotado. ':''}Peça ao Claude para copiar.`),gravando?1600:0);
@@ -351,7 +356,7 @@ function textoPasso(p){
   if(p.tipo==='dado') t+=` → <span class="tag">${esc(p.dado)}</span>`; else if(p.valor) t+=` → "${esc(p.valor)}"`;
   return t;
 }
-const nomeTela=id=>id==='principal'?'Tela principal':id&&id.startsWith('fin_')?'Financeiro · '+(ABAS.find(x=>x[0]===id)||[,''])[1]:id==='saida_incluir'?'SAÍDA - Incluir':'';
+const nomeTela=id=>id==='principal'?'Tela principal':id&&id.startsWith('fin_')?'Financeiro · '+(ABAS.find(x=>x[0]===id)||[,''])[1]:id==='saida_incluir'?'SAÍDA - Incluir':((telas.find(t=>t.id===id)||{}).titulo||id||'');
 let timerAviso=null;
 function aviso(txt,desfazer){
   const a=$('#aviso'); a.innerHTML=`<span>${esc(txt)}</span>${desfazer?'<button onclick="desfazer()">Desfazer</button>':''}`;
@@ -397,6 +402,16 @@ async function salvarFuncao(){
   funcoes=lista; dlgSalvar.close(); gravando=false; editando=null; passos=[]; est.fin=null; est.form=null; barra(); desenhar();
   aviso(`Função "${nome}" salva. Peça ao Claude: "faça a função ${nome}".`);
 }
+// ao editar, abre a tela em que o caminho parou
+async function continuarDe(ps){
+  let destino=null;
+  for(const p of ps){
+    let d=p.vai_para;
+    if(p.menu){ const k=p.menu.join('>'),t=telas.find(x=>x.menu&&x.menu.join('>')===k); d=k==='Operações>Financeiro>Lançamentos'?'fin_saidas':t?t.id:null; }
+    if(d==='fechar-fin'||d==='fechar-form') destino=d==='fechar-fin'?null:destino; else if(d&&d!=='outra') destino=d;
+  }
+  if(destino&&destino!=='saida_incluir') await irPara(destino);
+}
 function verFuncoes(){
   $('#fnLista').innerHTML=funcoes.length?funcoes.map((f,i)=>`<div class="fn"><div><b>${esc(f.nome)}</b><div class="mu">${f.passos.length} passo(s)${f.dados&&f.dados.length?' · pede: '+f.dados.map(esc).join(', '):''}</div></div><button onclick="verFuncao(${i})">Ver</button></div>`).join('')
     :'<p class="mu">Nenhuma função ainda. Toque em ● Ensinar.</p>';
@@ -406,7 +421,7 @@ function verFuncao(i){
   const f=funcoes[i]; dlgFuncoes.close();
   $('#dvNome').textContent=f.nome; $('#dvDesc').textContent=f.descricao||'';
   $('#dvPassos').innerHTML=f.passos.map((p,k)=>`<div class="passo"><div><div>${k+1}. ${textoPasso(p)}</div><div class="o">${esc(nomeTela(p.tela))}${p.obs?' · '+esc(p.obs):''}</div></div></div>`).join('');
-  $('#dvEditar').onclick=()=>{ dlgVer.close(); gravando=true; editando=i; passos=f.passos.map(p=>({...p})); est.fin=null; est.form=null; barra(); desenhar(); aviso('Editando: os passos novos entram no fim. Em "Caminho" você muda a ordem ou apaga.'); };
+  $('#dvEditar').onclick=()=>{ dlgVer.close(); gravando=true; editando=i; passos=f.passos.map(p=>({...p})); est.fin=null; est.form=null; barra(); desenhar(); continuarDe(passos); aviso('Editando: continue de onde parou. Os passos novos entram no fim.'); };
   $('#dvApagar').onclick=async()=>{
     if(!confirm(`Apagar a função "${f.nome}"?`)) return;
     const lista=(await ler('cc_funcoes',[])||[]).filter(x=>x.id!==f.id);
