@@ -404,6 +404,12 @@ body.tv #balao{display:none!important}
 .cc-topo{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 /* modo balão: o painel aberto dentro do balão do celular mostra só a tela de lançar saída */
 #balaoVazio{display:none}
+.sp-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.sp-linha #spTexto{flex:1 1 240px;min-width:0}
+#spArquivo{position:absolute;width:1px;height:1px;opacity:0}.sp-arq{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border:1px solid var(--ac);border-radius:8px;color:var(--ac);font-weight:600;cursor:pointer;margin:0}#spArquivo:focus-visible+*, .sp-arq:hover{text-decoration:underline}
+.sp-faixa{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;background:var(--ac-soft);border-radius:10px;padding:10px;margin:8px 0}.sp-dir{flex:1 1 200px;min-width:0}.sp-dir input{width:100%}
+#spImg{padding:0;border:1px solid var(--ac);border-radius:8px;overflow:hidden;width:72px;height:96px;flex:none;cursor:zoom-in}#spImg img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}#spImg.grande{width:100%;height:auto;cursor:zoom-out}#spImg.grande img{height:auto;object-fit:contain}
+#spResumo{flex:1 1 100%;margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:15px}#spResumo dt{color:var(--mu,#64748b)}#spResumo dd{margin:0;font-weight:600;overflow-wrap:anywhere}#spResumo dd.am{background:#fff3bf;color:#3b2f00;border-radius:4px;padding:0 6px;justify-self:start}.sp-acoes{flex:1 1 100%;display:grid;grid-template-columns:2fr 1fr;gap:8px}.sp-acoes button{min-height:48px}
+#dlgSaida .sp-duvida{background:#fff3bf!important;color:#3b2f00!important;box-shadow:0 0 0 2px #f59e0b!important;border-radius:6px}.sp-cor{background:#fff3bf;color:#3b2f00;padding:0 5px;border-radius:4px}.sp-rep{color:#dc2626}
 body.modo-balao>*:not(main):not(dialog):not(#login):not(#balaoVazio){display:none!important}
 body.modo-balao main>*:not(#msg){display:none!important}
 body.modo-balao #balao{display:none!important}
@@ -919,6 +925,14 @@ body.pro #msg{font-weight:500;font-size:12px}
       </div>
       <span class="robo-badge" id="sdBadge">Robô desligado</span>
     </div>
+    <div class="card" id="spBox">
+      <h3>📷 Lançar pelo print</h3>
+      <p class="robo-meta">No celular, compartilhe o print do WhatsApp com o Gestão Financeira. No computador, copie o print e cole aqui com Ctrl+V. O print é lido no seu aparelho e não fica guardado.</p>
+      <div class="sp-linha"><input type="text" id="spTexto" maxlength="200" placeholder="Ex.: adiantamento salarial Maria 300,00" aria-label="O que foi escrito no grupo" autocomplete="off"><button id="spMontar">Montar pela frase</button>
+      <label class="sp-arq" for="spArquivo">Escolher print</label><input type="file" id="spArquivo" accept="image/*" multiple></div>
+      <div id="spFila" class="sp-linha hide"><span id="spFilaTxt"></span><button class="pri" id="spContinuar">Continuar</button><button id="spDescartar">Descartar</button></div>
+      <div id="spEstado" class="robo-comando-status" role="status"></div>
+    </div>
     <div class="card hide" id="ccBox">
       <div class="robo-card-head"><div><h3>🗂️ Correções de categoria para aprovar</h3>
         <div class="robo-meta">Saídas que já estão no Controle Celular com a categoria errada. Só a categoria muda; o resto fica igual. O que você aprovar, o robô grava no sistema.</div></div></div>
@@ -972,6 +986,13 @@ body.pro #msg{font-weight:500;font-size:12px}
 <dialog id="dlgSaida">
   <div class="sd-topo"><h2 id="sdTitulo">SAÍDA - Incluir</h2><button type="button" class="sd-fechar" onclick="$('#dlgSaida').close()" title="Fechar (o que você digitou fica guardado)" aria-label="Fechar e continuar depois">✕</button></div>
   <div id="sdAvisoForm" class="sd-aviso hide"></div>
+  <div id="spFaixa" class="sp-faixa hide">
+    <button type="button" id="spImg" title="Ver o print maior" aria-label="Ver o print maior"><img alt="Print recebido"></button>
+    <div class="sp-dir"><label for="spFrase">O que foi escrito no grupo</label><input type="text" id="spFrase" maxlength="200" placeholder="Ex.: adiantamento salarial Maria" autocomplete="off">
+    <p id="spNota" class="robo-meta"></p><span id="spConta" class="robo-meta"></span></div>
+    <dl id="spResumo"></dl>
+    <div class="sp-acoes"><button type="button" class="pri" onclick="gravarSaida()">✔ Gravar</button><button type="button" onclick="cancelarSaida()">Não lançar este</button></div>
+  </div>
   <div class="sd-form">
     <div>
       <h4>Documento</h4>
@@ -1354,7 +1375,7 @@ async function loadCloud(silent){
     if(!sb) return;
     const tinhaDados = !!D;
     if(!tinhaDados) msg('☁ Carregando dados...');
-    const { data, error } = await sb.from('app_state').select('key,value');
+    const { data, error } = await sb.from('app_state').select('key,value').neq('key','saidas_modelos');
     if(error){
         registrarBancoRobo(false,'Falha ao acessar os dados. Verifique a internet e o login.');
         if(currentAba === 'robo') renderRobo();
@@ -3357,10 +3378,11 @@ function sdPreencherListas(){
     $('#sfParcela').innerHTML=n; $('#sfParcelas').innerHTML=n;
     return L;
 }
-function abrirSaida(s){
-    const L=sdPreencherListas(),hoje=sdHoje(),rasc=s?null:sdRascunho();
+// novo: saída nova que já vem preenchida (pelo print); não usa nem apaga o rascunho
+function abrirSaida(s,novo){
+    const L=sdPreencherListas(),hoje=sdHoje(),rasc=s||novo?null:sdRascunho();
     sdEdit=s?s.id:null;
-    const v=s||(rasc&&rasc.dados)||{data:hoje,numero:'0',valor:'',tipoPessoa:'F',pessoaCod:'',pessoaNome:'',vendedor:'',categoria:'',parcela:1,parcelas:1,forma:'BOLETO',
+    const v=s||novo||(rasc&&rasc.dados)||{data:hoje,numero:'0',valor:'',tipoPessoa:'F',pessoaCod:'',pessoaNome:'',vendedor:'',categoria:'',parcela:1,parcelas:1,forma:'BOLETO',
         conta:L.contas.includes('SANTANDER MATRIZ')?'SANTANDER MATRIZ':'',historico:'',vencimento:sdMaisDias(hoje,30),numVenc:'',valorVenc:'',paga:false,pagoDia:'',valorPago:'',
         compMes:new Date().getMonth()+1,compAno:new Date().getFullYear(),local:L.locais[0],ratear:false,somenteLojas:false,rateio:[],previsto:false,repetir:false,repetirN:12};
     $('#sfData').value=v.data||''; $('#sfData').dataset.antes=v.data||''; $('#sfNumero').value=v.numero||'0';
@@ -3393,7 +3415,7 @@ function abrirSaida(s){
     $('#sfLocal').disabled=so||$('#sfRatear').checked;
     $('#sfSituacao').innerHTML=s?'Situação no sistema: '+sdSituacaoTag(s):'';
     $('#dlgSaida').showModal();
-    if(!so) setTimeout(()=>$(s?'#sfHistorico':'#sfValor').focus(),50);
+    if(!so&&!novo) setTimeout(()=>$(s?'#sfHistorico':'#sfValor').focus(),50);
 }
 function sdDataMudou(){
     const d=$('#sfData').value,antes=$('#sfData').dataset.antes;
@@ -3482,6 +3504,7 @@ async function gravarSaida(){
     const manual=[s.parcelas>1||s.parcela>1?'parcelado':'',s.repetir?'repetir lançamento':'',s.pessoaNome&&!(s.pessoaCod&&s.pessoaCod!=='0')?'fornecedor sem código':''].filter(Boolean);
     if(manual.length&&!confirm(`O robô ainda não lança saída com ${manual.join(', ')}. Ela vai ficar com erro e terá de ser lançada à mão no Controle Celular.\n\nGravar assim mesmo?`)) return;
     if(avisos.length&&!confirm(`Atenção: ${avisos.join(' e ')}. Ela precisa existir no Controle Celular com o mesmo nome, senão o robô não lança.\n\nGravar assim mesmo?`)) return;
+    if(!sdEdit&&window.spAntes&&!spAntes(s)) return;
     const {data:ses}=sb?await sb.auth.getSession():{data:{}};
     const agora=new Date().toISOString(),por=ses?.session?.user?.email||user.email||'';
     const id=sdEdit;
@@ -3494,7 +3517,9 @@ async function gravarSaida(){
         return lista;
     });
     if(!ok) return;
-    if(!id) sdApagarRascunho();
+    const doPrint=!id&&window.spAberta&&spAberta();
+    if(!id&&!doPrint) sdApagarRascunho();
+    if(doPrint) spGravou();
     $('#dlgSaida').close();
     // a saída gravada sempre aparece: se estiver fora do filtro, o período e a situação se abrem para ela
     const por_=$('#sdPor').value,d=(por_==='data'?s.data:por_==='pago'?s.pagoDia:s.vencimento)||s.vencimento;
@@ -3510,12 +3535,13 @@ async function gravarSaida(){
 const SD_RASC='sd_rascunho';
 function sdRascunho(){ try{ const r=JSON.parse(store.get(SD_RASC)||'null'); return r&&r.dados?r:null; }catch(e){ return null; } }
 function sdGuardarRascunho(){
-    if(sdEdit!==null||!$('#dlgSaida').open||$('#sfGravar').classList.contains('hide')) return;
+    if(sdEdit!==null||!$('#dlgSaida').open||(window.spAberta&&spAberta())||$('#sfGravar').classList.contains('hide')) return;
     store.set(SD_RASC,JSON.stringify({dados:sdLerForm(true),em:(sdRascunho()||{}).em||new Date().toISOString()}));
     sdMarcarBalao();
 }
 function sdApagarRascunho(){ store.set(SD_RASC,''); sdMarcarBalao(); }
 function cancelarSaida(){
+    if(window.spCancelou&&spCancelou()) return;
     if(sdEdit===null&&sdRascunho()&&!confirm('Apagar o que você digitou nesta saída?')) return;
     if(sdEdit===null) sdApagarRascunho();
     $('#dlgSaida').close();
@@ -3633,5 +3659,7 @@ setInterval(()=>{ if(currentAba==='robo' && sb && !document.hidden) carregarRobo
 setInterval(()=>{ if(!sb || document.hidden) return; if(currentAba==='baixas'){ renderBaixas(); carregarBaixas(); } else if(['controle','pix','fin'].includes(currentAba)) carregarBaixas(); },10000);
 setInterval(()=>{ if(sb && !document.hidden && currentAba==='saidas' && !$('dialog[open]')) carregarSaidas(); },10000);
 </script>
+<script src="saida-print.js?v=1"></script>
+<script src="saida-print-tela.js?v=1"></script>
 </body>
 </html>
