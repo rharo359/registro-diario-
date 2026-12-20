@@ -64,9 +64,19 @@
     function mostrarFila() { const n = fila.length; $('#spFila').classList.toggle('hide', !n); $('#spFilaTxt').textContent = n === 1 ? '1 print esperando.' : n + ' prints esperando.'; }
 
     // ----- tela preenchida -----
+    /** Nem todo rateio é entre todas as lojas: usa o número escrito na frase ou as lojas da última saída parecida do painel. */
+    function acertarRateio(g) {
+        if (!g.dados.ratear || tocados.has('local')) return;
+        const todas = sdListas().locais, n = (S.norm(g.dados.historico).match(/\b(\d+) LOJAS\b/) || [])[1], ps = S.palavras(g.dados.historico);
+        const igual = saidas.filter(s => s.ratear && (s.rateio || []).length > 1).map(s => ({ s, c: S.palavras(s.historico).filter(p => ps.includes(p)).length / Math.max(1, ps.length) })).filter(x => x.c >= 0.5).sort((a, b) => b.c - a.c || String(b.s.criado).localeCompare(String(a.s.criado)))[0];
+        let nomes = null;
+        if (+n === todas.length) nomes = todas; else if (+n === todas.length - 1) nomes = todas.filter(l => l !== SD_MATRIZ); else if (!n && igual) nomes = igual.s.rateio.map(r => r.local);
+        sdRateioLojas(nomes || todas); if (!nomes && !g.duvida.includes('local')) g.duvida.push('local');
+    }
     function abrir() {
         const g = S.sugerir(atual.frase, atual.comp, atual.B, listas(), sdHoje()), d = g.dados; tocados = new Set();
         abrirSaida(null, { numero: '0', tipoPessoa: 'F', pessoaCod: '', pessoaNome: '', parcela: 1, parcelas: 1, forma: 'BOLETO', numVenc: '', somenteLojas: false, rateio: [], previsto: false, repetir: false, repetirN: 12, ...d, local: d.local || '' });
+        acertarRateio(g);
         $('#spFaixa').classList.remove('hide'); $('#spFrase').value = atual.frase || '';
         $('#spImg').classList.toggle('hide', !atual.img); if (atual.img) $('#spImg img').src = atual.img; $('#spImg').classList.remove('grande');
         $('#spConta').textContent = fila.length ? `Mais ${fila.length} depois deste` : '';
@@ -81,7 +91,7 @@
     function pintar() { Object.entries(GRUPOS).forEach(([k, ids]) => ids.forEach(i => { const e = $(i); (i === '#sfPaga' ? e.parentNode : e).classList.toggle('sp-duvida', !!atual && atual.duvida.has(k)); })); resumo(); }
     /** O que vai para o Controle Celular, sem precisar rolar a tela. O histórico vai exatamente como aparece aqui. */
     function resumo() {
-        if (!atual) return; const s = sdLerForm(), l = [['Histórico', s.historico, 'historico'], ['Valor', s.valor ? brl(s.valor) : '', 'valor'], ['Data', s.data ? dmyDe(s.data) + (s.paga ? ', paga' : ', não paga') : '', 'data', 'paga'], ['Categoria', s.categoria, 'categoria'], ['Loja', s.ratear ? 'Rateada entre todas' : s.local, 'local'], ['Conta', s.conta, 'conta'], ['Competência', SD_MESES[s.compMes - 1] + ' de ' + s.compAno, 'competencia']];
+        if (!atual) return; const s = sdLerForm(), l = [['Histórico', s.historico, 'historico'], ['Valor', s.valor ? brl(s.valor) : '', 'valor'], ['Data', s.data ? dmyDe(s.data) + (s.paga ? ', paga' : ', não paga') : '', 'data', 'paga'], ['Categoria', s.categoria, 'categoria'], ['Loja', s.ratear ? `Rateada entre ${s.rateio.length} lojas` + (s.rateio.some(r => r.local === SD_MATRIZ) ? '' : ', sem a Matriz') : s.local, 'local'], ['Conta', s.conta, 'conta'], ['Competência', SD_MESES[s.compMes - 1] + ' de ' + s.compAno, 'competencia']];
         if (s.vendedor || atual.duvida.has('vendedor')) l.push(['Vendedor', s.vendedor, 'vendedor']);
         $('#spResumo').innerHTML = l.map(([n, v, ...k]) => `<dt>${n}</dt><dd class="${k.some(x => atual.duvida.has(x)) ? 'am' : ''}">${esc(v || 'falta preencher')}</dd>`).join('');
     }
@@ -95,13 +105,15 @@
         if (livre('competencia')) { $('#sfCompMes').value = String(d.compMes); $('#sfCompAno').value = d.compAno; }
         if (livre('local')) { if ($('#sfRatear').checked !== d.ratear) { $('#sfRatear').checked = d.ratear; sdRatearMudou(); } if (d.local) $('#sfLocal').value = d.local; }
         if ($('#sfRatear').checked) sdRateioIgual();
-        marcar(g);
+        acertarRateio(g); marcar(g);
     }
     function limpar() { atual = null; pintarFora(); $('#spFaixa').classList.add('hide'); $('#spImg img').removeAttribute('src'); }
     const pintarFora = () => document.querySelectorAll('#dlgSaida .sp-duvida').forEach(e => e.classList.remove('sp-duvida'));
 
     // ----- ligações com a tela de saída do painel -----
     window.spAberta = () => !!atual;
+    /** A pessoa tirou ou pôs uma loja no rateio: não mexer mais nisso. */
+    window.spRateio = () => { if (!atual) return; tocados.add('local'); atual.duvida.delete('local'); setTimeout(() => { if (atual) pintar(); }, 0); };
     /** Antes de gravar: confirma se parece repetida e guarda o código do Pix, para reconhecer o mesmo comprovante depois. */
     window.spAntes = s => {
         if (!atual) return true;
