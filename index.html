@@ -998,7 +998,7 @@ body.pro #msg{font-weight:500;font-size:12px}
     <div>
       <h4>Documento</h4>
       <div class="sd-l sd-l3">
-        <div><label for="sfData">Data</label><input type="date" id="sfData" onchange="sdDataMudou()"></div>
+        <div><label for="sfData">Data</label><input type="date" id="sfData" onchange="sdDataMudou();sdMuriloForm()"></div>
         <div><label for="sfNumero">Número</label><input type="text" id="sfNumero" inputmode="numeric" placeholder="0"></div>
         <div><label for="sfValor">Valor Total</label><input type="number" id="sfValor" step="0.01" min="0" placeholder="0,00" oninput="sdValorMudou()"></div>
       </div>
@@ -1016,7 +1016,7 @@ body.pro #msg{font-weight:500;font-size:12px}
         <input type="text" id="sfForma" list="sdListaForma" aria-label="Forma de pagamento" value="BOLETO">
       </div>
       <label for="sfConta">Conta</label><input type="text" id="sfConta" list="sdListaConta" autocomplete="off">
-      <label for="sfHistorico">Histórico</label><input type="text" id="sfHistorico" maxlength="200">
+      <label for="sfHistorico">Histórico</label><input type="text" id="sfHistorico" maxlength="200" onchange="sdMuriloForm()">
       <div class="sd-l sd-lv">
         <div><label for="sfVenc">Vencimento</label><input type="date" id="sfVenc"></div>
         <div><label for="sfNumVenc">Número</label><input type="text" id="sfNumVenc"></div>
@@ -3441,6 +3441,19 @@ function abrirSaida(s,novo){
     $('#dlgSaida').showModal();
     if(!so&&!novo) setTimeout(()=>$(s?'#sfHistorico':'#sfValor').focus(),50);
 }
+// Regra do usuário (20/12/2026): o que for no CARTÃO MURILO vence no dia 30 e não é pago agora (vai junto com a fatura).
+// Lançado até o dia 25: vence dia 30 do mesmo mês; do dia 26 em diante: dia 30 do mês seguinte. Fevereiro: último dia do mês.
+function sdVencMurilo(data,hist){
+    const h=String(hist||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+    if(!/CARTAO\s*MURILO/.test(h)||!/^\d{4}-\d{2}-\d{2}$/.test(data||'')) return '';
+    let a=+data.slice(0,4),m=+data.slice(5,7); if(+data.slice(8,10)>25){ m++; if(m>12){ m=1; a++; } }
+    const d=Math.min(30,new Date(a,m,0).getDate());
+    return a+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+}
+function sdMuriloForm(){
+    const v=sdVencMurilo($('#sfData').value,$('#sfHistorico').value); if(!v) return;
+    $('#sfVenc').value=v; if($('#sfPaga').checked){ $('#sfPaga').checked=false; sdPagaMudou(); }
+}
 function sdDataMudou(){
     const d=$('#sfData').value,antes=$('#sfData').dataset.antes;
     if(!d) return;
@@ -3535,6 +3548,11 @@ async function gravarSaida(){
     if(s.paga&&!(s.valorPago>0)) return erro('#sfValorPago','Informe o valor pago.');
     if(s.ratear){
         s.local='';
+    }
+    const vm=sdVencMurilo(s.data,s.historico);
+    if(vm&&(s.vencimento!==vm||s.paga)){
+        if(!confirm(`Cartão Murilo: vence junto com a fatura, no dia ${dmyDe(vm)}, e fica sem pagamento.\n\nGravar assim?`)) return;
+        Object.assign(s,{vencimento:vm,paga:false,pagoDia:'',valorPago:0}); $('#sfVenc').value=vm; $('#sfPaga').checked=false; sdPagaMudou();
     }
     if(s.vencimento<s.data&&!confirm(`O vencimento (${dmyDe(s.vencimento)}) é antes da data do documento (${dmyDe(s.data)}). Confira o ano.\n\nGravar assim mesmo?`)){ $('#sfVenc').focus(); return; }
     const avisos=[];
