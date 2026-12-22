@@ -403,6 +403,57 @@ dialog#dlgSaida{width:min(1000px,97vw);max-height:96vh}
 #sdDiasResumo{margin-top:8px}
 .sd-data-ok{color:var(--ok);margin-left:6px;font-weight:700}
 @media(max-width:760px){#sdDiasBox .robo-card-head{flex-wrap:wrap}.sd-dias{gap:4px}.sd-dia{min-height:48px;font-size:14px}}
+/* Contas da semana (sábado a sexta) */
+.sm-topo{align-items:center;gap:10px;flex-wrap:wrap}
+.sm-nav b{min-width:230px}
+.sm-dia{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--bd);font-size:14px}
+.sm-dia span{font-size:12px;color:var(--mu)}
+.sm-item{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;margin:6px 0;background:var(--card)}
+.sm-item.on{border-color:var(--ac);box-shadow:inset 4px 0 0 var(--ac)}
+.sm-item.talvez{background:var(--wab);border-color:var(--wa)}
+.sm-item.talvez.on{box-shadow:inset 4px 0 0 var(--wa)}
+.sm-marca{width:22px!important;height:22px;margin:8px 0 0!important;flex:none;accent-color:var(--ac);cursor:pointer}
+.sm-corpo{flex:1;min-width:0}
+.sm-corpo input.sm-hist{width:100%;margin:0;font-weight:600}
+.sm-info{font-size:12.5px;color:var(--mu);margin-top:5px}
+.sm-motivo{font-size:12.5px;margin-top:2px;color:var(--tx)}
+.sm-item.talvez .sm-motivo{color:var(--wa);font-weight:600}
+.sm-campos{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:8px}
+.sm-campos label{display:flex;flex-direction:column;font-size:11.5px;color:var(--mu);gap:2px;margin:0;font-weight:600}
+.sm-campos input{width:150px!important;margin:0!important}
+.sm-mini{padding:7px 10px;font-size:12.5px}
+.sm-vazio{margin:14px 0}
+.sm-grupo{margin-top:12px;border:1px solid var(--bd);border-radius:12px;padding:6px 12px}
+.sm-grupo summary{cursor:pointer;font-weight:600;padding:6px 0}
+.sm-ja{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px}
+.sm-ja:last-child{border-bottom:0}
+.sm-ja small{color:var(--mu)}
+.sm-minhas{margin-top:8px}
+.sm-pend{margin-top:10px}
+.sm-acao{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.sm-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.sm-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 2px 3px 11px;border-radius:999px;background:var(--ac-soft);font-size:13px}
+.sm-chip small{color:var(--mu)}
+.sm-chip button{border:0;background:transparent;padding:0 9px;font-size:17px;line-height:1;color:var(--ba);min-height:30px;box-shadow:none}
+.sm-regra-nova{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sm-regra-nova select{width:auto!important;min-width:0}
+.sm-regra-nova input{flex:1;min-width:150px;width:auto!important;margin:0!important}
+.sm-rel-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.sm-rel-acoes select{width:auto!important;max-width:100%;flex:1 1 220px}
+.sm-check{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.sm-check input{width:18px;height:18px;margin:0}
+.sm-img{display:block;width:100%;max-width:560px;border-radius:12px;margin-top:6px;box-shadow:var(--shadow)}
+table.sm-rel{width:100%;border-collapse:collapse;font-size:13px}
+table.sm-rel td{padding:5px 8px;border-bottom:1px solid var(--bd)}
+table.sm-rel td.num{text-align:right;white-space:nowrap}
+table.sm-rel tr.dia td{font-weight:700;background:var(--ac-soft)}
+table.sm-rel tr.cat td{font-weight:600}
+table.sm-rel tr.cat small{font-weight:400;color:var(--mu)}
+table.sm-rel tr.it td:first-child{padding-left:24px;color:var(--mu)}
+.sm-op{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;font-size:14px;cursor:pointer}
+.sm-op input[type=radio]{width:18px;height:18px;margin:0}
+.sm-op input[type=text]{width:190px!important;margin:0!important}
+@media(max-width:760px){.sm-nav b{min-width:0;font-size:13px}.sm-campos input{width:132px!important}.sm-ja{flex-direction:column;gap:2px}.sm-item{padding:9px 10px}}
 .sd-rateio .sd-tirar{min-width:36px;min-height:34px;padding:2px 8px;margin:0;color:#c0392b;font-weight:700}.sd-rateio-acoes{display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px}.sd-rateio-acoes button{padding:4px 10px;font-size:12.5px}
 .sd-copiar{margin-bottom:8px;padding:7px 10px}
 .sd-por{font-size:12.5px;color:var(--mu)}
@@ -655,6 +706,7 @@ body.pro #msg{font-weight:500;font-size:12px}
   <button id="navRobo" onclick="mudarAba('robo')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M8 12h.01M16 12h.01M8 16h8"/></svg><span class="emo mob">🤖 </span><span class="lg">Previsão do Robô</span><span class="sh">Robô</span></button>
   <button id="navBaixas" onclick="mudarAba('baixas')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M8 12l3 3 5-6"/></svg><span class="emo mob">✅ </span><span class="lg">Baixas do Robô</span><span class="sh">Baixas</span></button>
   <button id="navSaidas" onclick="mudarAba('saidas')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg><span class="emo mob">📤 </span><span class="lg">Saídas</span><span class="sh">Saídas</span></button>
+  <button id="navSemana" onclick="mudarAba('semana')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14.5h9"/></svg><span class="emo mob">🗓️ </span><span class="lg">Contas da semana</span><span class="sh">Semana</span></button>
 </nav>
 
 <main>
@@ -1015,6 +1067,63 @@ body.pro #msg{font-weight:500;font-size:12px}
       <div class="wrap" id="sdRelatorio"></div>
     </div>
   </div>
+  <div id="abaSemana" class="hide">
+    <div class="robo-head">
+      <div>
+        <div class="robo-eyebrow">Financeiro · Contas da semana</div>
+        <h2><span class="emo">🗓️ </span>Contas da semana</h2>
+        <p class="didat">Semana de sábado a sexta. Aqui aparecem as contas que o mês passado teve nesses mesmos dias e que ainda não estão nesta semana. Você confere, marca e manda lançar. No fim, o relatório da semana sai em imagem para mandar ao chefe.</p>
+      </div>
+      <span class="robo-badge" id="smBadge">Robô desligado</span>
+    </div>
+    <div class="card">
+      <div class="robo-card-head sm-topo">
+        <div class="sd-dias-nav sm-nav"><button type="button" onclick="smMudarSemana(-7)" aria-label="Semana anterior" title="Semana anterior">‹</button><b id="smTitulo"></b><button type="button" onclick="smMudarSemana(7)" aria-label="Semana seguinte" title="Semana seguinte">›</button></div>
+        <button type="button" id="smHoje" class="hide" onclick="smMudarSemana(0)">Voltar para a próxima semana</button>
+      </div>
+      <p class="robo-meta" id="smRef"></p>
+      <div class="bx-comando"><button class="pri" id="smBuscar" style="flex:0 1 320px" onclick="smBuscar()">🔄 Buscar contas no sistema</button></div>
+      <div class="robo-comando-status" id="smEstado" role="status"></div>
+    </div>
+    <div class="card">
+      <h3>Contas do mês passado que faltam nesta semana</h3>
+      <p class="robo-meta" id="smListaResumo"></p>
+      <div id="smLista"></div>
+      <div class="sm-acao">
+        <button class="pri" id="smLancar" onclick="smLancar()" disabled>📤 Lançar as marcadas</button>
+        <span class="robo-meta" id="smLancarTxt"></span>
+      </div>
+      <div class="robo-comando-status" id="smLancarMsg" role="status"></div>
+    </div>
+    <div class="card">
+      <h3>Contas que não são fixas</h3>
+      <p class="robo-meta">Contas com estas palavras, categorias ou contas não entram na lista de cima: ficam no grupo "Não são fixas". Toque no × para tirar uma regra.</p>
+      <div id="smRegras" class="sm-chips"></div>
+      <div class="sm-regra-nova">
+        <select id="smRegraTipoNova" aria-label="Tipo da regra"><option value="palavra">Palavra no histórico</option><option value="categoria">Categoria</option><option value="conta">Conta</option></select>
+        <input type="text" id="smRegraValorNova" maxlength="60" placeholder="Ex.: FRETE" aria-label="Palavra, categoria ou conta" autocomplete="off" onkeydown="if(event.key==='Enter')smRegraAdicionar()">
+        <button type="button" onclick="smRegraAdicionar()">Adicionar</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Relatório da semana</h3>
+      <p class="robo-meta" id="smRelResumo"></p>
+      <div class="sm-rel-acoes">
+        <label class="sm-check"><input type="checkbox" id="smSoCat"> Só os totais das categorias</label>
+        <button class="pri" id="smGerar" onclick="smGerarImagem()" disabled>🖼️ Gerar imagem</button>
+      </div>
+      <div class="sm-rel-acoes">
+        <select id="smDetCat" aria-label="Categoria para detalhar"></select>
+        <button id="smDetalhar" onclick="smGerarDetalhe()" disabled>🖼️ Detalhar a categoria</button>
+      </div>
+      <div id="smImgBox" class="hide">
+        <div class="sm-rel-acoes"><a id="smBaixar" class="linkbtn" href="#" download>⬇️ Baixar</a><button id="smCopiar" onclick="smCopiar()">📋 Copiar</button><button id="smCompartilhar" onclick="smCompartilhar()">📲 Compartilhar</button></div>
+        <p class="robo-meta" id="smImgNota"></p>
+        <img id="smImg" alt="Imagem do relatório" class="sm-img">
+      </div>
+      <details class="sm-grupo"><summary>Ver as contas da semana</summary><div class="wrap" id="smRelTabela"></div></details>
+    </div>
+  </div>
 </main>
 
 <button type="button" id="balao" class="hide" aria-label="Lançar saída" title="Lançar saída (arraste para mudar de lugar)">📤<span class="balao-ponto" aria-hidden="true"></span></button>
@@ -1088,6 +1197,15 @@ body.pro #msg{font-weight:500;font-size:12px}
     </div>
   </div>
   <datalist id="sdListaCat"></datalist><datalist id="sdListaConta"></datalist><datalist id="sdListaForma"></datalist><datalist id="sdListaVend"></datalist><datalist id="sdListaForn"></datalist>
+</dialog>
+<dialog id="dlgSmRegra">
+  <h2>Não é conta fixa</h2>
+  <p class="robo-meta" id="smRegraConta"></p>
+  <p class="robo-meta">Daqui para frente, contas assim não entram na lista das que faltam (ficam em "Não são fixas").</p>
+  <label class="sm-op"><input type="radio" name="smRegraTipo" value="palavra" checked> Toda conta com a palavra <input type="text" id="smRegraPalavra" maxlength="60" aria-label="Palavra" onfocus="document.querySelector('input[name=smRegraTipo][value=palavra]').checked=true"> no histórico</label>
+  <label class="sm-op"><input type="radio" name="smRegraTipo" value="categoria"> Toda conta da categoria <b id="smRegraCat"></b></label>
+  <label class="sm-op"><input type="radio" name="smRegraTipo" value="exata"> Só as contas com este mesmo nome</label>
+  <div style="text-align:right;margin-top:12px"><button onclick="$('#dlgSmRegra').close()">Cancelar</button> <button class="pri" onclick="smRegraSalvar()">Salvar</button></div>
 </dialog>
 <dialog id="dlgSdPagar">
   <h2>Pagamento</h2>
@@ -1344,11 +1462,11 @@ const lojasNomes = ['Castanhal','Paragominas','Bragança','Icoaraci','Abaetetuba
 
 function mudarAba(aba) {
     currentAba = aba;
-    ['Controle','Visao','Fluxo','Pix','Fin','Robo','Baixas','Saidas'].forEach(a => {
+    ['Controle','Visao','Fluxo','Pix','Fin','Robo','Baixas','Saidas','Semana'].forEach(a => {
         $('#nav'+a).classList.toggle('active', aba===a.toLowerCase());
         $('#aba'+a).classList.toggle('hide', aba!==a.toLowerCase());
     });
-    $('#drop').classList.toggle('hide', aba==='robo' || aba==='baixas' || aba==='saidas' || !!D);
+    $('#drop').classList.toggle('hide', aba==='robo' || aba==='baixas' || aba==='saidas' || aba==='semana' || !!D);
     if(aba==='controle') renderControle();
     if(aba==='visao') renderVisao();
     if(aba==='fluxo') renderFluxo();
@@ -1357,10 +1475,11 @@ function mudarAba(aba) {
     if(aba==='robo'){ renderRobo(); carregarRobo(); }
     if(aba==='baixas'){ renderBaixas(); carregarBaixas(); }
     if(aba==='saidas'){ renderSaidas(); carregarSaidas(); }
+    if(aba==='semana'){ renderSemana(); carregarSemana(true); }
     avisoPeriodo(aba);
 }
 function avisoPeriodo(aba){
-    if(!D || aba==='pix' || aba==='fin' || aba==='robo' || aba==='baixas' || aba==='saidas') return;
+    if(!D || aba==='pix' || aba==='fin' || aba==='robo' || aba==='baixas' || aba==='saidas' || aba==='semana') return;
     const dias=diasNosDados(D.tabs);
     const ok=!dias.length || dias.some(d=>noPeriodo(d));
     const t=$('#msg').textContent;
@@ -1389,7 +1508,7 @@ const STATE = {
     dif_ocultas:     { get: () => difOcultas,      set: v => { difOcultas = v; } },
     metas_financeiras: { get: () => metasFin,      set: v => { metasFin = v; } },
     alertas_deposito: { get: () => alertasDeposito, set: v => { alertasDeposito = v; } },
-    saidas:          { get: () => saidas,          set: v => { saidas = Array.isArray(v) ? v : []; if(currentAba==='saidas') renderSaidas(); } }
+    saidas:          { get: () => saidas,          set: v => { saidas = Array.isArray(v) ? v : []; if(currentAba==='saidas') renderSaidas(); if(currentAba==='semana') renderSemana(); } }
 };
 const isEmpty = v => Array.isArray(v) ? !v.length : !Object.keys(v || {}).length;
 
@@ -3651,7 +3770,7 @@ async function gravarSaida(){
             const i=lista.findIndex(x=>x.id===id);
             if(i<0){ alert('Esta saída foi excluída em outro aparelho.'); return lista; }
             lista[i]={...lista[i],...s,decisao:null,baixaDe:null,alterado:agora,alteradoPor:por};
-        } else lista.push({id:'sd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...s,criado:agora,por});
+        } else lista.push({id:'sd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...s,...(window.sdExtraNova||{}),criado:agora,por});
         return lista;
     });
     if(!ok) return;
@@ -3910,8 +4029,10 @@ setInterval(refrescar, 300000);
 setInterval(()=>{ if(currentAba==='robo' && sb && !document.hidden) carregarRobo(); },20000);
 setInterval(()=>{ if(!sb || document.hidden) return; if(currentAba==='baixas'){ renderBaixas(); carregarBaixas(); } else if(['controle','pix','fin'].includes(currentAba)) carregarBaixas(); },10000);
 setInterval(()=>{ if(sb && !document.hidden && currentAba==='saidas' && !$('dialog[open]')) carregarSaidas(); },10000);
+setInterval(()=>{ if(sb && !document.hidden && currentAba==='semana' && !$('dialog[open]')) carregarSemana(); },10000);
 </script>
 <script src="saida-print.js?v=1"></script>
 <script src="saida-print-tela.js?v=1"></script>
+<script src="contas-semana.js?v=1"></script>
 </body>
 </html>
