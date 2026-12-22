@@ -374,6 +374,19 @@ dialog#dlgSaida{width:min(1000px,97vw);max-height:96vh}
 .sd-comp{display:grid;grid-template-columns:1fr auto 90px;gap:8px;align-items:center}.sd-comp span{margin-bottom:8px}
 .sd-rateio{border:1px solid var(--bd);border-radius:8px;min-height:110px;max-height:300px;overflow:auto;background:var(--bg);margin-bottom:6px}
 .sd-rateio table{width:100%}.sd-rateio select{min-width:135px}.sd-rateio td,.sd-rateio th{padding:4px 6px}.sd-rateio input,.sd-rateio select{margin:0!important;padding:4px 6px}
+/* lista de escolha (Categoria, Conta, Forma, Vendedor, Fornecedor): abre ao tocar, também no celular */
+.sd-escolha{position:relative;margin-bottom:8px;min-width:0}
+.sd-form .sd-escolha input{margin-bottom:0!important;padding-right:40px}
+.sd-escolha-btn{position:absolute;right:3px;top:3px;bottom:3px;width:34px;padding:0!important;border:0!important;background:transparent!important;color:var(--mu);font-size:15px;line-height:1;cursor:pointer;border-radius:7px}
+.sd-escolha-btn:hover,.sd-escolha-btn:focus-visible{background:var(--ac-soft)!important;color:var(--ac)}
+.sd-escolha input:disabled~.sd-escolha-btn{display:none}
+.sd-opcoes{position:absolute;left:0;right:0;top:calc(100% + 4px);min-width:220px;z-index:40;max-height:340px;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.18);padding:4px}
+.sd-op{padding:9px 12px;border-radius:7px;cursor:pointer;font-size:14px;line-height:1.3;color:var(--tx)}
+.sd-op:hover,.sd-op.marcado{background:var(--ac-soft);color:var(--ac)}
+.sd-op.atual{font-weight:700}.sd-op.atual::after{content:" ✓";color:var(--ac)}
+.sd-op-mae{position:sticky;top:-4px;z-index:1;background:var(--card);padding:9px 12px 4px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mu)}
+.sd-op-vazio{padding:10px 12px;color:var(--mu);font-size:13px}
+@media(pointer:coarse){.sd-op{padding:12px;font-size:15px}.sd-escolha-btn{width:42px;font-size:17px}.sd-form .sd-escolha input{padding-right:46px}}
 .sd-rateio .sd-tirar{min-width:36px;min-height:34px;padding:2px 8px;margin:0;color:#c0392b;font-weight:700}.sd-rateio-acoes{display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px}.sd-rateio-acoes button{padding:4px 10px;font-size:12.5px}
 .sd-copiar{margin-bottom:8px;padding:7px 10px}
 .sd-por{font-size:12.5px;color:var(--mu)}
@@ -3604,6 +3617,120 @@ function cancelarSaida(){
     $('#dlgSaida').close();
 }
 ['input','change'].forEach(ev=>$('#dlgSaida').addEventListener(ev,()=>setTimeout(sdGuardarRascunho,0)));
+
+// ----- lista de escolha: Categoria, Conta, Forma, Vendedor e Fornecedor -----
+// A lista do navegador (<datalist>) não abre ao tocar no celular nem no app. Esta abre ao tocar no campo
+// ou no ▾, filtra pelo que for digitado (sem ligar para acento) e agrupa as categorias pela categoria mãe.
+const sdSemAcento=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+let sdEsc=null; // lista aberta agora: {inp, box, itens, marcado}
+function sdEscolhaOpcoes(inp){
+    if(inp.dataset.lista==='sdListaCat'){
+        const cat=sdListas().cat;
+        return Object.keys(cat).map(v=>({v,mae:cat[v]||''}))
+            .sort((a,b)=>(a.mae||'~').localeCompare(b.mae||'~','pt-BR')||a.v.localeCompare(b.v,'pt-BR'));
+    }
+    const dl=document.getElementById(inp.dataset.lista);
+    return dl?[...dl.options].map(o=>({v:o.value})).filter(o=>o.v):[];
+}
+// tudo: aberta pelo toque ou pelo ▾ (com um nome já escolhido, mostra a lista inteira e marca o atual)
+function sdEscolhaAbrir(inp,tudo){
+    const todos=sdEscolhaOpcoes(inp),q=sdSemAcento(inp.value);
+    if(!todos.length){ sdEscolhaFechar(); return; }
+    const exato=todos.find(o=>sdSemAcento(o.v)===q);
+    const palavras=tudo&&exato?[]:q.split(' ').filter(Boolean);
+    const itens=todos.filter(o=>{ const t=sdSemAcento(o.v+' '+(o.mae||'')); return palavras.every(p=>t.includes(p)); });
+    let ul=$('#sdOpcoes');
+    if(!ul){
+        ul=document.createElement('div'); ul.id='sdOpcoes'; ul.className='sd-opcoes'; ul.setAttribute('role','listbox');
+        ul.addEventListener('mousedown',e=>e.preventDefault()); // não tira o foco do campo
+        ul.addEventListener('click',e=>{ const o=e.target.closest('[data-i]'); if(o) sdEscolhaUsar(+o.dataset.i); });
+    }
+    const box=inp.parentElement;
+    if(sdEsc&&sdEsc.inp!==inp) sdEsc.inp.setAttribute('aria-expanded','false');
+    if(ul.parentElement!==box) box.append(ul);
+    let mae=null,h='';
+    itens.forEach((o,i)=>{
+        if(o.mae!==undefined&&o.mae!==mae){ mae=o.mae; h+=`<div class="sd-op-mae">${esc(mae||'Sem categoria mãe')}</div>`; }
+        h+=`<div class="sd-op${exato&&o.v===exato.v?' atual':''}" role="option" id="sdOp${i}" data-i="${i}">${esc(o.v)}</div>`;
+    });
+    ul.innerHTML=h||`<div class="sd-op-vazio">Nada com “${esc(inp.value.trim())}”. Apague o que digitou para ver a lista inteira.</div>`;
+    ul.scrollTop=0;
+    sdEsc={inp,box,itens,marcado:-1};
+    inp.setAttribute('aria-expanded','true'); inp.setAttribute('aria-controls','sdOpcoes');
+    sdEscolhaMedir();
+    const atual=exato?itens.findIndex(o=>o.v===exato.v):-1;
+    if(atual>=0) sdEscolhaMarcar(atual,true); else if(palavras.length&&itens.length) sdEscolhaMarcar(0);
+}
+// cabe na parte visível da tela (com o teclado do celular aberto) e não passa da borda direita da janela
+function sdEscolhaMedir(){
+    const ul=$('#sdOpcoes'); if(!ul||!sdEsc) return;
+    const vv=window.visualViewport,baixo=vv?vv.offsetTop+vv.height:innerHeight;
+    let r=sdEsc.box.getBoundingClientRect();
+    if(baixo-r.bottom<180){ sdEsc.box.scrollIntoView({block:'start'}); r=sdEsc.box.getBoundingClientRect(); }
+    ul.style.maxHeight=Math.max(140,Math.min(340,baixo-r.bottom-14))+'px';
+    ul.style.left=''; ul.style.right='';
+    if(ul.getBoundingClientRect().right>$('#dlgSaida').getBoundingClientRect().right-8){ ul.style.left='auto'; ul.style.right='0'; }
+}
+function sdEscolhaMarcar(i,centro){
+    const ul=$('#sdOpcoes'); if(!ul||!sdEsc||!sdEsc.itens.length) return;
+    const n=sdEsc.itens.length; i=(i+n)%n;
+    const ant=ul.querySelector('.marcado'); if(ant){ ant.classList.remove('marcado'); ant.removeAttribute('aria-selected'); }
+    const el=ul.querySelector(`[data-i="${i}"]`); sdEsc.marcado=i; if(!el) return;
+    el.classList.add('marcado'); el.setAttribute('aria-selected','true'); sdEsc.inp.setAttribute('aria-activedescendant',el.id);
+    if(centro) ul.scrollTop=el.offsetTop-(ul.clientHeight-el.offsetHeight)/2;
+    else if(el.offsetTop-30<ul.scrollTop) ul.scrollTop=el.offsetTop-30; // 30: título da categoria mãe, grudado no alto
+    else if(el.offsetTop+el.offsetHeight>ul.scrollTop+ul.clientHeight) ul.scrollTop=el.offsetTop+el.offsetHeight-ul.clientHeight;
+}
+function sdEscolhaUsar(i){
+    const o=sdEsc&&sdEsc.itens[i]; if(!o) return;
+    const inp=sdEsc.inp; sdEscolhaFechar();
+    inp.value=o.v;
+    inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true}));
+    if(matchMedia('(pointer:coarse)').matches) inp.blur(); else inp.focus(); // no celular, fecha o teclado
+}
+function sdEscolhaFechar(){
+    const ul=$('#sdOpcoes'); if(ul) ul.remove();
+    if(sdEsc){ sdEsc.inp.setAttribute('aria-expanded','false'); sdEsc.inp.removeAttribute('aria-activedescendant'); }
+    sdEsc=null;
+}
+function sdEscolhaTecla(e){
+    const inp=e.currentTarget,aberta=sdEsc&&sdEsc.inp===inp;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault(); const desce=e.key==='ArrowDown';
+        if(!aberta){ sdEscolhaAbrir(inp,true); return; }
+        sdEscolhaMarcar(sdEsc.marcado<0?(desce?0:sdEsc.itens.length-1):sdEsc.marcado+(desce?1:-1));
+    }else if(e.key==='Enter'&&aberta){ e.preventDefault(); if(sdEsc.marcado>=0) sdEscolhaUsar(sdEsc.marcado); else sdEscolhaFechar(); }
+    else if(e.key==='Escape'&&aberta){ e.preventDefault(); e.stopPropagation(); sdEscolhaFechar(); }
+    else if(e.key==='Tab'&&aberta) sdEscolhaFechar();
+}
+// escreveu sem acento ou em minúsculas: troca pelo nome exato da lista (o robô digita esse nome no sistema)
+function sdEscolhaAjustar(inp){
+    const q=sdSemAcento(inp.value); if(!q) return;
+    const o=sdEscolhaOpcoes(inp).find(o=>sdSemAcento(o.v)===q);
+    if(o&&o.v!==inp.value){ inp.value=o.v; inp.dispatchEvent(new Event('input',{bubbles:true})); }
+}
+function sdEscolhaPreparar(){
+    document.querySelectorAll('#dlgSaida input[list^="sdLista"]').forEach(inp=>{
+        inp.dataset.lista=inp.getAttribute('list'); inp.removeAttribute('list');
+        inp.setAttribute('role','combobox'); inp.setAttribute('aria-autocomplete','list'); inp.setAttribute('aria-expanded','false');
+        inp.setAttribute('autocomplete','off');
+        const box=document.createElement('div'),b=document.createElement('button');
+        box.className='sd-escolha'; inp.before(box); box.append(inp,b);
+        b.type='button'; b.className='sd-escolha-btn'; b.tabIndex=-1; b.textContent='▾';
+        b.title='Mostrar a lista'; b.setAttribute('aria-label','Mostrar a lista');
+        b.addEventListener('mousedown',e=>e.preventDefault());
+        b.addEventListener('click',()=>{ if(inp.disabled) return; if(sdEsc&&sdEsc.inp===inp) sdEscolhaFechar(); else sdEscolhaAbrir(inp,true); });
+        inp.addEventListener('click',()=>{ if(!inp.disabled&&!(sdEsc&&sdEsc.inp===inp)) sdEscolhaAbrir(inp,true); });
+        inp.addEventListener('input',e=>{ if(e.isTrusted&&!inp.disabled) sdEscolhaAbrir(inp,false); });
+        inp.addEventListener('keydown',sdEscolhaTecla);
+        inp.addEventListener('blur',()=>setTimeout(()=>{ if(sdEsc&&sdEsc.inp===inp&&document.activeElement!==inp) sdEscolhaFechar(); },200));
+        inp.addEventListener('change',()=>sdEscolhaAjustar(inp));
+    });
+    document.addEventListener('pointerdown',e=>{ if(sdEsc&&!sdEsc.box.contains(e.target)) sdEscolhaFechar(); },true);
+    $('#dlgSaida').addEventListener('close',sdEscolhaFechar);
+    if(window.visualViewport) visualViewport.addEventListener('resize',()=>{ if(sdEsc) sdEscolhaMedir(); });
+}
+sdEscolhaPreparar();
 
 // ----- balão: botão flutuante que abre "Lançar saída" de qualquer tela -----
 const balaoLigado=()=>store.get('gf_balao')==='1';
