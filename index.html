@@ -387,6 +387,22 @@ dialog#dlgSaida{width:min(1000px,97vw);max-height:96vh}
 .sd-op-mae{position:sticky;top:-4px;z-index:1;background:var(--card);padding:9px 12px 4px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mu)}
 .sd-op-vazio{padding:10px 12px;color:var(--mu);font-size:13px}
 @media(pointer:coarse){.sd-op{padding:12px;font-size:15px}.sd-escolha-btn{width:42px;font-size:17px}.sd-form .sd-escolha input{padding-right:46px}}
+/* Dias lançados: calendário do mês; dia marcado fica verde */
+.sd-dias-nav{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.sd-dias-nav b{min-width:132px;text-align:center;font-size:14px}
+.sd-dias-nav button{padding:4px 12px;font-size:18px;line-height:1}
+.sd-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:560px}
+.sd-dias .sem{font-size:11px;font-weight:700;color:var(--mu);text-align:center;padding:2px 0}
+.sd-dia{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;min-width:0;padding:4px 2px!important;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font-size:15px;font-weight:600;line-height:1.1;cursor:pointer}
+.sd-dia small{font-size:10.5px;font-weight:500;color:var(--mu);white-space:nowrap;overflow:hidden;max-width:100%}
+.sd-dia:hover:not(:disabled){border-color:var(--ac)}
+.sd-dia.ok{background:var(--okb);border-color:var(--ok);color:var(--ok)}.sd-dia.ok small{color:var(--ok)}
+.sd-dia.hoje{box-shadow:inset 0 0 0 2px var(--ac)}
+.sd-dia:disabled{opacity:.35;cursor:default}
+.sd-dia.vazio{visibility:hidden}
+#sdDiasResumo{margin-top:8px}
+.sd-data-ok{color:var(--ok);margin-left:6px;font-weight:700}
+@media(max-width:760px){#sdDiasBox .robo-card-head{flex-wrap:wrap}.sd-dias{gap:4px}.sd-dia{min-height:48px;font-size:14px}}
 .sd-rateio .sd-tirar{min-width:36px;min-height:34px;padding:2px 8px;margin:0;color:#c0392b;font-weight:700}.sd-rateio-acoes{display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px}.sd-rateio-acoes button{padding:4px 10px;font-size:12.5px}
 .sd-copiar{margin-bottom:8px;padding:7px 10px}
 .sd-por{font-size:12.5px;color:var(--mu)}
@@ -946,6 +962,14 @@ body.pro #msg{font-weight:500;font-size:12px}
       <div id="spFila" class="sp-linha hide"><span id="spFilaTxt"></span><button class="pri" id="spContinuar">Continuar</button><button id="spDescartar">Descartar</button></div>
       <div id="spEstado" class="robo-comando-status" role="status"></div>
     </div>
+    <div class="card" id="sdDiasBox">
+      <div class="robo-card-head"><div><h3>📅 Dias lançados</h3>
+        <div class="robo-meta">Toque no dia para marcar que você já lançou as saídas dele. A marca fica mesmo que depois entre mais alguma conta nesse dia.</div></div>
+        <div class="sd-dias-nav"><button type="button" onclick="sdDiasMes(-1)" aria-label="Mês anterior">‹</button><b id="sdDiasTitulo"></b><button type="button" onclick="sdDiasMes(1)" aria-label="Próximo mês">›</button></div>
+      </div>
+      <div class="sd-dias" id="sdDias"></div>
+      <div class="robo-meta" id="sdDiasResumo"></div>
+    </div>
     <div class="card hide" id="ccBox">
       <div class="robo-card-head"><div><h3>🗂️ Correções de categoria para aprovar</h3>
         <div class="robo-meta">Saídas que já estão no Controle Celular com a categoria errada. Só a categoria muda; o resto fica igual. O que você aprovar, o robô grava no sistema.</div></div></div>
@@ -1011,7 +1035,7 @@ body.pro #msg{font-weight:500;font-size:12px}
     <div>
       <h4>Documento</h4>
       <div class="sd-l sd-l3">
-        <div><label for="sfData">Data</label><input type="date" id="sfData" onchange="sdDataMudou();sdMuriloForm()"></div>
+        <div><label for="sfData">Data<span id="sfDiaOk" class="sd-data-ok hide" title="Você já marcou este dia em Dias lançados">✓ dia já lançado</span></label><input type="date" id="sfData" onchange="sdDataMudou();sdMuriloForm()"></div>
         <div><label for="sfNumero">Número</label><input type="text" id="sfNumero" inputmode="numeric" placeholder="0"></div>
         <div><label for="sfValor">Valor Total</label><input type="number" id="sfValor" step="0.01" min="0" placeholder="0,00" oninput="sdValorMudou()"></div>
       </div>
@@ -3299,7 +3323,50 @@ function renderSaidas(){
     $('#sdStatus').classList.toggle('vazio',!st.texto);
     renderDuvidas();
     renderCorrecoes();
+    renderDias();
 }
+// ----- Dias lançados (pedido do usuário, 22/12/2026): ele marca os dias cujas saídas já lançou -----
+// Fica em saidas_dias: {"AAAA-MM-DD": {em, auto?, n?}}. A marca não some se depois entrar outra conta nesse dia.
+let sdDiasRef=null; // mês aberto no calendário (AAAA-MM)
+const SD_SEMANA=['D','S','T','Q','Q','S','S'];
+function sdDiasMes(d){
+    const [a,m]=(sdDiasRef||sdHoje().slice(0,7)).split('-').map(Number),x=new Date(a,m-1+d,1);
+    sdDiasRef=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}`; renderDias();
+}
+function renderDias(){
+    if(!$('#sdDias')) return;
+    const hoje=sdHoje(); if(!sdDiasRef) sdDiasRef=hoje.slice(0,7);
+    const [a,m]=sdDiasRef.split('-').map(Number),total=new Date(a,m,0).getDate(),ini=new Date(a,m-1,1).getDay();
+    const marc=sdr.saidas_dias||{},qtd={};
+    saidas.forEach(s=>{ if(s.data) qtd[s.data]=(qtd[s.data]||0)+1; });
+    let h=SD_SEMANA.map(d=>`<div class="sem">${d}</div>`).join('')+'<div class="sd-dia vazio"></div>'.repeat(ini),n=0;
+    const sem=[];
+    for(let d=1;d<=total;d++){
+        const y=`${sdDiasRef}-${String(d).padStart(2,'0')}`,k=marc[y],fut=y>hoje,q=qtd[y]||0;
+        if(k) n++; else if(!fut) sem.push(d);
+        const tit=fut?'':k?(k.auto?`Marcado automaticamente: ${k.n} contas no sistema com esta data.`:`Marcado como lançado em ${dataHoraRobo(k.em)}.`)+' Toque para desmarcar.':'Toque para marcar como lançado.';
+        h+=`<button type="button" class="sd-dia${k?' ok':''}${y===hoje?' hoje':''}"${fut?' disabled':''} onclick="sdMarcarDia('${y}')" title="${esc(tit)}" aria-pressed="${!!k}" aria-label="${d} de ${SD_MESES[m-1]}${k?', lançado':''}">${d}${k?' ✓':''}<small>${q?q+(q>1?' contas':' conta'):'&nbsp;'}</small></button>`;
+    }
+    $('#sdDias').innerHTML=h;
+    $('#sdDiasTitulo').textContent=`${SD_MESES[m-1]} de ${a}`;
+    $('#sdDiasResumo').textContent=`${n} ${n===1?'dia marcado':'dias marcados'} neste mês.`+(sem.length?` Sem marca até hoje: ${sem.join(', ')}.`:'')+' “Contas” = saídas desse dia cadastradas no painel.';
+}
+async function sdMarcarDia(y){
+    if(!sb) return msg('Entre na sua conta para marcar os dias.');
+    const tinha=!!(sdr.saidas_dias||{})[y];
+    if(tinha&&!confirm(`Desmarcar ${dmyDe(y)}? O dia volta a aparecer como não lançado.`)) return;
+    // parte da versão mais nova da nuvem, para não apagar o que outro aparelho marcou
+    const {data,error}=await sb.from('app_state').select('value').eq('key','saidas_dias').maybeSingle();
+    if(error) return msg('❌ Não consegui ler os dias lançados: '+error.message);
+    const v={...((data&&data.value)||{})},em=new Date().toISOString();
+    if(tinha) delete v[y]; else v[y]={em};
+    const {error:e2}=await sb.from('app_state').upsert({key:'saidas_dias',value:v,updated_at:em});
+    if(e2) return msg('❌ Não consegui salvar: '+e2.message);
+    sdr.saidas_dias=v; renderDias(); sdDiaForm();
+    msg(tinha?`${dmyDe(y)} desmarcado.`:`✅ ${dmyDe(y)} marcado como lançado.`);
+}
+// na tela SAÍDA - Incluir, avisa quando a data é de um dia já marcado
+function sdDiaForm(){ const e=$('#sfDiaOk'); if(e) e.classList.toggle('hide',!(sdr.saidas_dias||{})[$('#sfData').value]); }
 // ----- conta parecida já no sistema: o robô não lança em dobro, a pessoa diz se é a mesma -----
 function renderDuvidas(){
     const d=saidas.filter(s=>sdSituacao(s).k==='duvida'&&!sdNaFila(s.id));
@@ -3373,7 +3440,7 @@ async function carregarSaidas(){
     if(!sb||sdBuscando) return;
     sdBuscando=true;
     try{
-        const {data,error}=await sb.from('app_state').select('key,value').in('key',[...SD_CHAVES,...CC_CHAVES,'saidas']);
+        const {data,error}=await sb.from('app_state').select('key,value').in('key',[...SD_CHAVES,...CC_CHAVES,'saidas','saidas_dias']);
         if(error) return;
         (data||[]).forEach(r=>{
             if(r.key==='saidas'){ if(!sdSalvando&&!$('#dlgSaida').open){ saidas=Array.isArray(r.value)?r.value:[]; store.set('saidas',JSON.stringify(saidas)); } }
@@ -3422,7 +3489,7 @@ function abrirSaida(s,novo){
     const v=s||novo||(rasc&&rasc.dados)||{data:hoje,numero:'0',valor:'',tipoPessoa:'F',pessoaCod:'',pessoaNome:'',vendedor:'',categoria:'',parcela:1,parcelas:1,forma:'BOLETO',
         conta:L.contas.includes('SANTANDER MATRIZ')?'SANTANDER MATRIZ':'',historico:'',vencimento:sdMaisDias(hoje,30),numVenc:'',valorVenc:'',paga:false,pagoDia:'',valorPago:'',
         compMes:new Date().getMonth()+1,compAno:new Date().getFullYear(),local:L.locais[0],ratear:false,somenteLojas:false,rateio:[],previsto:false,repetir:false,repetirN:12};
-    $('#sfData').value=v.data||''; $('#sfData').dataset.antes=v.data||''; $('#sfNumero').value=v.numero||'0';
+    $('#sfData').value=v.data||''; $('#sfData').dataset.antes=v.data||''; sdDiaForm(); $('#sfNumero').value=v.numero||'0';
     $('#sfValor').value=v.valor===''?'':sdNum(v.valor).toFixed(2); $('#sfValor').dataset.antes=$('#sfValor').value;
     document.querySelectorAll('input[name=sfTipo]').forEach(r=>{ r.checked=r.value===(v.tipoPessoa||'F'); });
     $('#sfPessoaCod').value=v.pessoaCod||''; $('#sfPessoaNome').value=v.pessoaNome||''; $('#sfVendedor').value=v.vendedor||'';
@@ -3469,6 +3536,7 @@ function sdMuriloForm(){
 }
 function sdDataMudou(){
     const d=$('#sfData').value,antes=$('#sfData').dataset.antes;
+    sdDiaForm();
     if(!d) return;
     // como no sistema: vencimento 30 dias depois e competência do mês do documento, se ainda não foram mudados
     if(!$('#sfVenc').value||$('#sfVenc').value===sdMaisDias(antes||d,30)) $('#sfVenc').value=sdMaisDias(d,30);
