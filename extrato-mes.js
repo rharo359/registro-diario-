@@ -41,7 +41,7 @@ function dataDe(v) {
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
 }
 const dmy = ymd => ymd ? ymd.slice(8, 10) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : '';
-const chaveLinha = l => [l.d, l.h, l.doc, cent(l.v).toFixed(2), l.s === null || l.s === undefined ? '' : cent(l.s).toFixed(2)].join('|');
+const chaveLinha = l => [l.d, String(l.h).replace(/\s+/g, ' '), l.doc, cent(l.v).toFixed(2), l.s === null || l.s === undefined ? '' : cent(l.s).toFixed(2)].join('|');
 const linhaDe = a => ({ d: a[0], h: a[1], doc: a[2] || '', v: +a[3] || 0, s: a[4] === null || a[4] === '' || a[4] === undefined ? null : +a[4], o: +a[5] || 0 });
 const linhaPara = l => [l.d, l.h, l.doc, cent(l.v), l.s === null ? null : cent(l.s), l.o];
 
@@ -57,7 +57,7 @@ function lerPlanilha(rows) {
     if (iV < 0) throw new Error('o extrato não tem a coluna Valor');
     const linhas = [];
     rows.slice(hi + 1).forEach((r, i) => {
-        const d = dataDe(r[iD]), hist = String(r[iH] || '').replace(/\s+/g, ' ').trim();
+        const d = dataDe(r[iD]), hist = String(r[iH] || '').trim();   // como o banco manda (a conciliação usa o texto original)
         if (!d || !hist || /^SALDO (ANTERIOR|DO DIA|FINAL)/.test(semAcento(hist))) return;
         const v = cent(numero(r[iV])); if (!v) return;
         linhas.push({ d, h: hist, doc: iDoc >= 0 ? String(r[iDoc] ?? '').trim() : '', v, s: iS >= 0 && String(r[iS] ?? '').trim() !== '' ? cent(numero(r[iS])) : null, o: i });
