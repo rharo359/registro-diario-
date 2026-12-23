@@ -6,7 +6,7 @@
  * Chaves no app_state: robo_semana_comando (painel → robô), robo_semana_status e robo_semana_contas (robô → painel),
  * semana_regras (o que não é conta fixa; só o painel grava). As contas lançadas entram em "saidas", como na aba Saídas.
  */
-const SM_CHAVES = ['robo_semana_status', 'robo_semana_comando', 'semana_regras'];
+const SM_CHAVES = ['robo_semana_status', 'robo_semana_comando', 'semana_regras', 'semana_ocultas'];
 // exemplos dados pelo usuário (impulsionamento e frete), as despesas do caixa da loja e as compras de fornecedor (cada nota tem seu boleto)
 const SM_REGRAS_PADRAO = [{ tipo: 'palavra', valor: 'IMPULSIONAMENTO' }, { tipo: 'palavra', valor: 'FRETE' }, { tipo: 'conta', valor: 'CAIXA' }, { tipo: 'categoria', valor: 'COMPRAS' }];
 const SM_MESES = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
@@ -723,16 +723,46 @@ function smNaTela(btn) {
 }
 
 // ----- relatório -----
+// Contas tiradas só do relatório/imagem (pedido do usuário em 23/12/2026: o chefe às vezes não quer ver uma conta).
+// Não mexe no Controle Celular. Fica salvo por semana em app_state "semana_ocultas" ({ ini: [chaves] }), igual no celular e no PC.
+function smChaveRel(r) { return `${r.venc}|${smTexto(r.cat || 'Sem categoria')}|${smTexto(smRotulo(r.hist) || smTitulo(r.cat || 'Sem categoria'))}`; }
+function smOcultas() { const o = typeof sdr !== 'undefined' && sdr.semana_ocultas; return (o && Array.isArray(o[SM.ini])) ? o[SM.ini] : []; }
+function smOculta(r, lista) { const k = smChaveRel(r), c = k.slice(0, k.lastIndexOf('|')) + '|*'; return lista.includes(k) || lista.includes(c); }
+async function smOcultar(chave, tirar) {
+    let base = {};
+    if (sb) {
+        const { data, error } = await sb.from('app_state').select('value').eq('key', 'semana_ocultas').maybeSingle();
+        if (error) return alert('Não consegui ler: ' + error.message);
+        if (data && data.value) base = data.value;
+    } else if (sdr.semana_ocultas) base = Object.assign({}, sdr.semana_ocultas);
+    const l = (base[SM.ini] || []).filter(k => k !== chave);
+    if (!tirar) l.push(chave);
+    if (l.length) base[SM.ini] = l; else delete base[SM.ini];
+    if (sb) {
+        const { error } = await sb.from('app_state').upsert({ key: 'semana_ocultas', value: base, updated_at: new Date().toISOString() });
+        if (error) return alert('Não consegui salvar: ' + error.message);
+    }
+    sdr.semana_ocultas = base;
+    renderSmRelatorio(SM.todasRel || []);
+}
+function smTirarRel(btn) { smOcultar(btn.dataset.k, false); }
+function smVoltarRel(btn) { smOcultar(btn.dataset.k, true); }
 function renderSmRelatorio(rows) {
-    const ini = SM.ini, fim = smMaisDias(ini, 6), na = rows.filter(r => r.venc >= ini && r.venc <= fim && r.valor > 0);
+    SM.todasRel = rows;
+    const ini = SM.ini, fim = smMaisDias(ini, 6), ocultas = smOcultas(), daSemana = rows.filter(r => r.venc >= ini && r.venc <= fim && r.valor > 0);
+    const na = daSemana.filter(r => !smOculta(r, ocultas)), tiradas = daSemana.filter(r => smOculta(r, ocultas));
     SM.linhasSemana = na;
     const rel = SM.rel = smRelatorioDados(na, ini, fim), pend = na.filter(r => r.fonte === 'painel').length;
     $('#smRelResumo').textContent = rel.dias.length ? `${na.length} contas com vencimento nesta semana, total ${brl(rel.total)}.` + (pend ? ` Inclui ${pend} do painel que o robô ainda vai lançar.` : '')
         : 'Nenhuma conta com vencimento nesta semana' + (smCobre(sdr.robo_semana_contas, ini, fim) ? '.' : ' (busque as contas no sistema).');
     $('#smGerar').disabled = !rel.dias.length;
-    $('#smRelTabela').innerHTML = rel.dias.length ? `<table class="sm-rel"><tbody>${rel.dias.map(d => `<tr class="dia"><td>${smDiaSemana(d.d)} ${smDm(d.d)}</td><td class="num">${brl(d.total)}</td></tr>`
-        + d.cats.map(c => `<tr class="cat"><td>${esc(c.nome)}${c.itens.length > SM_MAX_ITENS ? ` <small>(${c.n} contas; no relatório vira uma linha)</small>` : ''}</td><td class="num">${brl(c.total)}</td></tr>`
-            + (c.itens.length > SM_MAX_ITENS ? '' : c.itens.map(i => `<tr class="it"><td>${esc(i.rotulo)}</td><td class="num">${brl(i.valor)}</td></tr>`).join(''))).join('')).join('')}</tbody></table>` : '';
+    const chaveCat = (d, nome) => { const r = na.find(x => x.venc === d && smTitulo(x.cat || 'Sem categoria') === nome); return r ? `${d}|${smTexto(r.cat || 'Sem categoria')}|*` : ''; };
+    const chaveIt = (d, nome, rot) => { const r = na.find(x => x.venc === d && smTitulo(x.cat || 'Sem categoria') === nome && smTexto(smRotulo(x.hist) || nome) === smTexto(rot)); return r ? smChaveRel(r) : ''; };
+    const xis = k => k ? ` <button class="sm-tirar" data-k="${esc(k)}" onclick="smTirarRel(this)" title="Tirar do relatório (não apaga do sistema)">✕</button>` : '';
+    $('#smRelTabela').innerHTML = (rel.dias.length ? `<p class="robo-meta">Toque no ✕ para tirar uma conta só do relatório e da imagem (ela continua no Controle Celular). Depois gere a imagem de novo.</p><table class="sm-rel"><tbody>${rel.dias.map(d => `<tr class="dia"><td>${smDiaSemana(d.d)} ${smDm(d.d)}</td><td class="num">${brl(d.total)}</td></tr>`
+        + d.cats.map(c => `<tr class="cat"><td>${esc(c.nome)}${c.itens.length > SM_MAX_ITENS ? ` <small>(${c.n} contas; no relatório vira uma linha)</small>` : ''}${c.itens.length > SM_MAX_ITENS ? xis(chaveCat(d.d, c.nome)) : ''}</td><td class="num">${brl(c.total)}</td></tr>`
+            + (c.itens.length > SM_MAX_ITENS ? '' : c.itens.map(i => `<tr class="it"><td>${esc(i.rotulo)}${xis(chaveIt(d.d, c.nome, i.rotulo))}</td><td class="num">${brl(i.valor)}</td></tr>`).join(''))).join('')).join('')}</tbody></table>` : '')
+        + (ocultas.length ? `<div class="sm-tiradas"><b>Tiradas do relatório (${tiradas.length} ${tiradas.length === 1 ? 'conta' : 'contas'}, ${brl(smCent(tiradas.reduce((t, r) => t + r.valor, 0)))})</b>${ocultas.map(k => { const [d, , rot] = k.split('|'); const rs = daSemana.filter(r => smChaveRel(r) === k || (rot === '*' && k === smChaveRel(r).slice(0, smChaveRel(r).lastIndexOf('|')) + '|*')); const nome = rs[0] ? (rot === '*' ? smTitulo(rs[0].cat || '') + ' (todas)' : (smRotulo(rs[0].hist) || smTitulo(rs[0].cat || ''))) : rot; return `<div class="sm-ja"><span>${smDm(d)} · ${esc(nome)} <small>${brl(smCent(rs.reduce((t, r) => t + r.valor, 0)))}</small></span><button data-k="${esc(k)}" onclick="smVoltarRel(this)">Voltar</button></div>`; }).join('')}</div>` : '');
     const cats = {};
     na.forEach(r => { const k = r.cat || 'Sem categoria'; cats[k] = cats[k] || { n: 0, t: 0 }; cats[k].n++; cats[k].t += r.valor; });
     const sel = $('#smDetCat'), antes = sel.value, ops = Object.entries(cats).sort((a, b) => b[1].n - a[1].n || b[1].t - a[1].t);
