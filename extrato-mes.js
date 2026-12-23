@@ -285,7 +285,7 @@ function conferirDimo(dimo, cc, banco, hojeYmd, extratoAte, ccAte) {
     // banco: cada TED da DIMO paga uma venda; procura o valor da DIMO (ou do sistema), a partir do dia da venda
     const ted = banco.filter(l => tipo(l) === 'dimo').map(l => ({ d: l.d, v: cent(l.v) })).sort((a, b) => a.d.localeCompare(b.d)), usadoB = new Set();
     itens.sort((a, b) => a.data.localeCompare(b.data) || a.prev.localeCompare(b.prev));
-    for (const tol of [0.009, 0.2, 5]) itens.forEach(it => {   // até R$ 5: venda lançada com outro valor (ex.: 1.679,90 × 1.682,10)
+    for (const tol of [0.009, 0.2, 5]) itens.forEach(it => {   // até R$ 5: venda lançada com outro valor
         if (it.receb) return;
         let i = -1, melhor = Infinity;   // o TED mais perto da data prevista (o mesmo valor pode ser de outra venda)
         ted.forEach((t, k) => { if (usadoB.has(k) || t.d <= it.data || t.d > maisDias(it.prev, 20) || ![it.v, it.vSistema].some(v => v !== null && Math.abs(t.v - v) <= tol)) return;
