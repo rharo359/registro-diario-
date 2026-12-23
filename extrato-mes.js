@@ -260,7 +260,54 @@ function extratoCompleto(linhas, achadas, aprendizado) {
     });
 }
 
-const NUCLEO = { FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
+/** Controle DIMO (pedido do usuário em 23/12/2026): cada venda da DIMO (lista do robô de previsão) × o lançado no
+ *  Controle Celular (lista do robô de baixas) × o que caiu no banco. Previsto = assinatura + 4 dias, no próximo dia útil
+ *  (a mesma regra do robô de previsão). Devolve uma linha por venda, com a situação. */
+function conferirDimo(dimo, cc, banco, hojeYmd, extratoAte, ccAte) {
+    const L = s => semAcento(s).replace(/[^A-Z]/g, '');
+    const nome = t => String(t || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());   // PARAUAPEBAS → Parauapebas
+    const D = (dimo || []).map(x => ({ data: x.a, loja: nome(x.loja), v: cent(x.v), prev: x.p || proxUtil(maisDias(x.a, 4)) }));
+    const C = (cc || []).map(x => ({ data: x.data, loja: x.loja, v: cent(x.valor), os: x.os, pago: x.pago || '' }));
+    const iniD = D.reduce((m, x) => !m || x.data < m ? x.data : m, '');
+    const usadoC = new Set(), itens = [];
+    // 1) mesma loja e dia, valor igual; 2) mesma loja e dia, diferença de até R$ 5 (lançado com outro valor)
+    for (const tol of [0.009, 5]) D.forEach(d => {
+        if (d.par !== undefined) return;
+        const i = C.findIndex((c, k) => !usadoC.has(k) && c.data === d.data && L(c.loja) === L(d.loja) && Math.abs(c.v - d.v) <= tol);
+        if (i >= 0) { usadoC.add(i); d.par = i; }
+    });
+    D.forEach(d => { const c = d.par !== undefined ? C[d.par] : null;
+        itens.push({ data: d.data, loja: c ? c.loja : d.loja, v: d.v, vSistema: c ? c.v : null, os: c ? c.os : '', prev: d.prev, pagoCC: c ? c.pago : '', origem: c ? 'ambos' : 'dimo' }); });
+    C.forEach((c, k) => { if (usadoC.has(k)) return;
+        itens.push({ data: c.data, loja: c.loja, v: c.v, vSistema: c.v, os: c.os, prev: proxUtil(maisDias(c.data, 4)), pagoCC: c.pago, origem: iniD && c.data >= iniD ? 'sistema' : 'antigo' }); });
+    // venda da DIMO depois do último dia que o robô leu no sistema: ainda não dá para dizer que falta lançar
+    itens.forEach(it => { if (it.origem === 'dimo' && (!ccAte || it.data > ccAte)) it.origem = 'naolido'; });
+    // banco: cada TED da DIMO paga uma venda; procura o valor da DIMO (ou do sistema), a partir do dia da venda
+    const ted = banco.filter(l => tipo(l) === 'dimo').map(l => ({ d: l.d, v: cent(l.v) })).sort((a, b) => a.d.localeCompare(b.d)), usadoB = new Set();
+    itens.sort((a, b) => a.data.localeCompare(b.data) || a.prev.localeCompare(b.prev));
+    for (const tol of [0.009, 0.2, 5]) itens.forEach(it => {   // até R$ 5: venda lançada com outro valor (ex.: 1.679,90 × 1.682,10)
+        if (it.receb) return;
+        let i = -1, melhor = Infinity;   // o TED mais perto da data prevista (o mesmo valor pode ser de outra venda)
+        ted.forEach((t, k) => { if (usadoB.has(k) || t.d <= it.data || t.d > maisDias(it.prev, 20) || ![it.v, it.vSistema].some(v => v !== null && Math.abs(t.v - v) <= tol)) return;
+            const dist = Math.abs(dia(t.d) - dia(it.prev)); if (dist < melhor) { melhor = dist; i = k; } });
+        if (i >= 0) { usadoB.add(i); it.receb = ted[i].d; it.vReceb = ted[i].v; if (Math.abs(ted[i].v - it.v) > 0.009) it.difBanco = cent(ted[i].v - it.v); }
+    });
+    itens.forEach(it => {
+        if (!it.receb && it.pagoCC) { it.receb = dataDe(it.pagoCC); it.recebPor = 'sistema'; }
+        it.difSistema = it.vSistema !== null && Math.abs(it.vSistema - it.v) > 0.009 ? cent(it.v - it.vSistema) : 0;
+        if (it.receb) { it.situacao = 'recebido'; it.atraso = Math.max(0, diasUteis(it.prev, it.receb)); }
+        else if (extratoAte && extratoAte > it.prev) { it.situacao = 'atrasado'; it.atraso = diasUteis(it.prev, extratoAte < hojeYmd ? hojeYmd : extratoAte); }
+        else it.situacao = 'areceber';
+    });
+    const soma = f => cent(itens.filter(f).reduce((t, x) => t + x.v, 0));
+    return { itens, total: { areceber: soma(x => x.situacao === 'areceber'), atrasado: soma(x => x.situacao === 'atrasado'),
+        nAtrasado: itens.filter(x => x.situacao === 'atrasado').length, nDif: itens.filter(x => x.difSistema).length,
+        nSoDimo: itens.filter(x => x.origem === 'dimo').length, nNaoLido: itens.filter(x => x.origem === 'naolido').length, nSoSistema: itens.filter(x => x.origem === 'sistema').length } };
+}
+/** Dias úteis de a (exclusive) até b (inclusive). */
+function diasUteis(a, b) { let n = 0, d = a; if (!a || !b || b <= a) return 0; while (d < b) { d = maisDias(d, 1); if (util(d)) n++; } return n; }
+
+const NUCLEO = { conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
     quebrasDeSaldo, tipo, conferirSaidas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
@@ -546,6 +593,43 @@ raiz.exFinIncluir = i => {
     if ($q('#rcFin').onchange) $q('#rcFin').onchange();
 };
 
+// ===================== CONTROLE DIMO (aba Painel Financeiro) =====================
+async function dadosDimo() {
+    const [dv, cc, pv] = await Promise.all(['dimo_vendas', 'cc_dimo', 'robo_previsao'].map(k => ler(k)));
+    const guard = (dv && dv.value) || { itens: {} }, itens = { ...(guard.itens || {}) };
+    let novas = 0;   // a previsão de cada noite traz a lista da DIMO: junta ao que já estava guardado
+    ((pv && pv.value && pv.value.dimo && pv.value.dimo.vendas) || []).forEach(x => { const k = `${x.a}|${x.id}|${cent(x.v).toFixed(2)}`; if (!itens[k]) { itens[k] = x; novas++; } });
+    if (novas) { try { await gravar('dimo_vendas', { em: new Date().toISOString(), itens }); } catch (e) { console.warn(e); } }
+    return { dimo: Object.values(itens), cc: Object.values(((cc && cc.value) || {}).itens || {}), ccEm: cc && cc.value && cc.value.em, ccAte: cc && cc.value && cc.value.ate, dvEm: pv && pv.value && pv.value.gerado_em };
+}
+const SIT = { recebido: ['ok', 'Recebido'], atrasado: ['ba', 'Atrasado'], areceber: ['', 'A receber'] };
+async function renderDimo() {
+    if (!$q('#exDimoBox')) return;
+    let d; try { d = await dadosDimo(); } catch (e) { $q('#exDimoConteudo').textContent = 'Não consegui ler: ' + e.message; return; }
+    const datas = d.dimo.map(x => x.a).concat(d.cc.map(x => x.data)).sort(), de = datas[0] || sdHojeX();
+    await garantirMeses(mesesEntre(de, ultimaData() || sdHojeX()).filter(m => EX.lista.includes(m) && !EX.meses[m]));
+    const ate = ultimaData(), banco = linhasEntre(de, ate || de), r = X.conferirDimo(d.dimo, d.cc, banco, sdHojeX(), ate, d.ccAte);
+    EX.dimo = r;
+    const f = $q('#exDimoFiltro').value, vis = r.itens.filter(x => !f || (f === 'dif' ? x.difSistema || x.origem === 'dimo' || x.difBanco : x.situacao === f)).slice().reverse();
+    const orig = x => x.origem === 'dimo' ? '<br><small class="ba">não está no sistema</small>' : x.origem === 'sistema' ? '<br><small>não veio na lista da DIMO</small>' : x.origem === 'naolido' ? '<br><small>sistema ainda não lido</small>' : '';
+    $q('#exDimoConteudo').innerHTML = `<div class="ex-cards">
+        <div><small>Atrasado</small><b class="${r.total.nAtrasado ? 'ba' : 'ok'}">${R(r.total.atrasado)}</b><span>${r.total.nAtrasado} venda(s) já deviam ter caído</span></div>
+        <div><small>A receber</small><b>${R(r.total.areceber)}</b><span>ainda no prazo</span></div>
+        <div><small>Sistema × DIMO</small><b class="${r.total.nDif + r.total.nSoDimo ? 'ba' : 'ok'}">${r.total.nDif + r.total.nSoDimo}</b><span>${r.total.nDif} com valor diferente · ${r.total.nSoDimo} sem lançamento no sistema</span></div></div>
+      <p class="robo-meta">Vendas da DIMO lidas em ${d.dvEm ? dataHoraRobo(d.dvEm) : '—'} · Controle Celular lido até ${X.dmy(d.ccAte) || '—'}, em ${d.ccEm ? dataHoraRobo(d.ccEm) : '—'} (atualiza quando o robô de baixas roda) · banco até ${X.dmy(ate) || '—'}. Previsto = assinatura + 4 dias, no próximo dia útil.</p>
+      <table class="ex-tab"><thead><tr><th>Venda</th><th>Loja</th><th>Atend.</th><th class="num">DIMO paga</th><th class="num">No sistema</th><th>Previsto</th><th>Recebido</th><th>Situação</th></tr></thead><tbody>${vis.map(x => `<tr>
+        <td>${X.dmy(x.data)}</td><td>${esc(x.loja)}${orig(x)}</td><td>${esc(x.os || '—')}</td><td class="num">${x.origem === 'sistema' || x.origem === 'antigo' ? '—' : R(x.v)}</td>
+        <td class="num ${x.difSistema ? 'ba' : ''}">${x.vSistema === null ? '—' : R(x.vSistema)}${x.difSistema ? `<br><small>${x.difSistema > 0 ? 'DIMO paga ' + R(x.difSistema) + ' a mais' : 'DIMO paga ' + R(-x.difSistema) + ' a menos'}</small>` : ''}</td>
+        <td>${X.dmy(x.prev)}</td><td>${x.receb ? X.dmy(x.receb) + (x.difBanco ? `<br><small class="ba">caiu ${R(x.vReceb)}</small>` : '') + (x.recebPor ? ' <small>(baixa no sistema)</small>' : '') + (x.atraso ? `<br><small>${x.atraso} dia(s) útil(eis) depois</small>` : '') : '—'}</td>
+        <td class="${SIT[x.situacao][0]}">${SIT[x.situacao][1]}${x.situacao === 'areceber' && x.prev === sdHojeX() ? ' <small>(previsto para hoje)</small>' : ''}${x.situacao === 'atrasado' ? ` <small>(${x.atraso} dia(s) útil(eis))</small>` : ''}</td></tr>`).join('')}</tbody></table>`;
+    $q('#exDimoCobrar').disabled = !r.total.nAtrasado;
+}
+raiz.exDimoCobranca = async () => {
+    const r = EX.dimo; if (!r) return; const a = r.itens.filter(x => x.situacao === 'atrasado');
+    const t = `*DIMO – pagamentos em atraso (${X.dmy(sdHojeX())})*\n\n` + a.map(x => `• Venda de ${X.dmy(x.data)} – ${x.loja} – ${R(x.v)} (previsto ${X.dmy(x.prev)})`).join('\n') + `\n\n*Total: ${R(r.total.atrasado)}* (${a.length} venda${a.length > 1 ? 's' : ''})`;
+    try { await navigator.clipboard.writeText(t); $q('#exDimoMsg').textContent = '✅ Mensagem copiada.'; } catch (e) { prompt('Copie a mensagem:', t); }
+};
+
 // ===================== NOTIFICAÇÕES =====================
 function placar() {
     const ate = ultimaData(); if (!ate) return null;
@@ -565,6 +649,7 @@ function renderNotif() {
         item(!p.pixNr, 'PIX lançados e não recebidos', p.pixNr ? `${p.pixNr} para conferir` : 'nenhum', 'pix'),
         item(!p.dep, 'Depósitos sem loja', p.dep ? `${p.dep} esperando loja` : 'nenhum', 'fluxo'),
         item(!p.fin, 'DIMO/Parcelex fora do painel', p.fin ? `${p.fin} para incluir` : 'nenhum', 'fin'),
+        ...(EX.dimo ? [item(!EX.dimo.total.nAtrasado, 'DIMO em atraso', EX.dimo.total.nAtrasado ? `${EX.dimo.total.nAtrasado} venda(s), ${R(EX.dimo.total.atrasado)}` : 'nenhuma', 'fin')] : []),
         item(!!r, 'Planilha da conciliação', r ? `${X.dmy(r.dia || '')} pronta` : 'ainda não gerada', 'robo')].join('')
         : '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para ver o placar do dia.</p>';
     const f = $q('#ntFiltro').value, l = (EX.notif || []).filter(n => !f || n.nivel === f);
@@ -598,7 +683,7 @@ raiz.exPedirConc = async acao => {
 // ===================== LIGAÇÃO COM O PAINEL =====================
 function renderTudo() {
     if (currentAba === 'extrato') renderExtrato(); if (currentAba === 'notif') renderNotif(); if (currentAba === 'saidas') renderSaidasFaltam();
-    if (currentAba === 'pix') renderPixConf(); if (currentAba === 'fluxo') renderDepConf(); if (currentAba === 'fin') renderFinConf(); if (currentAba === 'robo') renderResultadoConc();
+    if (currentAba === 'pix') renderPixConf(); if (currentAba === 'fluxo') renderDepConf(); if (currentAba === 'fin') { renderFinConf(); renderDimo(); } if (currentAba === 'robo') renderResultadoConc();
 }
 raiz.exAbriu = async aba => {
     if (!sb) return;
@@ -627,5 +712,5 @@ raiz.exApagarMes = async () => {
     } catch (e) { alert('Não consegui apagar: ' + e.message); }
 };
 raiz.exMudarMes = async m => { EX.mes = m; await garantirMeses([m]); renderExtrato(); };
-raiz.exRender = { extrato: renderExtrato, notif: renderNotif, saidas: renderSaidasFaltam, pix: renderPixConf, claro: renderClaro };
+raiz.exRender = { dimo: renderDimo, extrato: renderExtrato, notif: renderNotif, saidas: renderSaidasFaltam, pix: renderPixConf, claro: renderClaro };
 })(typeof window !== 'undefined' ? window : globalThis);
