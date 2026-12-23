@@ -42,8 +42,10 @@ function dataDe(v) {
 }
 const dmy = ymd => ymd ? ymd.slice(8, 10) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : '';
 const chaveLinha = l => [l.d, String(l.h).replace(/\s+/g, ' '), l.doc, cent(l.v).toFixed(2), l.s === null || l.s === undefined ? '' : cent(l.s).toFixed(2)].join('|');
-const linhaDe = a => ({ d: a[0], h: a[1], doc: a[2] || '', v: +a[3] || 0, s: a[4] === null || a[4] === '' || a[4] === undefined ? null : +a[4], o: +a[5] || 0 });
-const linhaPara = l => [l.d, l.h, l.doc, cent(l.v), l.s === null ? null : cent(l.s), l.o];
+// Sem o saldo: o banco recalcula o saldo de um mesmo lançamento de um arquivo para outro (ex.: rendimento lançado em outra ordem)
+const chaveSemSaldo = l => [l.d, String(l.h).replace(/\s+/g, ' '), l.doc, cent(l.v).toFixed(2)].join('|');
+const linhaDe = a => ({ d: a[0], h: a[1], doc: a[2] || '', v: +a[3] || 0, s: a[4] === null || a[4] === '' || a[4] === undefined ? null : +a[4], o: +a[5] || 0, r: a[6] || '' });
+const linhaPara = l => [l.d, l.h, l.doc, cent(l.v), l.s === null ? null : cent(l.s), l.o, l.r || ''];
 
 /** Linhas de uma planilha de extrato (linhas cruas, como o SheetJS ou o openpyxl devolvem). Aceita o extrato do banco
  *  (Data, Histórico, Documento, Valor, Saldo) e o Extrato Completo do usuário (DATA, HISTÓRICO DO BANCO, VALOR). */
@@ -65,25 +67,27 @@ function lerPlanilha(rows) {
     return linhas;
 }
 
-/** Junta as linhas novas às que já estão guardadas, sem repetir. Um dia que veio inteiro no arquivo novo substitui o guardado
- *  (o banco manda os dias anteriores de novo, e o dia de hoje cresce ao longo do dia). */
-function mesclar(guardadas, novas) {
+/** Junta um arquivo de extrato às linhas guardadas. Um dia que aparece em mais de um extrato fica INTEIRO como veio no
+ *  extrato mais novo (o que vai até a data mais recente): o banco recalcula saldo e rendimento a cada exportação, então
+ *  misturar versões do mesmo dia repetiria lançamentos e quebraria o saldo. Cada linha guarda em "r" até onde ia o seu extrato.
+ *  "add" conta os lançamentos que não existiam (pela data, histórico, documento e valor, quantas vezes aparecem no dia). */
+function mesclar(guardadas, novas, refArquivo) {
     const porDia = l => l.reduce((m, x) => ((m[x.d] = m[x.d] || []).push(x), m), {});
-    const G = porDia(guardadas), N = porDia(novas); let add = 0; const diasNovos = [];
+    const ref = refArquivo || novas.reduce((m, x) => x.d > m ? x.d : m, '');
+    const G = porDia(guardadas), N = porDia(novas); let add = 0, trocados = 0; const diasNovos = [];
+    const conta = l => l.reduce((m, x) => { const k = chaveSemSaldo(x); m[k] = (m[k] || 0) + 1; return m; }, {});
     Object.keys(N).forEach(d => {
         const g = G[d] || [], n = N[d].slice().sort((a, b) => a.o - b.o);
-        const conta = l => l.reduce((m, x) => { const k = chaveLinha(x); m[k] = (m[k] || 0) + 1; return m; }, {});
+        const gref = g.reduce((m, x) => (x.r || '') > m ? x.r : m, '');
+        if (g.length && gref > ref) return;   // o guardado veio de um extrato mais novo
         const cg = conta(g), cn = conta(n);
-        if (Object.keys(cg).every(k => (cn[k] || 0) >= cg[k])) { add += n.length - g.length; G[d] = n.map((x, i) => ({ ...x, o: i })); }
-        else {
-            const sobra = {}; Object.keys(cn).forEach(k => { sobra[k] = cn[k] - (cg[k] || 0); });
-            const extra = n.filter(x => { const k = chaveLinha(x); if (sobra[k] > 0) { sobra[k]--; return true; } return false; });
-            add += extra.length; G[d] = g.concat(extra.map((x, i) => ({ ...x, o: g.length + i })));
-        }
-        if (!g.length && G[d].length) diasNovos.push(d);
+        Object.keys(cn).forEach(k => { add += Math.max(0, cn[k] - (cg[k] || 0)); });
+        if (g.length !== n.length || g.some((x, i) => chaveLinha(x) !== chaveLinha(n[i]) || x.r !== ref)) trocados++;
+        G[d] = n.map((x, i) => ({ ...x, o: i, r: ref }));
+        if (!g.length) diasNovos.push(d);
     });
     const linhas = Object.keys(G).sort().reverse().flatMap(d => G[d].slice().sort((a, b) => a.o - b.o));
-    return { linhas, add, diasNovos };
+    return { linhas, add, trocados, diasNovos };
 }
 /** Do mais antigo para o mais novo (o banco lista o mais novo primeiro). */
 const cronologico = linhas => linhas.slice().sort((a, b) => a.d.localeCompare(b.d) || b.o - a.o);
@@ -239,7 +243,7 @@ function extratoCompleto(linhas, achadas, aprendizado) {
     });
 }
 
-const NUCLEO = { FERIADOS, CNPJ, cent, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
+const NUCLEO = { FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
     quebrasDeSaldo, tipo, conferirSaidas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
@@ -306,26 +310,30 @@ async function importarExtrato(files) {
     const st = $q('#exEstado'); st.textContent = 'Lendo o extrato…';
     try {
         await carregarLista();
-        let novas = [];
+        // cada arquivo entra separado, do que vai até a data mais antiga para o mais novo (o mais novo vale nos dias repetidos)
+        const arqs = [];
         for (const f of files) {
             const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
-            const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true });
-            novas = novas.concat(X.lerPlanilha(rows).map(l => ({ ...l, o: l.o + novas.length })));
+            const l = X.lerPlanilha(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true }));
+            if (l.length) arqs.push({ l, ref: l.reduce((m, x) => x.d > m ? x.d : m, '') });
         }
-        if (!novas.length) throw new Error('o arquivo não tem lançamentos');
-        const porMes = novas.reduce((m, l) => ((m[l.d.slice(0, 7)] = m[l.d.slice(0, 7)] || []).push(l), m), {});
-        let add = 0; const dias = new Set(), resumo = [];
-        for (const m of Object.keys(porMes).sort()) {
-            await garantirMeses([m], true);
-            const r = X.mesclar(EX.meses[m] || [], porMes[m]);
-            if (r.add || !EX.lista.includes(m)) {
-                await gravar('extrato:' + m, { linhas: r.linhas.map(X.linhaPara), em: new Date().toISOString() });
-                EX.meses[m] = r.linhas; if (!EX.lista.includes(m)) EX.lista.push(m);
+        if (!arqs.length) throw new Error('o arquivo não tem lançamentos');
+        arqs.sort((a, b) => a.ref.localeCompare(b.ref));
+        let add = 0, total = 0; const dias = new Set(), porMesAdd = {}, mudou = new Set();
+        for (const a of arqs) {
+            total += a.l.length;
+            const porMes = a.l.reduce((m, l) => ((m[l.d.slice(0, 7)] = m[l.d.slice(0, 7)] || []).push(l), m), {});
+            for (const m of Object.keys(porMes).sort()) {
+                if (!EX.meses[m] || !mudou.has(m)) await garantirMeses([m], !mudou.has(m));
+                const r = X.mesclar(EX.meses[m] || [], porMes[m], a.ref);
+                if (r.add || r.trocados || !EX.lista.includes(m)) { EX.meses[m] = r.linhas; mudou.add(m); if (!EX.lista.includes(m)) EX.lista.push(m); }
+                add += r.add; porMesAdd[m] = (porMesAdd[m] || 0) + r.add; porMes[m].forEach(l => dias.add(l.d));
             }
-            add += r.add; porMes[m].forEach(l => dias.add(l.d)); if (r.add) resumo.push(`${nomeMes(m)}: ${r.add} nova(s)`);
         }
+        for (const m of mudou) await gravar('extrato:' + m, { linhas: EX.meses[m].map(X.linhaPara), em: new Date().toISOString() });
+        const resumo = Object.keys(porMesAdd).filter(m => porMesAdd[m]).map(m => `${nomeMes(m)}: ${porMesAdd[m]} nova(s)`);
         const ds = [...dias].sort(), periodo = `${X.dmy(ds[0])} a ${X.dmy(ds[ds.length - 1])}`;
-        const txt = add ? `✅ Extrato salvo (${periodo}): ${add} linha(s) nova(s). As repetidas foram ignoradas.` : `Nada novo: todas as ${novas.length} linhas desse extrato (${periodo}) já estavam guardadas.`;
+        const txt = add ? `✅ Extrato salvo (${periodo}): ${add} linha(s) nova(s). As repetidas foram ignoradas.` : `Nada novo: todas as ${total} linhas desse extrato (${periodo}) já estavam guardadas.`;
         st.textContent = txt; EX.mes = ds[ds.length - 1].slice(0, 7);
         if (add) notificar('ok', 'Extrato do banco salvo', `${periodo}: ${add} linha(s) nova(s)${resumo.length > 1 ? ' (' + resumo.join('; ') + ')' : ''}.`);
         renderExtrato(true);
