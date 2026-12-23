@@ -56,7 +56,7 @@
         lendo = true; segurar(); estado(it.img ? '🔎 Lendo o print… (na primeira vez demora um pouco mais)' : 'Montando a saída…');
         try {
             const [texto, B] = await Promise.all([it.texto !== undefined ? it.texto : it.img ? ler(it.img) : '', saber()]);
-            it.texto = texto; it.B = B; it.comp = S.lerComprovante(texto, sdHoje()); if (!it.frase && texto) it.frase = S.acharFrase(texto, B);
+            it.texto = texto; it.B = B; it.comp = it.comp0 || S.lerComprovante(texto, sdHoje()); if (!it.frase && texto) it.frase = S.acharFrase(texto, B);
             atual = it; lendo = false; abrir(); estado('');
         } catch (e) { lendo = false; estado('❌ ' + e.message, true); fila.unshift(it); mostrarFila(); }
         segurar();
@@ -86,7 +86,7 @@
         atual.duvida = new Set(g.duvida.filter(k => !tocados.has(k)));
         if (!$('#sfRatear').checked && !g.dados.local && !tocados.has('local')) { if (!$('#sfLocal').querySelector('option[value=""]')) $('#sfLocal').insertAdjacentHTML('afterbegin', '<option value="">Escolha a loja</option>'); $('#sfLocal').value = ''; }
         pintar(); const rep = S.repetida(sdLerForm(), atual.comp.id, saidas);
-        $('#spNota').innerHTML = (rep ? `<b class="sp-rep">⚠️ Parece que já foi registrada: ${esc(rep.historico)}, ${brl(rep.valorVenc)}, ${esc(dmyDe(rep.pagoDia || rep.vencimento))}.</b><br>` : '') + (g.parecido ? `Preenchida como “${esc(g.parecido)}”. ` : 'Não achei saída parecida. ') + (atual.duvida.size ? 'Confira o que está em <span class="sp-cor">amarelo</span>.' : 'Confira e grave.') + (atual.comp.recebedor ? `<br>Quem recebeu: ${esc(atual.comp.recebedor)}` : '');
+        $('#spNota').innerHTML = (rep ? `<b class="sp-rep">⚠️ Parece que já foi registrada: ${esc(rep.historico)}, ${brl(rep.valorVenc)}, ${esc(dmyDe(rep.pagoDia || rep.vencimento))}.</b><br>` : '') + (g.parecido ? `Preenchida como “${esc(g.parecido)}”. ` : 'Não achei saída parecida. ') + (atual.duvida.size ? 'Confira o que está em <span class="sp-cor">amarelo</span>.' : 'Confira e grave.') + (atual.comp.recebedor ? `<br>Quem recebeu: ${esc(atual.comp.recebedor)}` : '') + (atual.extrato ? `<br>No banco: ${esc(atual.extrato.historicoBanco)} (${esc(dmyDe(atual.extrato.data))}). Escreva o histórico acima, como seria no grupo.` : '');
     }
     function pintar() { Object.entries(GRUPOS).forEach(([k, ids]) => ids.forEach(i => { const e = $(i); (i === '#sfPaga' ? e.parentNode : e).classList.toggle('sp-duvida', !!atual && atual.duvida.has(k)); })); resumo(); }
     /** O que vai para o Controle Celular, sem precisar rolar a tela. O histórico vai exatamente como aparece aqui. */
@@ -111,6 +111,11 @@
     const pintarFora = () => document.querySelectorAll('#dlgSaida .sp-duvida').forEach(e => e.classList.remove('sp-duvida'));
 
     // ----- ligações com a tela de saída do painel -----
+    /** Saída do extrato do banco que não está no sistema: abre a mesma tela, com data, valor e conta. Falta o histórico. */
+    window.spDoExtrato = d => {
+        fila.push({ texto: '', frase: '', extrato: d, comp0: { valor: d.valor, valorCerto: true, data: d.data, recebedor: d.recebedor || '', id: '', banco: true } });
+        mudarAba('saidas'); mostrarFila(); if (!atual && !lendo) proximo();
+    };
     window.spAberta = () => !!atual;
     /** A pessoa tirou ou pôs uma loja no rateio: não mexer mais nisso. */
     window.spRateio = () => { if (!atual) return; tocados.add('local'); atual.duvida.delete('local'); setTimeout(() => { if (atual) pintar(); }, 0); };

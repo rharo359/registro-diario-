@@ -485,7 +485,7 @@ body.tv #balao{display:none!important}
 /* modo balão: o painel aberto dentro do balão do celular mostra só a tela de lançar saída */
 #balaoVazio{display:none}
 .sp-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.sp-linha #spTexto{flex:1 1 240px;min-width:0}
-#spArquivo{position:absolute;width:1px;height:1px;opacity:0}.sp-arq{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border:1px solid var(--ac);border-radius:8px;color:var(--ac);font-weight:600;cursor:pointer;margin:0}#spArquivo:focus-visible+*, .sp-arq:hover{text-decoration:underline}
+#spArquivo,#exArquivo{position:absolute;width:1px;height:1px;opacity:0}.sp-arq{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border:1px solid var(--ac);border-radius:8px;color:var(--ac);font-weight:600;cursor:pointer;margin:0}#spArquivo:focus-visible+*, .sp-arq:hover{text-decoration:underline}
 .sp-faixa{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;background:var(--ac-soft);border-radius:10px;padding:10px;margin:8px 0}.sp-dir{flex:1 1 200px;min-width:0}.sp-dir input{width:100%}
 #spImg{padding:0;border:1px solid var(--ac);border-radius:8px;overflow:hidden;width:72px;height:96px;flex:none;cursor:zoom-in}#spImg img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}#spImg.grande{width:100%;height:auto;cursor:zoom-out}#spImg.grande img{height:auto;object-fit:contain}
 #spResumo{flex:1 1 100%;margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:15px}#spResumo dt{color:var(--mu,#64748b)}#spResumo dd{margin:0;font-weight:600;overflow-wrap:anywhere}#spResumo dd.am{background:#fff3bf;color:#3b2f00;border-radius:4px;padding:0 6px;justify-self:start}.sp-acoes{flex:1 1 100%;display:grid;grid-template-columns:2fr 1fr;gap:8px}.sp-acoes button{min-height:48px}
@@ -648,6 +648,15 @@ body.pro #msg{font-weight:500;font-size:12px}
 }
 
 .sm-tirar{border:0;background:transparent;color:var(--mu);cursor:pointer;font-size:.85em;padding:0 4px}.sm-tirar:hover{color:#c0392b}.sm-tiradas{margin-top:12px;padding-top:8px;border-top:1px dashed var(--bd)}
+/* Extrato do mês e Notificações */
+.ex-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.ex-cards>div{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.ex-cards small{color:var(--mu);font-size:12px}.ex-cards b{font-size:18px;font-variant-numeric:tabular-nums}.ex-cards span{color:var(--mu);font-size:12px}
+.ex-tab{width:100%;border-collapse:collapse;font-size:13px}.ex-tab th,.ex-tab td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}.ex-tab th{color:var(--mu);font-weight:600;font-size:12px}.ex-tab .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.ex-tab tr.ex-branco td{background:var(--wab)}.ex-tab tr.tot td{font-weight:700}.ex-tab small{color:var(--mu)}
+.ex-acoes{white-space:nowrap;text-align:right}.ex-acoes button,.ex-acoes select,.ex-acoes input{margin-left:4px;padding:4px 8px;font-size:12px}
+.ex-periodo{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ex-periodo input,.ex-periodo select{max-width:160px}
+.ex-alerta{background:var(--wab);color:var(--wa);padding:8px 12px;border-radius:10px}
+.ex-placar{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.ex-placar-item{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:3px}.ex-placar-item.av{background:var(--wab);border-color:transparent}.ex-placar-item.ok{background:var(--okb);border-color:transparent}.ex-placar-item span{font-size:13px;color:var(--mu)}
+.ex-notif{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid var(--bd)}.ex-notif p{margin:2px 0;font-size:13px}.ex-notif small{color:var(--mu);font-size:12px}.ex-notif.erro b{color:var(--ba)}
+#exFinBox h4,#exPixBox h4{margin:14px 0 6px;font-size:14px}
 </style>
 </head>
 <body>
@@ -708,6 +717,8 @@ body.pro #msg{font-weight:500;font-size:12px}
   <button id="navBaixas" onclick="mudarAba('baixas')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M8 12l3 3 5-6"/></svg><span class="emo mob">✅ </span><span class="lg">Baixas do Robô</span><span class="sh">Baixas</span></button>
   <button id="navSaidas" onclick="mudarAba('saidas')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg><span class="emo mob">📤 </span><span class="lg">Saídas</span><span class="sh">Saídas</span></button>
   <button id="navSemana" onclick="mudarAba('semana')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14.5h9"/></svg><span class="emo mob">🗓️ </span><span class="lg">Contas da semana</span><span class="sh">Semana</span></button>
+  <button id="navExtrato" onclick="mudarAba('extrato')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg><span class="emo mob">🏦 </span><span class="lg">Extrato do mês</span><span class="sh">Extrato</span></button>
+  <button id="navNotif" onclick="mudarAba('notif')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="emo mob">🔔 </span><span class="lg">Notificações</span><span class="sh">Avisos</span></button>
 </nav>
 
 <main>
@@ -853,6 +864,7 @@ body.pro #msg{font-weight:500;font-size:12px}
     </div>
 
     <div class="card"><h2>Conciliação com Extrato</h2><div class="wrap" id="t2"></div></div>
+  <div class="card" id="exFinBox"><h3>🏦 DIMO e Parcelex no banco, fora do painel</h3><div id="exFinConteudo"></div></div>
   </div>
 
   <!-- ABA FLUXO DE CAIXA -->
@@ -865,6 +877,7 @@ body.pro #msg{font-weight:500;font-size:12px}
       </div>
       <div class="wrap" id="tCaixaHistorico"></div>
     </div>
+  <div class="card" id="exDepBox"><h3>🏦 Depósitos no banco sem loja</h3><div id="exDepConteudo"></div></div>
   </div>
 
   <!-- ABA LANÇAMENTOS MANUAIS (PIX chave / Crédito / Débito) -->
@@ -897,6 +910,9 @@ body.pro #msg{font-weight:500;font-size:12px}
       <div id="pixFiltroResumo" class="muted small" style="margin-bottom:8px"></div>
       <div class="wrap" id="tPixHistorico"></div>
     </div>
+  <div class="card" id="exPixBox"><div class="robo-card-head"><div><h3>🏦 PIX: banco × lançamentos manuais</h3><div class="robo-meta">Compara os PIX que caíram na conta com os lançados aqui. Nenhum deles entra no Extrato do mês.</div></div>
+    <div class="ex-periodo"><input type="date" id="exPixDe" aria-label="De" onchange="exRender.pix()"><input type="date" id="exPixAte" aria-label="Até" onchange="exRender.pix()"></div></div>
+    <div id="exPixConteudo"></div></div>
   </div>
 
   <!-- ABA PREVISÃO DO ROBÔ -->
@@ -952,6 +968,9 @@ body.pro #msg{font-weight:500;font-size:12px}
           <button id="recebidoCopiar" onclick="copiarRecebido()" disabled><span class="emo">📋 </span>Copiar</button>
           <button id="recebidoWhats" class="btn-wa-resumo" onclick="abrirWhatsRecebido()" disabled><span class="emo">📱 </span>Abrir no WhatsApp</button>
         </div>
+        <div class="card" id="concBox"><h3>📑 Conciliação do dia</h3><div id="concResultado"></div>
+          <div class="robo-acoes"><button onclick="exPedirConc('planilhas')">🔄 Tirar planilhas de novo</button><button onclick="exPedirConc('conciliar')">🔄 Refazer conciliação</button></div>
+          <div class="robo-comando-status" id="concStatus" role="status"></div></div>
       </div>
       <div class="robo-col">
         <div class="card">
@@ -1075,6 +1094,12 @@ body.pro #msg{font-weight:500;font-size:12px}
       <h3 style="margin:14px 0 6px;font-size:14px">Último resultado do robô</h3>
       <div class="wrap" id="sdRelatorio"></div>
     </div>
+    <div class="card" id="exSaidasBox">
+      <div class="robo-card-head"><div><h3>🔎 Saídas não localizadas no Controle Celular</h3><div class="robo-meta" id="exSdResumo">Saídas que saíram do banco e não estão lançadas no sistema (pela data do pagamento; fim de semana e feriado caem no próximo dia útil).</div></div>
+        <div class="ex-periodo"><input type="date" id="exSdDe" aria-label="De" onchange="exRender.saidas()"><input type="date" id="exSdAte" aria-label="Até" onchange="exRender.saidas()"><button onclick="exBaixarFaltam()">⬇️ Relatório</button></div></div>
+      <p class="robo-meta">Toque em <b>Lançar</b>: abre a mesma tela do print, já com data, valor e conta. Escreva o histórico, confira e grave. O robô lança no sistema.</p>
+      <div class="wrap" id="exSaidasLista"></div><div id="exSaidasIgn"></div>
+    </div>
   </div>
   <div id="abaSemana" class="hide">
     <div class="robo-head">
@@ -1132,6 +1157,35 @@ body.pro #msg{font-weight:500;font-size:12px}
       </div>
       <details class="sm-grupo"><summary>Ver as contas da semana</summary><div class="wrap" id="smRelTabela"></div></details>
     </div>
+  </div>
+  <div id="abaExtrato" class="hide">
+    <div class="robo-head"><div><div class="robo-eyebrow">Financeiro · Banco</div><h2><span class="emo">🏦 </span>Extrato do mês</h2>
+      <p class="didat">Suba aqui o extrato do banco todo dia. O painel guarda só as linhas novas e monta o mês do dia 1 ao último dia. O mesmo extrato serve para a conciliação.</p></div></div>
+    <div class="card">
+      <div class="sp-linha"><label class="sp-arq pri" for="exArquivo">📥 Enviar extrato</label><input type="file" id="exArquivo" accept=".xlsx,.xls,.csv" multiple onchange="exImportar(this.files)">
+        <select id="exMes" aria-label="Mês" style="max-width:220px" onchange="exMudarMes(this.value)"></select>
+        <button id="exBaixar" onclick="exBaixarCompleto()" disabled>⬇️ Baixar Extrato Completo (Excel)</button></div>
+      <div id="exEstado" class="robo-comando-status" role="status"></div>
+      <div id="exResumo"></div><div id="exSaldo"></div>
+    </div>
+    <div class="card">
+      <div class="robo-card-head"><div><h3>Lançamentos do mês</h3><div class="robo-meta">Linhas em amarelo ficam em branco na planilha para você preencher. "Sugestão" é o que o painel aprendeu com os meses anteriores: confira.</div></div>
+        <div class="ex-periodo"><input type="search" id="exBusca" placeholder="Buscar" oninput="exRender.extrato()"><select id="exFiltro" onchange="exRender.extrato()"><option value="">Todas</option><option value="branco">Em branco</option><option value="sugestao">Por sugestão</option><option value="entrada">Entradas</option><option value="saida">Saídas</option></select></div></div>
+      <div class="wrap" id="exTabela"></div>
+    </div>
+    <div class="card">
+      <div class="robo-card-head"><div><h3>📶 Comissões Claro</h3><div class="robo-meta">O que devia receber (lançado no sistema com 45 dias) × o que caiu no banco.</div></div>
+        <div class="ex-periodo"><input type="date" id="exClaroDe" aria-label="De" onchange="exRender.claro()"><input type="date" id="exClaroAte" aria-label="Até" onchange="exRender.claro()"></div></div>
+      <div class="wrap" id="exClaro"></div>
+    </div>
+  </div>
+  <div id="abaNotif" class="hide">
+    <div class="robo-head"><div><div class="robo-eyebrow">Robôs · Avisos</div><h2><span class="emo">🔔 </span>Notificações</h2>
+      <p class="didat">Tudo o que os robôs e o painel fizeram, e o que está esperando você. Toque num item do placar para ir até ele.</p></div></div>
+    <div class="card"><h3>Placar</h3><div class="ex-placar" id="ntPlacar"></div></div>
+    <div class="card"><div class="robo-card-head"><div><h3>Histórico</h3></div>
+      <select id="ntFiltro" onchange="exRender.notif()"><option value="">Tudo</option><option value="erro">Erros</option><option value="aviso">Avisos</option><option value="ok">Concluídos</option></select></div>
+      <div id="ntLista"></div></div>
   </div>
 </main>
 
@@ -1471,11 +1525,11 @@ const lojasNomes = ['Castanhal','Paragominas','Bragança','Icoaraci','Abaetetuba
 
 function mudarAba(aba) {
     currentAba = aba;
-    ['Controle','Visao','Fluxo','Pix','Fin','Robo','Baixas','Saidas','Semana'].forEach(a => {
+    ['Controle','Visao','Fluxo','Pix','Fin','Robo','Baixas','Saidas','Semana','Extrato','Notif'].forEach(a => {
         $('#nav'+a).classList.toggle('active', aba===a.toLowerCase());
         $('#aba'+a).classList.toggle('hide', aba!==a.toLowerCase());
     });
-    $('#drop').classList.toggle('hide', aba==='robo' || aba==='baixas' || aba==='saidas' || aba==='semana' || !!D);
+    $('#drop').classList.toggle('hide', aba==='robo' || aba==='baixas' || aba==='saidas' || aba==='semana' || aba==='extrato' || aba==='notif' || !!D);
     if(aba==='controle') renderControle();
     if(aba==='visao') renderVisao();
     if(aba==='fluxo') renderFluxo();
@@ -1485,10 +1539,11 @@ function mudarAba(aba) {
     if(aba==='baixas'){ renderBaixas(); carregarBaixas(); }
     if(aba==='saidas'){ renderSaidas(); carregarSaidas(); }
     if(aba==='semana'){ renderSemana(); carregarSemana(true); }
+    if(window.exAbriu && ['extrato','notif','saidas','pix','fluxo','fin','robo'].includes(aba)) exAbriu(aba);
     avisoPeriodo(aba);
 }
 function avisoPeriodo(aba){
-    if(!D || aba==='pix' || aba==='fin' || aba==='robo' || aba==='baixas' || aba==='saidas' || aba==='semana') return;
+    if(!D || aba==='pix' || aba==='fin' || aba==='robo' || aba==='baixas' || aba==='saidas' || aba==='semana' || aba==='extrato' || aba==='notif') return;
     const dias=diasNosDados(D.tabs);
     const ok=!dias.length || dias.some(d=>noPeriodo(d));
     const t=$('#msg').textContent;
@@ -1541,7 +1596,7 @@ async function loadCloud(silent){
     if(!sb) return;
     const tinhaDados = !!D;
     if(!tinhaDados) msg('☁ Carregando dados...');
-    const { data, error } = await sb.from('app_state').select('key,value').neq('key','saidas_modelos');
+    const { data, error } = await sb.from('app_state').select('key,value').not('key','in','(saidas_modelos,extrato_aprendizado,extrato_marcas,notificacoes,conc_resultado,conc_comando,conc_status,robo_entradas_contas)').not('key','like','extrato:%');
     if(error){
         registrarBancoRobo(false,'Falha ao acessar os dados. Verifique a internet e o login.');
         if(currentAba === 'robo') renderRobo();
@@ -4143,5 +4198,6 @@ setInterval(()=>{ if(sb && !document.hidden && currentAba==='semana' && !$('dial
 <script src="saida-print.js?v=1"></script>
 <script src="saida-print-tela.js?v=1"></script>
 <script src="contas-semana.js?v=1"></script>
+<script src="extrato-mes.js?v=1"></script>
 </body>
 </html>

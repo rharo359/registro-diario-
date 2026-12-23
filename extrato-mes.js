@@ -1,0 +1,596 @@
+/* Extrato do mês, Notificações e conferências com o extrato do banco (pedido do usuário em 23/12/2026).
+ *
+ * O usuário sobe o extrato do banco todo dia (aba Extrato). O painel guarda só as linhas novas, por mês, em app_state
+ * "extrato:AAAA-MM" ({ linhas: [[data, histórico, documento, valor, saldo, ordem]] }) e, com ele:
+ *  - monta o Extrato Completo do mês (Excel no formato do usuário, com classificação automática);
+ *  - acha as saídas do banco que não estão no Controle Celular (aba Saídas);
+ *  - PIX recebidos que não batem com os Lançamentos Manuais e os lançados que não caíram (aba Lançamentos Manuais);
+ *  - depósitos sem loja (aba Fluxo de Caixa), recebimentos DIMO/Parcelex fora do painel (aba Painel Financeiro);
+ *  - comissões da Claro (aba Extrato).
+ * Regra de datas: o banco lança fim de semana e feriado no próximo dia útil; no Controle Celular vale a data do pagamento.
+ * As contas (núcleo, sem tela) também rodam no node, para o robô da manhã: module.exports no fim.
+ * Nenhum nome, valor ou dado real fica neste arquivo (o repositório é público): tudo vem do banco de dados do painel. */
+(function (raiz) {
+'use strict';
+
+// ===================== NÚCLEO (sem tela) =====================
+const FERIADOS = new Set(['2026-01-01', '2026-04-03', '2026-04-21', '2026-05-01', '2026-06-04', '2026-09-07', '2026-10-12', '2026-11-02',
+    '2026-11-15', '2026-11-20', '2026-12-25', '2027-01-01', '2027-03-26', '2027-04-21', '2027-05-01', '2027-05-27', '2027-09-07',
+    '2027-10-12', '2027-11-02', '2027-11-15', '2027-11-20', '2027-12-25']);
+// CNPJs que aparecem no histórico do banco (não são dados pessoais: são as empresas parceiras)
+const CNPJ = { fiserv: '58092747000105', dimo: '54403563000150', parcelex: '14054623000151', claro: ['66970229000167', '40432544000147'] };
+const cent = v => Math.round((+v || 0) * 100) / 100;
+const dia = ymd => new Date(ymd + 'T12:00:00Z');
+const ymdDe_ = d => d.toISOString().slice(0, 10);
+function maisDias(ymd, n) { const d = dia(ymd); d.setUTCDate(d.getUTCDate() + n); return ymdDe_(d); }
+function util(ymd) { const w = dia(ymd).getUTCDay(); return w > 0 && w < 6 && !FERIADOS.has(ymd); }
+function proxUtil(ymd) { let d = ymd; for (let i = 0; i < 10 && !util(d); i++) d = maisDias(d, 1); return d; }
+function semAcento(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); }
+function chaveAprender(h) { return semAcento(h).replace(/\d{3,}/g, '#').replace(/\s+/g, ' ').trim(); }
+function numero(v) {
+    if (typeof v === 'number') return v;
+    let s = String(v || '').replace(/R\$|\s/g, ''); if (!s) return 0;
+    const neg = /^-|-$|\(.*\)|D$/i.test(s); s = s.replace(/[-()DC]/gi, '');
+    s = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
+    const n = parseFloat(s); return Number.isFinite(n) ? (neg ? -n : n) : 0;
+}
+function dataDe(v) {
+    if (v instanceof Date && !isNaN(v)) return ymdDe_(new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate(), 12)));
+    if (typeof v === 'number' && v > 20000 && v < 80000) return ymdDe_(new Date(Math.round((v - 25569) * 86400000) + 43200000));
+    const s = String(v || '').trim(); let m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+}
+const dmy = ymd => ymd ? ymd.slice(8, 10) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : '';
+const chaveLinha = l => [l.d, l.h, l.doc, cent(l.v).toFixed(2), l.s === null || l.s === undefined ? '' : cent(l.s).toFixed(2)].join('|');
+const linhaDe = a => ({ d: a[0], h: a[1], doc: a[2] || '', v: +a[3] || 0, s: a[4] === null || a[4] === '' || a[4] === undefined ? null : +a[4], o: +a[5] || 0 });
+const linhaPara = l => [l.d, l.h, l.doc, cent(l.v), l.s === null ? null : cent(l.s), l.o];
+
+/** Linhas de uma planilha de extrato (linhas cruas, como o SheetJS ou o openpyxl devolvem). Aceita o extrato do banco
+ *  (Data, Histórico, Documento, Valor, Saldo) e o Extrato Completo do usuário (DATA, HISTÓRICO DO BANCO, VALOR). */
+function lerPlanilha(rows) {
+    const t = c => semAcento(c).trim();
+    const hi = rows.findIndex(r => r.some(c => t(c) === 'DATA') && r.some(c => t(c).startsWith('HISTORICO')));
+    if (hi < 0) throw new Error('não achei o cabeçalho do extrato (Data, Histórico, Valor)');
+    const h = rows[hi].map(t), acha = f => h.findIndex(f);
+    const iD = acha(x => x === 'DATA'), iH = acha(x => x.startsWith('HISTORICO')), iDoc = acha(x => x.startsWith('DOC')),
+        iV = acha(x => x.startsWith('VALOR')), iS = acha(x => x.startsWith('SALDO'));
+    if (iV < 0) throw new Error('o extrato não tem a coluna Valor');
+    const linhas = [];
+    rows.slice(hi + 1).forEach((r, i) => {
+        const d = dataDe(r[iD]), hist = String(r[iH] || '').replace(/\s+/g, ' ').trim();
+        if (!d || !hist || /^SALDO (ANTERIOR|DO DIA|FINAL)/.test(semAcento(hist))) return;
+        const v = cent(numero(r[iV])); if (!v) return;
+        linhas.push({ d, h: hist, doc: iDoc >= 0 ? String(r[iDoc] ?? '').trim() : '', v, s: iS >= 0 && String(r[iS] ?? '').trim() !== '' ? cent(numero(r[iS])) : null, o: i });
+    });
+    return linhas;
+}
+
+/** Junta as linhas novas às que já estão guardadas, sem repetir. Um dia que veio inteiro no arquivo novo substitui o guardado
+ *  (o banco manda os dias anteriores de novo, e o dia de hoje cresce ao longo do dia). */
+function mesclar(guardadas, novas) {
+    const porDia = l => l.reduce((m, x) => ((m[x.d] = m[x.d] || []).push(x), m), {});
+    const G = porDia(guardadas), N = porDia(novas); let add = 0; const diasNovos = [];
+    Object.keys(N).forEach(d => {
+        const g = G[d] || [], n = N[d].slice().sort((a, b) => a.o - b.o);
+        const conta = l => l.reduce((m, x) => { const k = chaveLinha(x); m[k] = (m[k] || 0) + 1; return m; }, {});
+        const cg = conta(g), cn = conta(n);
+        if (Object.keys(cg).every(k => (cn[k] || 0) >= cg[k])) { add += n.length - g.length; G[d] = n.map((x, i) => ({ ...x, o: i })); }
+        else {
+            const sobra = {}; Object.keys(cn).forEach(k => { sobra[k] = cn[k] - (cg[k] || 0); });
+            const extra = n.filter(x => { const k = chaveLinha(x); if (sobra[k] > 0) { sobra[k]--; return true; } return false; });
+            add += extra.length; G[d] = g.concat(extra.map((x, i) => ({ ...x, o: g.length + i })));
+        }
+        if (!g.length && G[d].length) diasNovos.push(d);
+    });
+    const linhas = Object.keys(G).sort().reverse().flatMap(d => G[d].slice().sort((a, b) => a.o - b.o));
+    return { linhas, add, diasNovos };
+}
+/** Do mais antigo para o mais novo (o banco lista o mais novo primeiro). */
+const cronologico = linhas => linhas.slice().sort((a, b) => a.d.localeCompare(b.d) || b.o - a.o);
+/** Onde o saldo não fecha (saldo anterior + valor ≠ saldo): sinal de que falta algum dia ou lançamento. */
+function quebrasDeSaldo(linhas) {
+    const c = cronologico(linhas).filter(l => l.s !== null), q = [];
+    for (let i = 1; i < c.length; i++) if (Math.abs(cent(c[i - 1].s + c[i].v) - c[i].s) > 0.009) q.push({ de: c[i - 1], ate: c[i], falta: cent(c[i].s - c[i].v - c[i - 1].s) });
+    return q;
+}
+function tipo(l) {
+    const h = semAcento(l.h), tem = c => h.replace(/\D/g, ' ').split(' ').includes(c) || h.includes(c);
+    if (l.v < 0) return 'saida';
+    if (/FISERV/.test(h) && /ANTECIPACAO|CARTAO DE DEBITO|CREDENCIADORA/.test(h)) return 'maquininha';
+    if (tem(CNPJ.fiserv)) return 'pix_fiserv';
+    if (tem(CNPJ.dimo)) return 'dimo';
+    if (tem(CNPJ.parcelex)) return 'parcelex';
+    if (CNPJ.claro.some(tem)) return 'claro';
+    if (/DEP(OSITO)? (EM )?DINHEIRO|DEP DINHEIRO|DEPOSITO/.test(h)) return 'deposito';
+    if (/RENDIMENTO/.test(h)) return 'rendimento';
+    if (/DEVOLVIDO|ESTORNO/.test(h)) return 'estorno';
+    if (/PIX RECEBIDO|TED RECEBID|TRANSF/.test(h)) return 'pix';
+    return 'entrada';
+}
+const faixaVenda = v => v < 75 ? 'VENDA DE CHIP' : v < 399 ? 'VENDA DE ACESSÓRIO' : 'VENDA DE CELULAR';
+
+/** Saídas do banco × saídas pagas no Controle Celular (conta do banco, pelo dia do pagamento) e saídas do painel ainda não lançadas.
+ *  Primeiro valor igual no mesmo dia; depois uma linha do banco que paga várias contas juntas (soma). */
+function conferirSaidas(linhas, contas, painel, marcas) {
+    const cand = [];
+    (contas || []).forEach((c, i) => {
+        if (!c.pago || !(+c.vpago > 0) || !/SANTANDER/i.test(c.conta || '')) return;
+        cand.push({ id: 's' + i, dias: [c.pago, proxUtil(c.pago)], v: cent(c.vpago), c, fonte: 'sistema' });
+    });
+    (painel || []).forEach(s => {
+        const pg = s.paga ? (s.pagoDia || s.data) : ''; if (!pg || !/SANTANDER/i.test(s.conta || '')) return;
+        cand.push({ id: 'p' + s.id, dias: [pg, proxUtil(pg)], v: cent(s.valorPago || s.valorVenc || s.valor), c: { hist: s.historico, cat: s.categoria, local: s.ratear ? '' : s.local, rat: s.ratear ? 1 : 0, pago: pg }, fonte: 'painel' });
+    });
+    const usado = new Set(), achadas = [], faltam = [];
+    const saidas = linhas.filter(l => l.v < 0);
+    const resto = [];
+    saidas.forEach(l => {
+        const m = marcas && marcas[chaveLinha(l)]; if (m && m.acao === 'ignorar') return;
+        const v = cent(-l.v), c = cand.find(x => !usado.has(x.id) && x.v === v && x.dias.includes(l.d));
+        if (c) { usado.add(c.id); achadas.push({ l, contas: [c] }); } else resto.push(l);
+    });
+    // 2ª volta: mesmo valor com a data do pagamento até 3 dias antes ou 2 depois do banco (lançado com a data do dia em que mandou pagar)
+    const perto = (x, l) => { const d = (dia(l.d) - dia(x.c.pago)) / 864e5; return d >= -2 && d <= 3 ? Math.abs(d) : null; };
+    const r2 = []; resto.splice(0).forEach(l => {
+        const v = cent(-l.v), c = cand.filter(x => !usado.has(x.id) && x.v === v && perto(x, l) !== null).sort((a, b) => perto(a, l) - perto(b, l))[0];
+        if (c) { usado.add(c.id); achadas.push({ l, contas: [c], aviso: 'data diferente: no sistema ' + c.c.pago }); } else r2.push(l);
+    });
+    resto.push(...r2);
+    resto.splice(0).forEach(l => {
+        const v = Math.round(-l.v * 100), pool = cand.filter(x => !usado.has(x.id) && x.dias.includes(l.d)).slice(0, 40);
+        const comb = somaExata(pool.map(x => Math.round(x.v * 100)), v);
+        if (comb) { const cs = comb.map(i => pool[i]); cs.forEach(x => usado.add(x.id)); achadas.push({ l, contas: cs }); }
+        else resto.push(l);
+    });
+    // 3ª volta: diferença de centavos (até R$ 0,10) no mesmo período: localizada, mas com aviso
+    resto.forEach(l => {
+        const v = cent(-l.v), c = cand.filter(x => !usado.has(x.id) && Math.abs(x.v - v) <= 0.1 && perto(x, l) !== null).sort((a, b) => perto(a, l) - perto(b, l))[0];
+        if (c) { usado.add(c.id); achadas.push({ l, contas: [c], aviso: 'valor diferente: no sistema ' + c.v.toFixed(2) }); } else faltam.push(l);
+    });
+    return { achadas, faltam };
+}
+/** Índices de itens que somam exatamente o alvo (em centavos), até 12 itens. */
+function somaExata(vals, alvo) {
+    if (alvo <= 0 || vals.length < 2 || alvo > 5e7) return null;
+    const ant = new Map([[0, null]]);
+    for (let i = 0; i < vals.length; i++) {
+        const v = vals[i]; if (v > alvo) continue;
+        for (const [s, p] of [...ant.entries()]) { const n = s + v; if (n <= alvo && !ant.has(n)) { ant.set(n, { i, de: s }); if (n === alvo) break; } }
+        if (ant.has(alvo)) break;
+        if (ant.size > 200000) return null;
+    }
+    if (!ant.has(alvo)) return null;
+    const r = []; let s = alvo; while (s) { const p = ant.get(s); r.push(p.i); s = p.de; }
+    return r.length > 1 && r.length <= 12 ? r : null;
+}
+/** PIX: o que caiu na conta × os Lançamentos Manuais. Sobrando = caiu e não tem lançamento; não recebido = lançado e não caiu. */
+function conferirPix(linhas, listaPix, marcas, de, ate) {
+    const rec = linhas.filter(l => tipo(l) === 'pix' && l.d >= de && l.d <= ate), usado = new Set(), achados = [], sobrando = [];
+    const lanc = (listaPix || []).filter(p => (p.modalidade || 'PIX') === 'PIX').map(p => { const d = dataDe(p.dataHora || p.dataVenda); return { p, d, esp: proxUtil(d), v: cent(p.valor) }; }).filter(x => x.d);
+    rec.forEach(l => {
+        const c = lanc.filter(x => !usado.has(x.p.id) && x.v === cent(l.v) && (x.d === l.d || x.esp === l.d))
+            .sort((a, b) => (a.d === l.d ? 0 : 1) - (b.d === l.d ? 0 : 1))[0];
+        if (c) { usado.add(c.p.id); achados.push({ l, p: c.p }); }
+        else { const m = marcas && marcas[chaveLinha(l)]; sobrando.push({ l, ignorado: !!(m && m.acao === 'ignorar'), motivo: m && m.motivo || '' }); }
+    });
+    const naoRecebidos = lanc.filter(x => !usado.has(x.p.id) && x.esp >= de && x.esp <= ate)
+        .map(x => { const m = marcas && marcas['pix:' + x.p.id]; return { p: x.p, esperado: x.esp, justificado: !!m, motivo: m && m.motivo || '' }; });
+    return { achados, sobrando, naoRecebidos };
+}
+/** Depósitos em dinheiro no banco × depósitos registrados no painel (mesmo valor, até 5 dias antes). */
+function conferirDepositos(linhas, depositos, marcas) {
+    const usado = new Set(), ok = [], semLoja = [];
+    linhas.filter(l => tipo(l) === 'deposito').forEach(l => {
+        const m = marcas && marcas[chaveLinha(l)]; if (m && m.acao === 'ignorar') return;
+        const i = (depositos || []).findIndex((x, k) => !usado.has(k) && cent(x.valor) === cent(l.v) && x.data <= l.d && x.data >= maisDias(l.d, -5));
+        if (i >= 0) { usado.add(i); ok.push({ l, dep: depositos[i] }); } else semLoja.push(l);
+    });
+    return { ok, semLoja };
+}
+/** DIMO e Parcelex que caíram no banco × o que está no painel (aba 6 importada e recebimentos manuais). */
+function conferirFinanceiras(linhas, aba6, manuais, marcas) {
+    const painel = [];
+    if (aba6 && aba6.length) {
+        const h = aba6[0].map(x => semAcento(x)), iD = h.findIndex(x => x.includes('DATA')), iF = h.findIndex(x => x.includes('FINANCEIRA')), iV = h.findIndex(x => x.includes('VALOR'));
+        aba6.slice(1).forEach(r => { const d = dataDe(r[iD]); if (d) painel.push({ d, f: semAcento(r[iF]).includes('PARCELEX') ? 'parcelex' : 'dimo', v: cent(numero(r[iV])) }); });
+    }
+    (manuais || []).forEach(m => painel.push({ d: m.data, f: String(m.financeira).toUpperCase() === 'PARCELEX' ? 'parcelex' : 'dimo', v: cent(m.valor) }));
+    const usado = new Set(), fora = [];
+    linhas.filter(l => ['dimo', 'parcelex'].includes(tipo(l))).forEach(l => {
+        const m = marcas && marcas[chaveLinha(l)]; if (m && m.acao === 'ignorar') return;
+        const i = painel.findIndex((x, k) => !usado.has(k) && x.f === tipo(l) && x.v === cent(l.v) && Math.abs(dia(x.d) - dia(l.d)) <= 3 * 864e5);
+        if (i >= 0) usado.add(i); else fora.push(l);
+    });
+    return { fora };
+}
+/** Comissões da Claro: o que caiu no banco por mês × o que foi lançado no sistema para receber (entradas com vencimento no mês). */
+function claro(linhas, entradas, de, ate) {
+    const meses = {};
+    const mes = d => d.slice(0, 7), m = k => meses[k] = meses[k] || { mes: k, previsto: 0, recebido: 0, nPrev: 0, nRec: 0, itensRec: [], itensPrev: [] };
+    linhas.filter(l => tipo(l) === 'claro' && l.d >= de && l.d <= ate).forEach(l => { const x = m(mes(l.d)); x.recebido += l.v; x.nRec++; x.itensRec.push(l); });
+    (entradas || []).filter(e => /CLARO|COMISS|REBATE/.test(semAcento(e.hist + ' ' + e.cat)) && e.venc >= de && e.venc <= ate)
+        .forEach(e => { const x = m(mes(e.venc)); x.previsto += +e.valor || 0; x.nPrev++; x.itensPrev.push(e); });
+    return Object.values(meses).sort((a, b) => a.mes.localeCompare(b.mes)).map(x => ({ ...x, previsto: cent(x.previsto), recebido: cent(x.recebido), dif: cent(x.recebido - x.previsto) }));
+}
+/** Classificação de uma linha para o Extrato Completo: [mãe, categoria, histórico do Controle Celular, filial, origem]. */
+function classificar(l, achada, aprendizado) {
+    const t = tipo(l);
+    if (t === 'claro') return ['RECEITA', 'PAGAMENTO CLARO COMISSÃO/REBATE', '', '', 'regra'];
+    if (t === 'deposito') return ['DEPÓSITO EM DINHEIRO – FECHAMENTO DE CAIXA', 'DEPÓSITO EM DINHEIRO – FECHAMENTO DE CAIXA', '', '', 'regra'];
+    if (t === 'rendimento') return ['RENDIMENTO LIQUIDO DE CONTAMAX', 'RENDIMENTO LIQUIDO DE CONTAMAX', '', '', 'regra'];
+    if (t === 'estorno') return ['RECEITA', 'ESTORNO DE PAGAMENTO', '', '', 'regra'];
+    if (l.v > 0) { const c = faixaVenda(l.v); return ['RECEITA', c, c, '', 'regra']; }
+    if (achada && achada.contas.length) {
+        const c = achada.contas[0].c, lojas = new Set(achada.contas.map(x => x.c.rat ? '*' : (x.c.local || '')));
+        const ap = aprendizado && aprendizado[chaveAprender(l.h)];
+        const fil = lojas.size > 1 ? 'VÁRIAS' : c.rat ? (ap && /LOJAS/.test(ap[3]) ? ap[3] : '8 LOJAS') : (c.local || '');
+        return [c.mae || (ap ? ap[0] : ''), c.cat || '', achada.contas.map(x => x.c.hist).filter(Boolean).join(' + '), fil, achada.contas[0].fonte];
+    }
+    const ap = aprendizado && aprendizado[chaveAprender(l.h)];
+    if (ap && ap[5] >= 0.6) return [ap[0], ap[1], ap[2], ap[3], 'sugestao'];
+    return ['', '', '', '', ''];
+}
+/** Linhas do Extrato Completo do mês, no formato do usuário (mais novo primeiro). */
+function extratoCompleto(linhas, achadas, aprendizado) {
+    const porChave = new Map(achadas.map(a => [chaveLinha(a.l), a]));
+    return linhas.slice().sort((a, b) => b.d.localeCompare(a.d) || a.o - b.o).map(l => {
+        const c = classificar(l, porChave.get(chaveLinha(l)), aprendizado);
+        return { l, mae: c[0], cat: c[1], hcc: c[2], filial: c[3], origem: c[4] };
+    });
+}
+
+const NUCLEO = { FERIADOS, CNPJ, cent, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
+    quebrasDeSaldo, tipo, conferirSaidas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
+if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
+raiz.ExtratoNucleo = NUCLEO;
+
+// ===================== TELA =====================
+const X = NUCLEO, $q = s => document.querySelector(s);
+const EX = raiz.EX = { meses: {}, lista: [], mes: '', marcas: {}, notif: [], aprendizado: null, contas: null, contasEm: '', carregando: false, resultado: null };
+const mesHoje = () => sdHojeX().slice(0, 7);
+function sdHojeX() { return typeof sdHoje === 'function' ? sdHoje() : new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); }
+const nomeMes = m => ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][+m.slice(5, 7) - 1] + ' de ' + m.slice(0, 4);
+const R = v => (typeof brl === 'function' ? brl(v) : 'R$ ' + cent(v).toFixed(2));
+
+async function ler(chave) { const { data, error } = await sb.from('app_state').select('value,updated_at').eq('key', chave).maybeSingle(); if (error) throw new Error(error.message); return data; }
+async function gravar(chave, valor) { const { error } = await sb.from('app_state').upsert({ key: chave, value: valor, updated_at: new Date().toISOString() }); if (error) throw new Error(error.message); }
+
+/** Aviso na aba Notificações (o painel e os robôs escrevem aqui). */
+async function notificar(nivel, titulo, texto, origem) {
+    if (!sb) return;
+    try {
+        const atual = await ler('notificacoes'), l = Array.isArray(atual && atual.value) ? atual.value : [];
+        l.unshift({ em: new Date().toISOString(), nivel, titulo, texto: texto || '', origem: origem || 'painel' });
+        EX.notif = l.slice(0, 400); await gravar('notificacoes', EX.notif);
+        if (currentAba === 'notif') renderNotif();
+    } catch (e) { console.warn('notificação', e); }
+}
+raiz.exNotificar = notificar;
+
+async function carregarLista() {
+    const { data, error } = await sb.from('app_state').select('key,updated_at').like('key', 'extrato:%');
+    if (error) throw new Error(error.message);
+    EX.lista = (data || []).map(r => r.key.slice(8)).sort();
+}
+async function garantirMeses(meses, forcar) {
+    for (const m of meses) {
+        if (EX.meses[m] && !forcar) continue;
+        const r = await ler('extrato:' + m);
+        EX.meses[m] = r && r.value && Array.isArray(r.value.linhas) ? r.value.linhas.map(X.linhaDe) : [];
+    }
+}
+const mesesEntre = (de, ate) => { const l = []; let m = de.slice(0, 7); while (m <= ate.slice(0, 7)) { l.push(m); const [a, b] = m.split('-').map(Number); m = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, '0')}`; } return l; };
+const linhasEntre = (de, ate) => mesesEntre(de, ate).flatMap(m => EX.meses[m] || []).filter(l => l.d >= de && l.d <= ate);
+async function carregarBase(forcar) {
+    if (!sb || EX.carregando) return;
+    EX.carregando = true;
+    try {
+        await carregarLista();
+        const ultimo = EX.lista[EX.lista.length - 1] || mesHoje();
+        if (!EX.mes) EX.mes = EX.lista.includes(mesHoje()) ? mesHoje() : ultimo;
+        const ant = mesesEntre(X.maisDias(EX.mes + '-01', -40), EX.mes + '-01');
+        await garantirMeses([...new Set(ant.concat([EX.mes]))].filter(m => EX.lista.includes(m)), forcar);
+        const [mc, ap, nt, cs, en, rs] = await Promise.all(['extrato_marcas', 'extrato_aprendizado', 'notificacoes', 'robo_semana_contas', 'robo_entradas_contas', 'conc_resultado']
+            .map(k => k === 'robo_semana_contas' || k === 'conc_resultado' ? sb.from('app_state').select('updated_at').eq('key', k).maybeSingle().then(r => r.data) : ler(k)));
+        EX.marcas = (mc && mc.value) || {}; EX.aprendizado = (ap && ap.value) || {}; EX.notif = Array.isArray(nt && nt.value) ? nt.value : [];
+        EX.entradas = en && en.value ? linhasSistema(en.value) : [];
+        if (cs && cs.updated_at !== EX.contasEm) { const c = await ler('robo_semana_contas'); EX.contas = c ? linhasSistema(c.value) : []; EX.contasEm = cs.updated_at; EX.contasInfo = c && c.value; }
+        if (rs && (!EX.resultado || rs.updated_at !== EX.resultadoEm)) { const r = await ler('conc_resultado'); EX.resultado = r && r.value; EX.resultadoEm = rs.updated_at; }
+    } finally { EX.carregando = false; }
+}
+function linhasSistema(d) { const c = (d && d.colunas) || []; return ((d && d.linhas) || []).map(a => { const o = {}; c.forEach((k, i) => { o[k] = a[i]; }); return o; }); }
+
+// ----- importar o extrato -----
+async function importarExtrato(files) {
+    files = [...(files || [])]; if (!files.length || !sb) return;
+    const st = $q('#exEstado'); st.textContent = 'Lendo o extrato…';
+    try {
+        await carregarLista();
+        let novas = [];
+        for (const f of files) {
+            const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true });
+            novas = novas.concat(X.lerPlanilha(rows).map(l => ({ ...l, o: l.o + novas.length })));
+        }
+        if (!novas.length) throw new Error('o arquivo não tem lançamentos');
+        const porMes = novas.reduce((m, l) => ((m[l.d.slice(0, 7)] = m[l.d.slice(0, 7)] || []).push(l), m), {});
+        let add = 0; const dias = new Set(), resumo = [];
+        for (const m of Object.keys(porMes).sort()) {
+            await garantirMeses([m], true);
+            const r = X.mesclar(EX.meses[m] || [], porMes[m]);
+            if (r.add || !EX.lista.includes(m)) {
+                await gravar('extrato:' + m, { linhas: r.linhas.map(X.linhaPara), em: new Date().toISOString() });
+                EX.meses[m] = r.linhas; if (!EX.lista.includes(m)) EX.lista.push(m);
+            }
+            add += r.add; porMes[m].forEach(l => dias.add(l.d)); if (r.add) resumo.push(`${nomeMes(m)}: ${r.add} nova(s)`);
+        }
+        const ds = [...dias].sort(), periodo = `${X.dmy(ds[0])} a ${X.dmy(ds[ds.length - 1])}`;
+        const txt = add ? `✅ Extrato salvo (${periodo}): ${add} linha(s) nova(s). As repetidas foram ignoradas.` : `Nada novo: todas as ${novas.length} linhas desse extrato (${periodo}) já estavam guardadas.`;
+        st.textContent = txt; EX.mes = ds[ds.length - 1].slice(0, 7);
+        if (add) notificar('ok', 'Extrato do banco salvo', `${periodo}: ${add} linha(s) nova(s)${resumo.length > 1 ? ' (' + resumo.join('; ') + ')' : ''}.`);
+        renderExtrato(true);
+    } catch (e) { st.textContent = '❌ Não consegui ler o extrato: ' + e.message; }
+    finally { const i = $q('#exArquivo'); if (i) i.value = ''; }
+}
+
+// ----- marcas (ignorar, justificar) -----
+async function marcar(chave, valor) {
+    const atual = await ler('extrato_marcas'), m = (atual && atual.value) || {};
+    if (valor) m[chave] = { ...valor, em: new Date().toISOString() }; else delete m[chave];
+    await gravar('extrato_marcas', m); EX.marcas = m;
+}
+raiz.exIgnorar = async (k, pedir) => {
+    const motivo = pedir ? prompt('Por que ignorar? (ex.: reembolso, transferência do chefe)', '') : '';
+    if (motivo === null) return;
+    await marcar(k, { acao: 'ignorar', motivo }); renderTudo();
+};
+raiz.exDesfazer = async k => { await marcar(k, null); renderTudo(); };
+raiz.exEditarPix = id => {
+    const p = listaPix.find(x => x.id === id); if (!p) return;
+    const loja = prompt('Loja deste PIX (' + lojasNomes.join(', ') + '):', p.loja || ''); if (loja === null) return;
+    if (loja && !lojasNomes.includes(loja)) return alert('Loja não encontrada. Escreva igual à lista.');
+    const quando = prompt('Data e hora do atendimento (dd/mm/aaaa hh:mm):', p.dataHora ? new Date(p.dataHora).toLocaleString('pt-BR').slice(0, 16).replace(',', '') : ''); if (quando === null) return;
+    const m = quando.match(/(\d{2})\/(\d{2})\/(\d{4})\s*(\d{2}):(\d{2})/); if (!m) return alert('Use o formato dd/mm/aaaa hh:mm.');
+    p.loja = loja || p.loja; p.dataHora = `${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}`; p.dataVenda = `${m[3]}-${m[2]}-${m[1]}`;
+    persist('lista_pix', listaPix); renderTudo();
+};
+raiz.exJustificarPix = async id => {
+    const motivo = prompt('Justificativa deste PIX (ex.: loja não mandou comprovante, cliente pagou em dinheiro):', '');
+    if (motivo === null) return; await marcar('pix:' + id, { acao: 'justificado', motivo }); renderTudo();
+};
+
+// ----- contas do período -----
+function periodoConferencia() { const ate = ultimaData() || sdHojeX(); return { de: X.maisDias(ate, -45) < EX.mes + '-01' ? X.maisDias(ate, -45) : EX.mes + '-01', ate }; }
+function ultimaData() { const t = EX.lista.flatMap(m => (EX.meses[m] || []).map(l => l.d)).sort(); return t[t.length - 1] || ''; }
+function primeiraData() { const m = EX.lista[0]; const t = m && EX.meses[m] ? EX.meses[m].map(l => l.d).sort() : []; return t[0] || ''; }
+function conferencia(de, ate) {
+    const p0 = primeiraData(); if (p0 && de < p0) de = p0;   // antes do primeiro extrato guardado não dá para conferir
+    const linhas = linhasEntre(de, ate);
+    return {
+        linhas,
+        saidas: X.conferirSaidas(linhas, EX.contas, typeof saidas !== 'undefined' ? saidas.filter(s => !(sdr.robo_saidas_lancadas || {})[s.id] || (sdr.robo_saidas_lancadas[s.id] || {}).situacao !== 'lancada') : [], EX.marcas),
+        pix: X.conferirPix(linhas, typeof listaPix !== 'undefined' ? listaPix : [], EX.marcas, de, ate),
+        dep: X.conferirDepositos(linhas, typeof depositos !== 'undefined' ? depositos : [], EX.marcas),
+        fin: X.conferirFinanceiras(linhas, typeof T === 'function' && D ? T(6) : [], typeof recebManuais !== 'undefined' ? recebManuais : [], EX.marcas)
+    };
+}
+const contasCobrem = (de, ate) => !!(EX.contasInfo && EX.contasInfo.de <= X.maisDias(de, -40) && EX.contasInfo.em);
+
+// ===================== ABA EXTRATO =====================
+function renderExtrato() {
+    const box = $q('#abaExtrato'); if (!box || box.classList.contains('hide')) return;
+    const sel = $q('#exMes'), meses = [...new Set(EX.lista.concat([mesHoje()]))].sort().reverse();
+    sel.innerHTML = meses.map(m => `<option value="${m}"${m === EX.mes ? ' selected' : ''}>${nomeMes(m)}</option>`).join('');
+    const linhas = EX.meses[EX.mes] || [];
+    if (!linhas.length) {
+        $q('#exResumo').innerHTML = `<p class="robo-meta">Nenhum extrato guardado em ${nomeMes(EX.mes)}. Toque em <b>Enviar extrato</b> e escolha o arquivo do banco.</p>`;
+        ['#exTabela', '#exClaro', '#exSaldo'].forEach(s => { $q(s).innerHTML = ''; }); $q('#exBaixar').disabled = true; return;
+    }
+    const ds = linhas.map(l => l.d).sort(), de = ds[0], ate = ds[ds.length - 1];
+    const ent = linhas.filter(l => l.v > 0).reduce((t, l) => t + l.v, 0), sai = linhas.filter(l => l.v < 0).reduce((t, l) => t - l.v, 0);
+    const c = conferencia(de, ate), comp = X.extratoCompleto(linhas, c.saidas.achadas, EX.aprendizado);
+    EX.completo = comp;
+    const semClass = comp.filter(x => !x.cat).length, sug = comp.filter(x => x.origem === 'sugestao').length;
+    const quebras = X.quebrasDeSaldo(linhas);
+    $q('#exResumo').innerHTML = `<div class="ex-cards">
+        <div><small>Período guardado</small><b>${X.dmy(de)} a ${X.dmy(ate)}</b><span>${linhas.length} lançamentos</span></div>
+        <div><small>Entradas</small><b class="ok">${R(ent)}</b><span>${linhas.filter(l => l.v > 0).length} linhas</span></div>
+        <div><small>Saídas</small><b class="ba">${R(sai)}</b><span>${linhas.filter(l => l.v < 0).length} linhas</span></div>
+        <div><small>Classificação</small><b>${comp.length - semClass} de ${comp.length}</b><span>${semClass ? semClass + ' em branco' : 'todas preenchidas'}${sug ? ' · ' + sug + ' por sugestão' : ''}</span></div></div>`;
+    $q('#exSaldo').innerHTML = quebras.length ? `<p class="ex-alerta">⚠️ O saldo não fecha em ${quebras.length} ponto(s): pode estar faltando um dia de extrato. ${quebras.slice(0, 5).map(q => `Entre ${X.dmy(q.de.d)} e ${X.dmy(q.ate.d)} (diferença ${R(q.falta)})`).join('; ')}.</p>`
+        : linhas.some(l => l.s !== null) ? '<p class="robo-meta">✅ O saldo fecha linha a linha: não falta nenhum lançamento entre o primeiro e o último dia guardado.</p>' : '';
+    $q('#exBaixar').disabled = false;
+    const f = semAcento($q('#exBusca').value || ''), so = $q('#exFiltro').value;
+    const vis = comp.filter(x => (!f || semAcento(x.l.h + ' ' + x.cat + ' ' + x.hcc + ' ' + x.filial).includes(f))
+        && (!so || (so === 'branco' ? !x.cat : so === 'entrada' ? x.l.v > 0 : so === 'saida' ? x.l.v < 0 : so === 'sugestao' ? x.origem === 'sugestao' : true)));
+    const orig = { sistema: '<span class="tag s">sistema</span>', painel: '<span class="tag m">painel</span>', sugestao: '<span class="tag p">sugestão</span>', regra: '' };
+    $q('#exTabela').innerHTML = `<p class="robo-meta">${vis.length} de ${comp.length} linhas.</p><table class="ex-tab"><thead><tr><th>Data</th><th>Histórico do banco</th><th class="num">Valor</th><th>Categoria</th><th>Histórico no Controle Celular</th><th>Filial</th></tr></thead><tbody>${vis.slice(0, 600).map(x =>
+        `<tr class="${x.cat ? '' : 'ex-branco'}"><td>${X.dmy(x.l.d)}</td><td>${esc(x.l.h)}</td><td class="num ${x.l.v > 0 ? 'ok' : 'ba'}">${R(x.l.v)}</td><td>${esc(x.cat)}${x.mae && x.mae !== x.cat ? `<br><small>${esc(x.mae)}</small>` : ''} ${orig[x.origem] || ''}</td><td>${esc(x.hcc)}</td><td>${esc(x.filial)}</td></tr>`).join('')}</tbody></table>${vis.length > 600 ? '<p class="robo-meta">Mostrando as 600 primeiras. Use a busca para achar o resto.</p>' : ''}`;
+    renderClaro();
+    renderResultadoConc();
+}
+function baixarCompleto() {
+    if (!EX.completo || !EX.completo.length) return;
+    const ent = cent(EX.completo.filter(x => x.l.v > 0).reduce((t, x) => t + x.l.v, 0)), sai = cent(EX.completo.filter(x => x.l.v < 0).reduce((t, x) => t - x.l.v, 0));
+    const linhas = [['DATA', ' HISTÓRICO DO BANCO', 'VALOR ', 'CATEGORIA MÃE ', 'CATEGORIA', 'Coluna1', ' HISTÓRICO DO CONTROLE CELULAR', 'FILIAIS ', '', '', '']];
+    EX.completo.forEach((x, i) => {
+        const r = [X.dmy(x.l.d), x.l.h, x.l.v, x.mae, x.cat, x.l.v > 0 ? 'ENTRADA' : 'SAÍDA', x.hcc, x.filial, '', '', ''];
+        if (i === 0) { r[9] = 'ENTRADA'; r[10] = ent; } if (i === 1) { r[9] = 'SAÍDA'; r[10] = sai; } if (i === 2) { r[10] = cent(ent - sai); }
+        linhas.push(r);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(linhas); ws['!cols'] = [{ wch: 11 }, { wch: 48 }, { wch: 12 }, { wch: 28 }, { wch: 30 }, { wch: 9 }, { wch: 50 }, { wch: 22 }, { wch: 2 }, { wch: 9 }, { wch: 14 }];
+    for (let i = 2; i <= linhas.length; i++) { const c = ws['C' + i]; if (c) c.z = '#,##0.00'; }
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'MES ' + EX.mes.slice(5, 7));
+    XLSX.writeFile(wb, `EXTRATO COMPLETO ${EX.mes.slice(5, 7)}-${EX.mes.slice(0, 4)}.xlsx`);
+}
+function renderClaro() {
+    const de = $q('#exClaroDe').value || X.maisDias(EX.mes + '-01', -150), ate = $q('#exClaroAte').value || (ultimaData() || sdHojeX());
+    if (!$q('#exClaroDe').value) $q('#exClaroDe').value = de; if (!$q('#exClaroAte').value) $q('#exClaroAte').value = ate;
+    garantirMeses(mesesEntre(de, ate).filter(m => EX.lista.includes(m) && !EX.meses[m])).then(() => {
+        const l = X.claro(linhasEntre(de, ate), EX.entradas, de, ate), temPrev = (EX.entradas || []).length > 0;
+        const tot = l.reduce((t, x) => ({ p: t.p + x.previsto, r: t.r + x.recebido }), { p: 0, r: 0 });
+        $q('#exClaro').innerHTML = l.length ? `<table class="ex-tab"><thead><tr><th>Mês</th><th class="num">Devia receber</th><th class="num">Recebido no banco</th><th class="num">Diferença</th></tr></thead><tbody>${l.map(x =>
+            `<tr><td>${nomeMes(x.mes)}</td><td class="num">${temPrev ? R(x.previsto) + ` <small>(${x.nPrev})</small>` : '—'}</td><td class="num ok">${R(x.recebido)} <small>(${x.nRec})</small></td><td class="num ${temPrev ? (x.dif < -0.009 ? 'ba' : 'ok') : ''}">${temPrev ? (x.dif > 0.009 ? '+' : '') + R(x.dif) : '—'}</td></tr>`).join('')}
+            <tr class="tot"><td>Total</td><td class="num">${temPrev ? R(tot.p) : '—'}</td><td class="num">${R(tot.r)}</td><td class="num">${temPrev ? R(cent(tot.r - tot.p)) : '—'}</td></tr></tbody></table>`
+            + (temPrev ? '' : '<p class="robo-meta">O "devia receber" aparece quando o robô ler as entradas do Controle Celular (comissões lançadas com 45 dias).</p>')
+            : '<p class="robo-meta">Nenhum pagamento da Claro no extrato guardado nesse período.</p>';
+    });
+}
+
+// ===================== SAÍDAS NÃO LOCALIZADAS (aba Saídas) =====================
+function renderSaidasFaltam() {
+    const box = $q('#exSaidasBox'); if (!box) return;
+    if (!EX.lista.length) { $q('#exSaidasLista').innerHTML = '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para ver aqui as saídas que não estão no Controle Celular.</p>'; return; }
+    const ate = $q('#exSdAte').value || ultimaData(), de = $q('#exSdDe').value || [X.maisDias(ate, -14), primeiraData()].sort()[1];
+    if (!$q('#exSdDe').value) $q('#exSdDe').value = de; if (!$q('#exSdAte').value) $q('#exSdAte').value = ate;
+    garantirMeses(mesesEntre(X.maisDias(de, -5), ate).filter(m => EX.lista.includes(m) && !EX.meses[m])).then(() => {
+        const c = conferencia(de, ate), f = c.saidas.faltam.slice().sort((a, b) => b.d.localeCompare(a.d) || a.o - b.o);
+        const ign = c.linhas.filter(l => l.v < 0 && EX.marcas[X.chaveLinha(l)] && EX.marcas[X.chaveLinha(l)].acao === 'ignorar');
+        const tot = f.reduce((t, l) => t - l.v, 0), sis = EX.contasInfo;
+        $q('#exSdResumo').textContent = `${f.length} saída(s) do banco sem lançamento no Controle Celular de ${X.dmy(de)} a ${X.dmy(ate)}, total ${R(tot)}. ` +
+            `${c.saidas.achadas.length} localizada(s).` + (sis ? ` Contas do sistema lidas em ${dataHoraRobo(sis.em)}.` : ' O robô ainda não leu as contas do sistema.');
+        EX.faltamSaidas = f;
+        $q('#exSaidasLista').innerHTML = f.length ? `<table class="ex-tab"><thead><tr><th>Data no banco</th><th>Histórico do banco</th><th class="num">Valor</th><th>Sugestão</th><th></th></tr></thead><tbody>${f.map((l, i) => {
+            const ap = EX.aprendizado && EX.aprendizado[X.chaveAprender(l.h)];
+            return `<tr><td>${X.dmy(l.d)}</td><td>${esc(l.h)}</td><td class="num ba">${R(-l.v)}</td><td><small>${ap && ap[5] >= 0.6 ? esc(ap[2] || ap[1]) : ''}</small></td>
+            <td class="ex-acoes"><button class="pri" onclick="exLancarSaida(${i})">Lançar</button><button onclick="exIgnorar('${esc(X.chaveLinha(l))}',true)" title="Não é para lançar">Ignorar</button></td></tr>`; }).join('')}</tbody></table>`
+            : '<p class="robo-meta">✅ Todas as saídas do banco nesse período estão no Controle Celular (ou no painel esperando o robô).</p>';
+        $q('#exSaidasIgn').innerHTML = ign.length ? `<details class="sm-grupo"><summary>Ignoradas (${ign.length})</summary>${ign.map(l => `<div class="sm-ja"><span>${X.dmy(l.d)} · ${esc(l.h)} <small>${R(-l.v)} ${esc(EX.marcas[X.chaveLinha(l)].motivo || '')}</small></span><button onclick="exDesfazer('${esc(X.chaveLinha(l))}')">Voltar</button></div>`).join('')}</details>` : '';
+    });
+}
+/** Abre a mesma tela do lançamento pelo print, já com data, valor e favorecido; falta só o histórico. */
+raiz.exLancarSaida = i => {
+    const l = (EX.faltamSaidas || [])[i]; if (!l) return;
+    const nome = l.h.replace(/^(PIX ENVIADO|PAGAMENTO DE BOLETO OUTROS BANCOS|PAGAMENTO DE BOLETO|TED ENVIADA|PAGAMENTO)\s*/i, '').replace(/\d{6,}/g, '').trim();
+    if (typeof raiz.spDoExtrato === 'function') raiz.spDoExtrato({ valor: cent(-l.v), data: l.d, recebedor: nome, historicoBanco: l.h });
+};
+
+// ===================== PIX (aba Lançamentos Manuais) =====================
+function renderPixConf() {
+    if (!$q('#exPixBox')) return;
+    if (!EX.lista.length) { $q('#exPixConteudo').innerHTML = '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para conferir os PIX.</p>'; return; }
+    const ate = $q('#exPixAte').value || ultimaData(), de = $q('#exPixDe').value || (ate.slice(0, 7) + '-01');
+    if (!$q('#exPixDe').value) $q('#exPixDe').value = de; if (!$q('#exPixAte').value) $q('#exPixAte').value = ate;
+    garantirMeses(mesesEntre(de, ate).filter(m => EX.lista.includes(m) && !EX.meses[m])).then(() => {
+        const c = conferencia(de, ate).pix, sob = c.sobrando.filter(x => !x.ignorado), ign = c.sobrando.filter(x => x.ignorado);
+        const nr = c.naoRecebidos.filter(x => !x.justificado), just = c.naoRecebidos.filter(x => x.justificado);
+        const tS = sob.reduce((t, x) => t + x.l.v, 0), tN = nr.reduce((t, x) => t + cent(x.p.valor), 0);
+        $q('#exPixConteudo').innerHTML = `<div class="ex-cards"><div><small>Batem com o lançado</small><b class="ok">${c.achados.length}</b><span>PIX</span></div>
+            <div><small>Sobrando na conta</small><b class="${sob.length ? 'ba' : 'ok'}">${R(tS)}</b><span>${sob.length} PIX sem lançamento</span></div>
+            <div><small>Lançados e não recebidos</small><b class="${nr.length ? 'ba' : 'ok'}">${R(tN)}</b><span>${nr.length} PIX</span></div></div>
+        <h4>💰 Sobrando na conta (caiu e não tem lançamento manual)</h4>${sob.length ? `<table class="ex-tab"><tbody>${sob.map(x => `<tr><td>${X.dmy(x.l.d)}</td><td>${esc(x.l.h)}</td><td class="num ok">${R(x.l.v)}</td><td class="ex-acoes"><button onclick="exIgnorar('${esc(X.chaveLinha(x.l))}',true)">Ignorar</button></td></tr>`).join('')}</tbody></table>` : '<p class="robo-meta">Nenhum.</p>'}
+        ${ign.length ? `<details class="sm-grupo"><summary>Ignorados (${ign.length}, ${R(ign.reduce((t, x) => t + x.l.v, 0))})</summary>${ign.map(x => `<div class="sm-ja"><span>${X.dmy(x.l.d)} · ${esc(x.l.h)} <small>${R(x.l.v)} ${esc(x.motivo)}</small></span><button onclick="exDesfazer('${esc(X.chaveLinha(x.l))}')">Voltar</button></div>`).join('')}</details>` : ''}
+        <h4>⚠️ Divergentes: lançados e não recebidos no banco</h4>${nr.length ? `<table class="ex-tab"><tbody>${nr.map(x => `<tr><td>${X.dmy(X.dataDe(x.p.dataHora || x.p.dataVenda))}</td><td>${esc(x.p.loja || '—')}</td><td class="num ba">${R(x.p.valor)}</td><td><small>esperado no banco em ${X.dmy(x.esperado)}</small></td><td class="ex-acoes"><button onclick="exEditarPix(${JSON.stringify(x.p.id)})">Loja/data</button><button onclick="exJustificarPix(${JSON.stringify(String(x.p.id))})">Justificar</button></td></tr>`).join('')}</tbody></table>` : '<p class="robo-meta">Nenhum.</p>'}
+        ${just.length ? `<details class="sm-grupo"><summary>Justificados (${just.length})</summary>${just.map(x => `<div class="sm-ja"><span>${esc(x.p.loja || '')} · ${R(x.p.valor)} <small>${esc(x.motivo)}</small></span><button onclick="exDesfazer('pix:${esc(String(x.p.id))}')">Voltar</button></div>`).join('')}</details>` : ''}`;
+    });
+}
+
+// ===================== DEPÓSITOS (aba Fluxo de Caixa) e DIMO/PARCELEX (aba Painel Financeiro) =====================
+function renderDepConf() {
+    if (!$q('#exDepBox')) return;
+    if (!EX.lista.length) { $q('#exDepConteudo').innerHTML = '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para ver os depósitos que caíram na conta.</p>'; return; }
+    const ate = ultimaData(), de = X.maisDias(ate, -60);
+    garantirMeses(mesesEntre(de, ate).filter(m => EX.lista.includes(m) && !EX.meses[m])).then(() => {
+        const c = conferencia(de, ate).dep; EX.depSemLoja = c.semLoja;
+        $q('#exDepConteudo').innerHTML = c.semLoja.length ? `<p class="robo-meta">Caíram na conta e ainda não têm loja. Diga de qual loja e de qual dia é: o depósito entra no caixa do painel.</p><table class="ex-tab"><tbody>${c.semLoja.map((l, i) =>
+            `<tr><td>${X.dmy(l.d)}</td><td>${esc(l.h)}</td><td class="num ok">${R(l.v)}</td><td class="ex-acoes"><select id="exDepLoja${i}"><option value="">Loja…</option>${(typeof lojasNomes !== 'undefined' ? lojasNomes : []).map(n => `<option>${esc(n)}</option>`).join('')}</select><input type="date" id="exDepData${i}" value="${l.d}"><button class="pri" onclick="exDepSalvar(${i})">Salvar</button><button onclick="exIgnorar('${esc(X.chaveLinha(l))}',true)">Ignorar</button></td></tr>`).join('')}</tbody></table>`
+            : `<p class="robo-meta">✅ Todos os ${c.ok.length} depósito(s) em dinheiro dos últimos 60 dias já estão no caixa do painel.</p>`;
+    });
+}
+raiz.exDepSalvar = i => {
+    const l = (EX.depSemLoja || [])[i], loja = $q('#exDepLoja' + i).value, data = $q('#exDepData' + i).value;
+    if (!l || !loja || !data) return alert('Escolha a loja e o dia do depósito.');
+    depositos.push({ loja, data, valor: cent(l.v) }); persist('depositos_caixa', depositos);
+    notificar('ok', 'Depósito com loja', `${loja}: ${R(l.v)} de ${X.dmy(data)} entrou no caixa do painel.`);
+    renderDepConf(); if (typeof renderFluxo === 'function' && currentAba === 'fluxo') renderFluxo();
+};
+function renderFinConf() {
+    if (!$q('#exFinBox')) return;
+    if (!EX.lista.length) { $q('#exFinConteudo').innerHTML = '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para conferir os recebimentos da DIMO e da Parcelex.</p>'; return; }
+    const ate = ultimaData(), de = X.maisDias(ate, -60);
+    garantirMeses(mesesEntre(de, ate).filter(m => EX.lista.includes(m) && !EX.meses[m])).then(() => {
+        const c = conferencia(de, ate).fin; EX.finFora = c.fora;
+        $q('#exFinConteudo').innerHTML = c.fora.length ? `<p class="robo-meta">Caíram no banco e não estão no painel. Toque em Incluir para lançar o recebimento com a loja. Depois dê a baixa pela aba <b>Baixas do Robô</b>.</p><table class="ex-tab"><tbody>${c.fora.map((l, i) =>
+            `<tr><td>${X.dmy(l.d)}</td><td>${X.tipo(l) === 'dimo' ? 'DIMO' : 'PARCELEX'}</td><td class="num ok">${R(l.v)}</td><td class="ex-acoes"><button class="pri" onclick="exFinIncluir(${i})">Incluir</button><button onclick="exIgnorar('${esc(X.chaveLinha(l))}',true)">Ignorar</button></td></tr>`).join('')}</tbody></table>`
+            : '<p class="robo-meta">✅ Todos os recebimentos da DIMO e da Parcelex dos últimos 60 dias que caíram no banco estão no painel.</p>';
+    });
+}
+raiz.exFinIncluir = i => {
+    const l = (EX.finFora || [])[i]; if (!l || typeof abrirRecebimento !== 'function') return;
+    abrirRecebimento(); $q('#rcData').value = l.d; $q('#rcMesRef').value = l.d.slice(0, 7); $q('#rcFin').value = X.tipo(l) === 'dimo' ? 'DIMO' : 'PARCELEX'; $q('#rcValor').value = cent(l.v).toFixed(2);
+    if ($q('#rcFin').onchange) $q('#rcFin').onchange();
+};
+
+// ===================== NOTIFICAÇÕES =====================
+function placar() {
+    const ate = ultimaData(); if (!ate) return null;
+    const de = X.maisDias(ate, -30), c = conferencia(de, ate), hoje = sdHojeX();
+    return { ate, atrasado: ate < X.maisDias(hoje, -1) && X.util(hoje),
+        saidas: c.saidas.faltam.length, pix: c.pix.sobrando.filter(x => !x.ignorado).length, pixNr: c.pix.naoRecebidos.filter(x => !x.justificado).length,
+        dep: c.dep.semLoja.length, fin: c.fin.fora.length, achadas: c.saidas.achadas.length };
+}
+function renderNotif() {
+    const box = $q('#abaNotif'); if (!box || box.classList.contains('hide')) return;
+    const p = EX.lista.length ? placar() : null, item = (ok, t, s, aba) => `<div class="ex-placar-item ${ok ? 'ok' : 'av'}"${aba ? ` onclick="mudarAba('${aba}')"` : ''}><b>${ok ? '✅' : '⚠️'} ${t}</b><span>${s}</span></div>`;
+    const r = EX.resultado;
+    $q('#ntPlacar').innerHTML = p ? [
+        item(!p.atrasado, 'Extrato do banco', `guardado até ${X.dmy(p.ate)}${p.atrasado ? ' · suba o de hoje' : ''}`, 'extrato'),
+        item(!p.saidas, 'Saídas não lançadas', p.saidas ? `${p.saidas} no último mês` : 'nenhuma', 'saidas'),
+        item(!p.pix, 'PIX sobrando na conta', p.pix ? `${p.pix} sem lançamento` : 'nenhum', 'pix'),
+        item(!p.pixNr, 'PIX lançados e não recebidos', p.pixNr ? `${p.pixNr} para conferir` : 'nenhum', 'pix'),
+        item(!p.dep, 'Depósitos sem loja', p.dep ? `${p.dep} esperando loja` : 'nenhum', 'fluxo'),
+        item(!p.fin, 'DIMO/Parcelex fora do painel', p.fin ? `${p.fin} para incluir` : 'nenhum', 'fin'),
+        item(!!r, 'Planilha da conciliação', r ? `${X.dmy(r.dia || '')} pronta` : 'ainda não gerada', 'robo')].join('')
+        : '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para ver o placar do dia.</p>';
+    const f = $q('#ntFiltro').value, l = (EX.notif || []).filter(n => !f || n.nivel === f);
+    const grupos = {}; l.forEach(n => { const d = new Date(n.em).toLocaleDateString('pt-BR'); (grupos[d] = grupos[d] || []).push(n); });
+    const ic = { ok: '✅', aviso: '⚠️', erro: '❌', info: 'ℹ️' };
+    $q('#ntLista').innerHTML = l.length ? Object.entries(grupos).map(([d, ns]) => `<div class="sm-dia"><b>${d}</b><span>${ns.length}</span></div>` + ns.map(n =>
+        `<div class="ex-notif ${n.nivel}"><span>${ic[n.nivel] || 'ℹ️'}</span><div><b>${esc(n.titulo)}</b>${n.texto ? `<p>${esc(n.texto)}</p>` : ''}<small>${new Date(n.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${esc(n.origem || '')}</small></div></div>`).join('')).join('')
+        : '<p class="robo-meta">Nenhuma notificação ainda.</p>';
+}
+
+// ===================== CONCILIAÇÃO PRONTA (aba Robô) =====================
+function renderResultadoConc() {
+    const el = $q('#concResultado'); if (!el) return;
+    const r = EX.resultado;
+    el.innerHTML = r && r.b64 ? `<p class="robo-meta">Planilha da conciliação de <b>${X.dmy(r.dia || '')}</b> (vendas de ${esc(r.periodo || '')}), gerada em ${dataHoraRobo(r.em)}${r.linhas_extrato ? ` com ${r.linhas_extrato} linha(s) do extrato` : ''}.</p>
+        <div class="robo-acoes"><button onclick="exBaixarConc()">⬇️ Baixar</button><button class="pri" onclick="exImportarConc()">📥 Importar no painel</button></div>`
+        : '<p class="robo-meta">Quando o robô tirar as planilhas do dia e você subir o extrato na aba Extrato, a planilha da conciliação aparece aqui.</p>';
+    const cmd = sdr && sdr.conc_status;
+    $q('#concStatus').textContent = cmd && cmd.texto ? `${cmd.texto} (${dataHoraRobo(cmd.em)})` : '';
+}
+function arquivoConc() { const r = EX.resultado, b = atob(r.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new File([u], r.nome || 'RELATORIO_PROCESSADO.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
+raiz.exBaixarConc = () => { if (!EX.resultado) return; const a = document.createElement('a'), u = URL.createObjectURL(arquivoConc()); a.href = u; a.download = EX.resultado.nome || 'RELATORIO_PROCESSADO.xlsx'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
+raiz.exImportarConc = async () => { if (!EX.resultado || !confirm('Importar a planilha da conciliação no painel?')) return; await importFile([arquivoConc()]); notificar('ok', 'Conciliação importada', `Planilha de ${X.dmy(EX.resultado.dia || '')} importada no painel.`); };
+raiz.exPedirConc = async acao => {
+    const txt = acao === 'planilhas' ? 'Tirar de novo as 3 planilhas (Fiserv e Resumo Caixa) do dia?' : 'Refazer a conciliação com o extrato guardado?';
+    if (!confirm(txt)) return;
+    await gravar('conc_comando', { acao, em: new Date().toISOString() });
+    $q('#concStatus').textContent = '⏳ Pedido enviado. O celular confere a cada 5 minutos.';
+};
+
+// ===================== LIGAÇÃO COM O PAINEL =====================
+function renderTudo() {
+    if (currentAba === 'extrato') renderExtrato(); if (currentAba === 'notif') renderNotif(); if (currentAba === 'saidas') renderSaidasFaltam();
+    if (currentAba === 'pix') renderPixConf(); if (currentAba === 'fluxo') renderDepConf(); if (currentAba === 'fin') renderFinConf(); if (currentAba === 'robo') renderResultadoConc();
+}
+raiz.exAbriu = async aba => {
+    if (!sb) return;
+    try { await carregarBase(); } catch (e) { console.warn('extrato', e); }
+    try { const s = await ler('conc_status'); if (s) sdr.conc_status = s.value; } catch (e) { /* sem status ainda */ }
+    if (aba === currentAba) renderTudo();
+};
+raiz.exBaixarFaltam = () => {
+    const f = EX.faltamSaidas || []; if (!f.length) return alert('Nenhuma saída não localizada no período.');
+    const linhas = [['DATA NO BANCO', 'HISTÓRICO DO BANCO', 'VALOR', 'SUGESTÃO']].concat(f.map(l => { const ap = EX.aprendizado && EX.aprendizado[X.chaveAprender(l.h)]; return [X.dmy(l.d), l.h, cent(-l.v), ap && ap[5] >= 0.6 ? (ap[2] || ap[1]) : '']; }));
+    linhas.push(['', 'TOTAL', cent(f.reduce((t, l) => t - l.v, 0)), '']);
+    const ws = XLSX.utils.aoa_to_sheet(linhas); ws['!cols'] = [{ wch: 13 }, { wch: 50 }, { wch: 12 }, { wch: 40 }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Não localizadas');
+    XLSX.writeFile(wb, `SAIDAS NAO LOCALIZADAS ${$q('#exSdDe').value} a ${$q('#exSdAte').value}.xlsx`);
+};
+raiz.exImportar = importarExtrato;
+raiz.exBaixarCompleto = baixarCompleto;
+raiz.exMudarMes = async m => { EX.mes = m; await garantirMeses([m]); renderExtrato(); };
+raiz.exRender = { extrato: renderExtrato, notif: renderNotif, saidas: renderSaidasFaltam, pix: renderPixConf, claro: renderClaro };
+})(typeof window !== 'undefined' ? window : globalThis);
