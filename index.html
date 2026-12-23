@@ -1164,7 +1164,7 @@ body.pro #msg{font-weight:500;font-size:12px}
     <div class="card">
       <div class="sp-linha"><label class="sp-arq pri" for="exArquivo">📥 Enviar extrato</label><input type="file" id="exArquivo" accept=".xlsx,.xls,.csv" multiple onchange="exImportar(this.files)">
         <select id="exMes" aria-label="Mês" style="max-width:220px" onchange="exMudarMes(this.value)"></select>
-        <button id="exBaixar" onclick="exBaixarCompleto()" disabled>⬇️ Baixar Extrato Completo (Excel)</button></div>
+        <button id="exBaixar" onclick="exBaixarCompleto()" disabled>⬇️ Baixar Extrato Completo (Excel)</button><button onclick="exApagarMes()" title="Apaga o extrato guardado deste mês para subir de novo">🗑 Apagar este mês</button></div>
       <div id="exEstado" class="robo-comando-status" role="status"></div>
       <div id="exResumo"></div><div id="exSaldo"></div>
     </div>
@@ -4198,6 +4198,6 @@ setInterval(()=>{ if(sb && !document.hidden && currentAba==='semana' && !$('dial
 <script src="saida-print.js?v=1"></script>
 <script src="saida-print-tela.js?v=1"></script>
 <script src="contas-semana.js?v=1"></script>
-<script src="extrato-mes.js?v=2"></script>
+<script src="extrato-mes.js?v=3"></script>
 </body>
 </html>

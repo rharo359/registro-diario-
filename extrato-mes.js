@@ -67,27 +67,44 @@ function lerPlanilha(rows) {
     return linhas;
 }
 
-/** Junta um arquivo de extrato às linhas guardadas. Um dia que aparece em mais de um extrato fica INTEIRO como veio no
- *  extrato mais novo (o que vai até a data mais recente): o banco recalcula saldo e rendimento a cada exportação, então
- *  misturar versões do mesmo dia repetiria lançamentos e quebraria o saldo. Cada linha guarda em "r" até onde ia o seu extrato.
- *  "add" conta os lançamentos que não existiam (pela data, histórico, documento e valor, quantas vezes aparecem no dia). */
+/** Junta um arquivo de extrato às linhas guardadas, pegando SÓ o que é novo (pedido do usuário em 23/12/2026: o extrato
+ *  do banco sempre vem com vários dias, e o que já foi guardado não é puxado de novo).
+ *  - Dia que ainda não está guardado: entra inteiro.
+ *  - Dia já guardado e fechado (o extrato que o trouxe ia além dele): não muda.
+ *  - Dia já guardado que era o último do seu extrato (pode ter vindo pela metade, como o dia de hoje): se o arquivo novo
+ *    tem tudo o que já estava e mais, o dia fica como no arquivo novo (mesma ordem e saldo do banco); senão entram só os
+ *    lançamentos que faltam, reconhecidos por data, histórico, documento e valor (o saldo não conta, porque o banco
+ *    recalcula o saldo a cada exportação), contando quantas vezes cada um aparece no dia.
+ *  - Mesmos lançamentos com saldo diferente: fica a versão cujo saldo fecha (o banco às vezes exporta um saldo errado).
+ *  Cada linha guarda em "r" até que dia ia o extrato de onde veio. */
+function quebrasNoDia(l) {
+    const c = l.filter(x => x.s !== null).slice().sort((a, b) => b.o - a.o); let q = 0;
+    for (let i = 1; i < c.length; i++) if (Math.abs(cent(c[i - 1].s + c[i].v) - c[i].s) > 0.009) q++;
+    return q;
+}
 function mesclar(guardadas, novas, refArquivo) {
     const porDia = l => l.reduce((m, x) => ((m[x.d] = m[x.d] || []).push(x), m), {});
     const ref = refArquivo || novas.reduce((m, x) => x.d > m ? x.d : m, '');
-    const G = porDia(guardadas), N = porDia(novas); let add = 0, trocados = 0; const diasNovos = [];
+    const G = porDia(guardadas), N = porDia(novas); let add = 0; const diasNovos = [];
     const conta = l => l.reduce((m, x) => { const k = chaveSemSaldo(x); m[k] = (m[k] || 0) + 1; return m; }, {});
     Object.keys(N).forEach(d => {
         const g = G[d] || [], n = N[d].slice().sort((a, b) => a.o - b.o);
-        const gref = g.reduce((m, x) => (x.r || '') > m ? x.r : m, '');
-        if (g.length && gref > ref) return;   // o guardado veio de um extrato mais novo
-        const cg = conta(g), cn = conta(n);
-        Object.keys(cn).forEach(k => { add += Math.max(0, cn[k] - (cg[k] || 0)); });
-        if (g.length !== n.length || g.some((x, i) => chaveLinha(x) !== chaveLinha(n[i]) || x.r !== ref)) trocados++;
-        G[d] = n.map((x, i) => ({ ...x, o: i, r: ref }));
-        if (!g.length) diasNovos.push(d);
+        if (!g.length) { G[d] = n.map((x, i) => ({ ...x, o: i, r: ref })); add += n.length; diasNovos.push(d); return; }
+        const sobra = conta(g), cn = conta(n), mesmos = Object.keys(sobra).length === Object.keys(cn).length && Object.keys(sobra).every(k => cn[k] === sobra[k]);
+        // mesmos lançamentos com outro saldo: fica o saldo que fecha; empatando, o do extrato mais novo (nenhum lançamento entra de novo)
+        if (mesmos) { const qn = quebrasNoDia(n), qg = quebrasNoDia(g); if (qn < qg || (qn === qg && ref > (g[0].r || ''))) G[d] = n.map((x, i) => ({ ...x, o: i, r: ref > (g[0].r || '') ? ref : g[0].r })); return; }
+        const fechado = g.some(x => (x.r || '') > d); if (fechado) return;
+        if (Object.keys(sobra).every(k => (cn[k] || 0) >= sobra[k])) {
+            // o arquivo novo tem tudo o que estava guardado e mais: fica a versão dele do dia, na ordem e com o saldo dele
+            add += n.length - g.length; if (n.length > g.length) G[d] = n.map((x, i) => ({ ...x, o: i, r: ref })); return;
+        }
+        const extra = n.filter(x => { const k = chaveSemSaldo(x); if (sobra[k] > 0) { sobra[k]--; return false; } return true; });
+        if (!extra.length) return;
+        add += extra.length;   // os que faltavam são os mais recentes do dia: vêm antes na ordem do banco
+        G[d] = extra.map((x, i) => ({ ...x, o: i - extra.length, r: ref })).concat(g.map(x => ({ ...x, r: ref > (x.r || '') ? ref : x.r })));
     });
-    const linhas = Object.keys(G).sort().reverse().flatMap(d => G[d].slice().sort((a, b) => a.o - b.o));
-    return { linhas, add, trocados, diasNovos };
+    const linhas = Object.keys(G).sort().reverse().flatMap(d => G[d].slice().sort((a, b) => a.o - b.o).map((x, i) => ({ ...x, o: i })));
+    return { linhas, add, trocados: 0, diasNovos };
 }
 /** Do mais antigo para o mais novo (o banco lista o mais novo primeiro). */
 const cronologico = linhas => linhas.slice().sort((a, b) => a.d.localeCompare(b.d) || b.o - a.o);
@@ -599,6 +616,16 @@ raiz.exBaixarFaltam = () => {
 };
 raiz.exImportar = importarExtrato;
 raiz.exBaixarCompleto = baixarCompleto;
+raiz.exApagarMes = async () => {
+    const m = EX.mes; if (!m || !(EX.meses[m] || []).length) return alert('Não há extrato guardado neste mês.');
+    if (!confirm(`Apagar o extrato guardado de ${nomeMes(m)} (${EX.meses[m].length} lançamentos)? Depois é só subir os extratos de novo. As marcas de "Ignorar" continuam.`)) return;
+    try {
+        const { error } = await sb.from('app_state').delete().eq('key', 'extrato:' + m); if (error) throw new Error(error.message);
+        EX.meses[m] = []; EX.lista = EX.lista.filter(x => x !== m);
+        $q('#exEstado').textContent = `Extrato de ${nomeMes(m)} apagado. Suba os extratos de novo.`;
+        notificar('info', 'Extrato do mês apagado', `${nomeMes(m)}: apagado para subir de novo.`); renderExtrato();
+    } catch (e) { alert('Não consegui apagar: ' + e.message); }
+};
 raiz.exMudarMes = async m => { EX.mes = m; await garantirMeses([m]); renderExtrato(); };
 raiz.exRender = { extrato: renderExtrato, notif: renderNotif, saidas: renderSaidasFaltam, pix: renderPixConf, claro: renderClaro };
 })(typeof window !== 'undefined' ? window : globalThis);
