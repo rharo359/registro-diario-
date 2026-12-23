@@ -943,6 +943,14 @@ body.pro #msg{font-weight:500;font-size:12px}
           <button id="roboCopiar" onclick="copiarPrevisaoRobo()" disabled><span class="emo">📋 </span>Copiar</button>
           <button id="roboWhats" class="btn-wa-resumo" onclick="abrirWhatsPrevisaoRobo()" disabled><span class="emo">📱 </span>Abrir no WhatsApp</button>
         </div>
+        <div class="robo-card-head" style="margin-top:18px;border-top:1px solid var(--bd);padding-top:14px">
+          <div><h3>Recebimento confirmado</h3><div class="robo-meta" id="recebidoMeta">Aparece quando a planilha da Conciliação é importada.</div></div>
+        </div>
+        <pre class="robo-texto robo-vazio" id="recebidoTexto">Importe a planilha da Conciliação (RELATORIO_PROCESSADO) para ver o que foi recebido e o que não foi, comparado com a previsão.</pre>
+        <div class="robo-acoes">
+          <button id="recebidoCopiar" onclick="copiarRecebido()" disabled><span class="emo">📋 </span>Copiar</button>
+          <button id="recebidoWhats" class="btn-wa-resumo" onclick="abrirWhatsRecebido()" disabled><span class="emo">📱 </span>Abrir no WhatsApp</button>
+        </div>
       </div>
       <div class="robo-col">
         <div class="card">
@@ -1383,7 +1391,7 @@ const pct=n=>(+n||0).toFixed(2).replace('.',',') + '%';
 const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const COL=['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2'];
 let D=null,charts={};
-let roboPrevisao=null,roboStatus=null,roboHeartbeat=null,roboConexoes={},roboBanco={ok:false,detalhe:'Aguardando conexão com o banco.',em:null},roboParcelexSujo=false,roboSalvandoParcelex=false,roboBuscaEmAndamento=false;
+let roboRecebido=null,roboPrevisao=null,roboStatus=null,roboHeartbeat=null,roboConexoes={},roboBanco={ok:false,detalhe:'Aguardando conexão com o banco.',em:null},roboParcelexSujo=false,roboSalvandoParcelex=false,roboBuscaEmAndamento=false;
 
 // Estados
 let depositos = JSON.parse(store.get('depositos_caixa')||'[]');
@@ -1544,6 +1552,7 @@ async function loadCloud(silent){
     const nuvem = {}; const tabs = {};
     data.forEach(r => {
         if(r.key === 'robo_previsao'){ if(!roboParcelexSujo) roboPrevisao = r.value; return; }
+        if(r.key === 'robo_recebido'){ roboRecebido = r.value; return; }
         if(r.key === 'robo_status'){ roboStatus = r.value; return; }
         if(r.key === 'robo_heartbeat'){ roboHeartbeat = r.value; return; }
         if(r.key === 'robo_conexoes'){ roboConexoes = r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? r.value : {}; return; }
@@ -2837,7 +2846,7 @@ async function apagarDia(ymd){
 }
 
 /* ===== IMPORTAÇÃO ===== */
-let importando = false;
+let importando = false, ultimaConciliacao = null;
 async function importFile(files){
   files = [...(files||[])];
   if(!files.length || importando) return;
@@ -2856,6 +2865,7 @@ async function importFile(files){
         const tabs = {};
         wb.SheetNames.forEach(n=>{tabs[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}).map(r=>r.map(v=>typeof v==='string'?v.trim():v)).filter(r=>r.some(c=>c!==''))});
 
+        if(tabs['2. Conciliacao Extrato']) ultimaConciliacao = tabs;
         const cols = {}, diasArq = new Set();
         for(const n in tabs){ cols[n] = colunaData(tabs[n]); if(cols[n]>=0) tabs[n].slice(1).forEach(r=>{const d=ymdDe(r[cols[n]]); if(d) diasArq.add(d)}); }
         const diaUnico = diasArq.size===1 ? [...diasArq][0] : '';
@@ -2896,6 +2906,7 @@ async function importFile(files){
       const ok = await save();
       texto = ok ? `✅ Dia(s) salvo(s): ${fmt(adicionados)||'ok'}.` : '⚠ Entrou na tela, mas falhou na nuvem.';
     }
+    if(ultimaConciliacao){ try{ await salvarRecebido(ultimaConciliacao); }catch(e){ erros.push('Recebimento: '+e.message); } ultimaConciliacao = null; }
     if(erros.length) texto += (texto?' ':'') + '⚠ ' + erros.join(' | ');
     msg(texto || 'Nada novo.');
   } finally { importando = false; }
@@ -3003,6 +3014,7 @@ function textoPrevisaoRoboAtual(){
 }
 function renderRobo(){
     renderConexoesRobo();
+    renderRecebido();
     const p=roboPrevisao,status=roboStatus,texto=textoPrevisaoRoboAtual();
     const badge=$('#roboBadge');
     badge.className='robo-badge';
@@ -3031,7 +3043,7 @@ async function carregarRobo(){
     if(!sb||roboBuscaEmAndamento) return;
     roboBuscaEmAndamento=true;
     try{
-        const {data,error}=await sb.from('app_state').select('key,value').in('key',['robo_previsao','robo_status','robo_heartbeat','robo_conexoes']);
+        const {data,error}=await sb.from('app_state').select('key,value').in('key',['robo_previsao','robo_status','robo_heartbeat','robo_conexoes','robo_recebido']);
         if(error){
             registrarBancoRobo(false,'Falha ao consultar os dados. Verifique a internet e o login.');
             if(currentAba==='robo'){
@@ -3044,6 +3056,7 @@ async function carregarRobo(){
         (data||[]).forEach(r=>{
             if(r.key==='robo_previsao'&&!roboParcelexSujo) roboPrevisao=r.value;
             if(r.key==='robo_status') roboStatus=r.value;
+            if(r.key==='robo_recebido') roboRecebido=r.value;
             if(r.key==='robo_heartbeat') roboHeartbeat=r.value;
             if(r.key==='robo_conexoes') roboConexoes=r.value&&typeof r.value==='object'&&!Array.isArray(r.value)?r.value:{};
         });
@@ -3096,6 +3109,101 @@ async function copiarPrevisaoRobo(){
 }
 function abrirWhatsPrevisaoRobo(){
     const texto=textoPrevisaoRoboAtual();
+    if(texto) window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank','noopener');
+}
+
+// ===== RECEBIMENTO CONFIRMADO (23/12/2026) =====
+// Monta, a partir da planilha da Conciliação importada, o que foi recebido no extrato e compara com a previsão do robô.
+const RECEB_TOLERANCIA = 5; // diferença até R$ 5 = taxa/arredondamento, não é "não recebido"
+function recebColuna(rows, nome){ const h=(rows&&rows[0]||[]).map(c=>String(c).trim().toLowerCase()); return h.indexOf(nome.toLowerCase()); }
+function recebDataTexto(v){
+    if(typeof v==='number'){ const d=new Date(Math.round((v-25569)*86400000)); return `${String(d.getUTCDate()).padStart(2,'0')}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${d.getUTCFullYear()}`; }
+    return String(v??'').trim().slice(0,10);
+}
+function calcularRecebido(tabs){
+    const banco=tabs['2. Conciliacao Extrato']||[], fin=tabs['6. Confirmacao Financeira']||[], tr=tabs['3. Transacoes Originais']||[];
+    const c=n=>recebColuna(banco,n);
+    const iL=c('LOJA'),iCE=c('Crédito Estimado (Fórmula)'),iCR=c('Crédito Recebido (Extrato)'),iDE=c('Débito Estimado (Máquina)'),iDR=c('Débito Recebido (Extrato)'),iPE=c('PIX Estimado (Máquina)'),iPR=c('PIX Recebido (Banco)');
+    const lojas=[];
+    banco.slice(1).forEach(r=>{
+        const loja=String(r[iL]||'').trim(); if(!loja||loja.startsWith('>>')) return;
+        lojas.push({loja,ce:roboNum(r[iCE]),cr:roboNum(r[iCR]),de:roboNum(r[iDE]),dr:roboNum(r[iDR]),pe:roboNum(r[iPE]),pr:roboNum(r[iPR])});
+    });
+    const financeiras={}; const iF=recebColuna(fin,'Financeira'),iV=recebColuna(fin,'Valor Recebido'),iD=recebColuna(fin,'Data Recebimento');
+    const datas={};
+    fin.slice(1).forEach(r=>{ const f=String(r[iF]||'').trim().toUpperCase(); if(f) financeiras[f]=(financeiras[f]||0)+roboNum(r[iV]); const d=recebDataTexto(r[iD]); if(d) datas[d]=(datas[d]||0)+1; });
+    const iP=recebColuna(tr,'Prev. Recebimento');
+    if(iP>=0) tr.slice(1).forEach(r=>{ const d=recebDataTexto(r[iP]); if(/^\d{2}\/\d{2}\/\d{4}$/.test(d)) datas[d]=(datas[d]||0)+1; });
+    const dia=Object.keys(datas).sort((a,b)=>datas[b]-datas[a])[0]||'';
+    return {dia,lojas,financeiras,em:new Date().toISOString()};
+}
+function montarTextoRecebido(r,p){
+    if(!r||!r.dia) return '';
+    const [d,m,a]=r.dia.split('/'), ymd=`${a}-${m}-${d}`;
+    const semana=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][new Date(`${ymd}T12:00:00`).getDay()];
+    const prev=p&&p.data_alvo===ymd?p:null, R=roboMoney, faltas=[];
+    let t=`📱 *RECEBIMENTO - ${r.dia} (${semana})*\n\n`;
+    const bloco=(titulo,rec,previsto,qtd)=>{
+        t+=`🔹 *${titulo}*\n✅ Recebido: *R$ ${R(rec)}*\n`;
+        if(previsto!==null){
+            t+=`📌 Previsto: R$ ${R(previsto)}${qtd?` (${qtd} vendas)`:''}\n`;
+            const dif=previsto-rec;
+            if(dif>RECEB_TOLERANCIA){ t+=`⚠️ *Não recebido: R$ ${R(dif)}*\n`; faltas.push([titulo.split(' ')[0],dif]); }
+            else if(dif<-RECEB_TOLERANCIA) t+=`➕ Recebido a mais: R$ ${R(-dif)}\n`;
+            else t+=`✅ Recebido completo\n`;
+        }
+        t+='\n';
+    };
+    const fin=r.financeiras||{}, dimo=fin.DIMO||0, parc=fin.PARCELEX||0;
+    const pd=prev?roboNum((prev.dimo||{}).val):null, pp=prev?roboNum((prev.parcelex||{}).val):null;
+    if(dimo>0||(pd||0)>0) bloco('DIMO (Motorola)',dimo,pd,prev?roboQuantidade((prev.dimo||{}).qtd):0);
+    if(parc>0||(pp||0)>0) bloco('PARCELEX',parc,pp,prev?roboQuantidade((prev.parcelex||{}).qtd):0);
+    const soma=k=>r.lojas.reduce((s,l)=>s+l[k],0);
+    const cr=soma('cr'),dr=soma('dr'),pr=soma('pr'),fis=cr+dr+pr, pf=prev?roboNum((prev.fiserv||{}).total):null;
+    t+=`🔹 *FISERV (Maquininha)*\n✅ Crédito: R$ ${R(cr)}\n✅ Débito: R$ ${R(dr)}\n✅ PIX: R$ ${R(pr)}\n✅ *TOTAL FISERV RECEBIDO: R$ ${R(fis)}*\n`;
+    if(pf!==null){
+        t+=`📌 Previsto: R$ ${R(pf)}\n`;
+        const dif=pf-fis;
+        if(dif>RECEB_TOLERANCIA){ t+=`⚠️ *Não recebido: R$ ${R(dif)}*\n`; faltas.push(['FISERV',dif]); }
+        else if(dif<-RECEB_TOLERANCIA) t+=`➕ Recebido a mais: R$ ${R(-dif)}\n`;
+        else t+=`✅ Recebido completo${Math.abs(dif)>=.01?` (diferença de R$ ${R(Math.abs(dif))} nas taxas)`:''}\n`;
+    }
+    const lojasFalta=[];
+    r.lojas.forEach(l=>{ [['Crédito',l.ce-l.cr],['Débito',l.de-l.dr],['PIX',l.pe-l.pr]].forEach(([mod,dif])=>{ if(dif>RECEB_TOLERANCIA) lojasFalta.push(`   ↳ ${l.loja} - ${mod}: falta R$ ${R(dif)}`); }); });
+    if(lojasFalta.length) t+=`⚠️ *Por loja:*\n${lojasFalta.join('\n')}\n`;
+    const total=dimo+parc+fis;
+    t+=`\n💰 *TOTAL RECEBIDO: R$ ${R(total)}*`;
+    if(prev){
+        const pt=(pd||0)+(pp||0)+(pf||0);
+        t+=`\n📌 Previsto: R$ ${R(pt)}`;
+        const falta=faltas.reduce((s,f)=>s+f[1],0);
+        t+= falta>0 ? `\n⚠️ *NÃO RECEBIDO: R$ ${R(falta)} (${faltas.map(f=>f[0]).join(', ')})*` : `\n✅ *Tudo recebido*`;
+    } else t+=`\n_(sem previsão do robô para ${r.dia} para comparar)_`;
+    return t;
+}
+async function salvarRecebido(tabs){
+    const r=calcularRecebido(tabs); if(!r.dia) return;
+    r.texto=montarTextoRecebido(r,roboPrevisao);
+    roboRecebido=r;
+    if(sb){ const {error}=await sb.from('app_state').upsert({key:'robo_recebido',value:r,updated_at:new Date().toISOString()}); if(error) throw new Error(error.message); }
+    if(currentAba==='robo') renderRobo();
+}
+function renderRecebido(){
+    const r=roboRecebido, texto=r&&r.texto||'';
+    $('#recebidoTexto').textContent=texto||'Importe a planilha da Conciliação (RELATORIO_PROCESSADO) para ver o que foi recebido e o que não foi, comparado com a previsão.';
+    $('#recebidoTexto').classList.toggle('robo-vazio',!texto);
+    $('#recebidoMeta').textContent=r&&r.em?`Montado em ${dataHoraRobo(r.em)} com a planilha importada.`:'Aparece quando a planilha da Conciliação é importada.';
+    $('#recebidoCopiar').disabled=!texto; $('#recebidoWhats').disabled=!texto;
+}
+async function copiarRecebido(){
+    const texto=roboRecebido&&roboRecebido.texto; if(!texto) return;
+    try{ if(!navigator.clipboard) throw new Error('clipboard'); await navigator.clipboard.writeText(texto); }
+    catch(e){ const ta=document.createElement('textarea'); ta.value=texto; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    $('#recebidoCopiar').innerHTML='<span class="emo">✓ </span>Copiado';
+    setTimeout(()=>{ $('#recebidoCopiar').innerHTML='<span class="emo">📋 </span>Copiar'; },1600);
+}
+function abrirWhatsRecebido(){
+    const texto=roboRecebido&&roboRecebido.texto;
     if(texto) window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank','noopener');
 }
 async function rodarRoboAgora(){
