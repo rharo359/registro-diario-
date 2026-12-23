@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="versao" content="2026-12-23c">
 <title>Dashboard · Gestão Financeira</title>
 <meta name="theme-color" content="#1d4ed8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
 <link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
@@ -485,6 +486,8 @@ body.tv #balao{display:none!important}
 /* modo balão: o painel aberto dentro do balão do celular mostra só a tela de lançar saída */
 #balaoVazio{display:none}
 .sp-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.sp-linha #spTexto{flex:1 1 240px;min-width:0}
+.rl-card h3{margin-bottom:4px}.rl-frases{margin:6px 0 0;padding-left:20px;line-height:1.6}.rl-frases li{margin-bottom:6px}.rl-leitura{background:color-mix(in srgb,var(--ok) 10%,transparent);border-left:3px solid var(--ok);padding:8px 12px;border-radius:6px;margin-top:10px}.rl-svg{width:100%;height:auto;max-height:160px;margin-top:8px}.rl-eixo{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
+.ex-dias summary{cursor:pointer;font-weight:600;margin:6px 0}.ex-dias{margin-bottom:10px}
 #spArquivo,#exArquivo{position:absolute;width:1px;height:1px;opacity:0}.sp-arq{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border:1px solid var(--ac);border-radius:8px;color:var(--ac);font-weight:600;cursor:pointer;margin:0}#spArquivo:focus-visible+*, .sp-arq:hover{text-decoration:underline}
 .sp-faixa{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;background:var(--ac-soft);border-radius:10px;padding:10px;margin:8px 0}.sp-dir{flex:1 1 200px;min-width:0}.sp-dir input{width:100%}
 #spImg{padding:0;border:1px solid var(--ac);border-radius:8px;overflow:hidden;width:72px;height:96px;flex:none;cursor:zoom-in}#spImg img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}#spImg.grande{width:100%;height:auto;cursor:zoom-out}#spImg.grande img{height:auto;object-fit:contain}
@@ -658,6 +661,29 @@ body.pro #msg{font-weight:500;font-size:12px}
 .ex-notif{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid var(--bd)}.ex-notif p{margin:2px 0;font-size:13px}.ex-notif small{color:var(--mu);font-size:12px}.ex-notif.erro b{color:var(--ba)}
 #exFinBox h4,#exPixBox h4{margin:14px 0 6px;font-size:14px}
 </style>
+<script>
+/* Atualização sozinha (23/12/2026): o app do celular fica aberto em segundo plano com a versão velha.
+   Ao voltar para o app (e a cada 5 min), confere se o site mudou e recarrega, se nada estiver aberto para editar. */
+(function(){
+  const minha=()=>document.querySelector('meta[name="versao"]')?.content||'';
+  let aviso=false;
+  async function conferir(){
+    try{
+      if(document.hidden) return;
+      const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();
+      const m=t.match(/<meta name="versao" content="([^"]+)"/);
+      if(!m||m[1]===minha()) return;
+      const ocupado=document.querySelector('dialog[open]')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+      if(!ocupado){ location.reload(); return; }
+      if(!aviso){ aviso=true; const b=document.createElement('div');
+        b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:10px;font:14px sans-serif;box-shadow:0 4px 14px #0004;cursor:pointer';
+        b.textContent='🔄 Há uma versão nova do painel. Toque aqui para atualizar.'; b.onclick=()=>location.reload(); document.body.appendChild(b); }
+    }catch(e){/* sem internet: tenta depois */}
+  }
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) conferir(); });
+  setInterval(conferir,5*60*1000);
+})();
+</script>
 </head>
 <body>
 <script>try{if(localStorage.getItem("gf_modo")!=="didatico")document.body.classList.add("pro")}catch(e){}</script>
@@ -718,6 +744,7 @@ body.pro #msg{font-weight:500;font-size:12px}
   <button id="navSaidas" onclick="mudarAba('saidas')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg><span class="emo mob">📤 </span><span class="lg">Saídas</span><span class="sh">Saídas</span></button>
   <button id="navSemana" onclick="mudarAba('semana')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14.5h9"/></svg><span class="emo mob">🗓️ </span><span class="lg">Contas da semana</span><span class="sh">Semana</span></button>
   <button id="navExtrato" onclick="mudarAba('extrato')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg><span class="emo mob">🏦 </span><span class="lg">Extrato do mês</span><span class="sh">Extrato</span></button>
+  <button id="navRelatorios" onclick="mudarAba('relatorios')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="emo mob">📊 </span><span class="lg">Relatórios</span><span class="sh">Relatórios</span></button>
   <button id="navNotif" onclick="mudarAba('notif')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="emo mob">🔔 </span><span class="lg">Notificações</span><span class="sh">Avisos</span></button>
 </nav>
 
@@ -1101,7 +1128,7 @@ body.pro #msg{font-weight:500;font-size:12px}
       <div class="robo-card-head"><div><h3>🔎 Saídas não localizadas no Controle Celular</h3><div class="robo-meta" id="exSdResumo">Saídas que saíram do banco e não estão lançadas no sistema (pela data do pagamento; fim de semana e feriado caem no próximo dia útil).</div></div>
         <div class="ex-periodo"><input type="date" id="exSdDe" aria-label="De" onchange="exRender.saidas()"><input type="date" id="exSdAte" aria-label="Até" onchange="exRender.saidas()"><button onclick="exBaixarFaltam()">⬇️ Relatório</button></div></div>
       <p class="robo-meta">Toque em <b>Lançar</b>: abre a mesma tela do print, já com data, valor e conta. Escreva o histórico, confira e grave. O robô lança no sistema.</p>
-      <div class="wrap" id="exSaidasLista"></div><div id="exSaidasIgn"></div>
+      <div class="wrap" id="exSdDias"></div><div class="wrap" id="exSaidasLista"></div><div id="exSaidasIgn"></div>
     </div>
   </div>
   <div id="abaSemana" class="hide">
@@ -1181,6 +1208,14 @@ body.pro #msg{font-weight:500;font-size:12px}
         <div class="ex-periodo"><input type="date" id="exClaroDe" aria-label="De" onchange="exRender.claro()"><input type="date" id="exClaroAte" aria-label="Até" onchange="exRender.claro()"></div></div>
       <div class="wrap" id="exClaro"></div>
     </div>
+  </div>
+  <div id="abaRelatorios" class="hide">
+    <div class="robo-head"><div><div class="robo-eyebrow">Gestão · Visão de dono</div><h2><span class="emo">📊 </span>Relatórios</h2>
+      <p class="didat">O que só aparece cruzando tudo junto: banco, maquininha, sistema, financeiras e caixa das lojas. Dinheiro que escapa, quanto custa receber, quanto cada loja deixa de resultado e como fica o caixa nos próximos 30 dias.</p>
+      <p class="robo-meta" id="rlPeriodo"></p></div>
+      <div class="robo-acoes"><button onclick="renderRelatorios()">🔄 Atualizar</button><button class="pri" onclick="rlCopiarResumo()">📋 Copiar leitura do mês</button></div></div>
+    <div id="rlMsg" class="robo-comando-status" role="status"></div>
+    <div id="rlConteudo"></div>
   </div>
   <div id="abaNotif" class="hide">
     <div class="robo-head"><div><div class="robo-eyebrow">Robôs · Avisos</div><h2><span class="emo">🔔 </span>Notificações</h2>
@@ -1528,11 +1563,11 @@ const lojasNomes = ['Castanhal','Paragominas','Bragança','Icoaraci','Abaetetuba
 
 function mudarAba(aba) {
     currentAba = aba;
-    ['Controle','Visao','Fluxo','Pix','Fin','Robo','Baixas','Saidas','Semana','Extrato','Notif'].forEach(a => {
+    ['Controle','Visao','Fluxo','Pix','Fin','Robo','Baixas','Saidas','Semana','Extrato','Relatorios','Notif'].forEach(a => {
         $('#nav'+a).classList.toggle('active', aba===a.toLowerCase());
         $('#aba'+a).classList.toggle('hide', aba!==a.toLowerCase());
     });
-    $('#drop').classList.toggle('hide', aba==='robo' || aba==='baixas' || aba==='saidas' || aba==='semana' || aba==='extrato' || aba==='notif' || !!D);
+    $('#drop').classList.toggle('hide', aba==='robo' || aba==='baixas' || aba==='saidas' || aba==='semana' || aba==='extrato' || aba==='notif' || aba==='relatorios' || !!D);
     if(aba==='controle') renderControle();
     if(aba==='visao') renderVisao();
     if(aba==='fluxo') renderFluxo();
@@ -1543,6 +1578,7 @@ function mudarAba(aba) {
     if(aba==='saidas'){ renderSaidas(); carregarSaidas(); }
     if(aba==='semana'){ renderSemana(); carregarSemana(true); }
     if(window.exAbriu && ['extrato','notif','saidas','pix','fluxo','fin','robo'].includes(aba)) exAbriu(aba);
+    if(aba==='relatorios' && window.renderRelatorios) renderRelatorios();
     avisoPeriodo(aba);
 }
 function avisoPeriodo(aba){
@@ -1909,7 +1945,7 @@ function renderFinanceiras() {
         if(mesRef && competencia !== mesRef) return;
 
         let lojaDaVenda = meta.loja || '';
-        if(financeira === 'DIMO' && !lojaDaVenda) lojaDaVenda = vendasDimo[chaveVenda] || bxLoja(chaveVenda);
+        if(financeira === 'DIMO' && !lojaDaVenda) lojaDaVenda = vendasDimo[chaveVenda] || bxLoja(chaveVenda) || (window.exLojaDimo ? exLojaDimo(ymdDe(data), valor) : '');
 
         if(fLoja) {
             if(financeira === 'DIMO' && lojaDaVenda !== fLoja) return;
@@ -3305,6 +3341,13 @@ function pintarBaixas(){
     linhas.forEach(tr=>{ const pago=conta[tr.dataset.bx]>0; if(pago){ conta[tr.dataset.bx]--; n++; } tr.classList.toggle('bx-pago',pago); });
     $('#bxLegenda').textContent=`Linha verde: já tem baixa no Controle Celular (${n} de ${linhas.length}).`;
 }
+/* 23/12/2026: o robô liga junto com o pedido. A Central de Robôs do PC lê "central_comando" e liga o robô;
+   o robô aceita o pedido que chegou com ele desligado (campo ligar:true, até 10 minutos). */
+async function ligarRobo(robo){
+    if(!sb) return;
+    const em=new Date().toISOString();
+    try{ await sb.from('app_state').upsert({key:'central_comando',value:{acao:'ligar',robo,em},updated_at:em}); }catch(e){ console.warn('ligar robô',e); }
+}
 const bxLigado=()=>{ const t=new Date((bx.robo_baixa_sinal||{}).em||'').getTime(); return !Number.isNaN(t)&&Date.now()-t<100000; };
 const bxTabela=(cab,linhas,vazio)=>linhas.length?`<table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l=>`<tr>${l.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:`<p class="robo-meta">${vazio}</p>`;
 function bxDias(){ return Object.values((bx.robo_baixa_registro||{}).dias||{}).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||String(b.em).localeCompare(String(a.em))); }
@@ -3324,9 +3367,9 @@ function renderBaixas(){
     if(!$('#bxDia').value){ const h=new Date(); $('#bxDia').value=`${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,'0')}-${String(h.getDate()).padStart(2,'0')}`; }
     if(!$('#bxAte').value) $('#bxAte').value=$('#bxDia').value;
     $('#bxBadge').className='robo-badge '+(on?'ok':'erro'); $('#bxBadge').textContent=on?(rodando?'Trabalhando':'Robô ligado'):'Robô desligado';
-    $('#bxSimular').disabled=$('#bxBaixar').disabled=!on||rodando;
-    if(!on) $('#bxComando').textContent='Ligue o robô "Baixa de Cartões" na Central de Robôs do PC para liberar os botões.';
-    else if($('#bxComando').textContent.startsWith('Ligue o robô')) $('#bxComando').textContent='';
+    $('#bxSimular').disabled=$('#bxBaixar').disabled=rodando;
+    if(!on&&!$('#bxComando').textContent.startsWith('Ligando')) $('#bxComando').textContent='O robô está desligado: ao tocar em Dar baixa, ele liga sozinho no PC e já começa.';
+    else if(on&&$('#bxComando').textContent.startsWith('O robô está desligado')) $('#bxComando').textContent='';
     $('#bxStatus').textContent=st.texto?`${st.texto} (${dataHoraRobo(st.em)})`:'O robô ainda não enviou um status.';
     $('#bxStatus').classList.toggle('vazio',!st.texto);
     $('#bxDias').innerHTML=bxTabela(['Recebimento','Situação','Baixadas','Já baixadas antes','Valor','Taxa','Divergências'],dias.map(d=>[
@@ -3343,14 +3386,16 @@ function renderBaixas(){
 }
 async function comandarBaixa(acao){
     const dia=$('#bxDia').value,ate=$('#bxAte').value||dia,oque=$('#bxOque').value,saida=$('#bxComando');
-    if(!sb||!dia||!bxLigado()) return renderBaixas();
+    if(!sb||!dia) return renderBaixas();
+    const ligado=bxLigado();
     if(ate<dia){ saida.className='robo-comando-status erro'; saida.textContent='A data "Até" é anterior à data inicial.'; return; }
     const quando=dia===ate?`em ${dmyDe(dia)}`:`de ${dmyDe(dia)} até ${dmyDe(ate)}`;
     if(acao==='baixar'&&!confirm(`Dar baixa no Controle Celular ${quando}?\n\nO que baixar: ${$('#bxOque').selectedOptions[0].text}.`)) return;
     const em=new Date().toISOString();
-    const {error}=await sb.from('app_state').upsert({key:'robo_baixa_comando',value:{acao,dia,ate,oque,em},updated_at:em});
+    const {error}=await sb.from('app_state').upsert({key:'robo_baixa_comando',value:{acao,dia,ate,oque,em,ligar:!ligado},updated_at:em});
+    if(!error&&!ligado) await ligarRobo('baixas');
     saida.className='robo-comando-status '+(error?'erro':'ok');
-    saida.textContent=error?'Não foi possível enviar: '+error.message:'Comando enviado. O robô começa em alguns segundos.';
+    saida.textContent=error?'Não foi possível enviar: '+error.message:ligado?'Comando enviado. O robô começa em alguns segundos.':'Ligando o robô no PC… Ele começa sozinho em até 1 minuto (a Central de Robôs precisa estar aberta no PC).';
 }
 
 // ===== MODO PROFISSIONAL / DIDÁTICO + MENU =====
@@ -3599,7 +3644,7 @@ function renderSaidas(){
     const pend=saidas.filter(s=>!['lancada','duvida'].includes(sdSituacao(s).k)),on=sdLigado(),rodando=sdRodando(),st=sdr.robo_saidas_status||{};
     $('#sdPendentesTxt').textContent=pend.length?`${pend.length} saída(s) ainda não lançada(s) no sistema, somando ${brl(pend.reduce((t,s)=>t+sdNum(s.valorVenc),0))}. O robô lança todas, de qualquer data.`:'Nenhuma saída pendente.';
     $('#sdBadge').className='robo-badge '+(on?'ok':'erro'); $('#sdBadge').textContent=on?(rodando?'Lançando':sdTeste()?'Robô ligado (teste)':'Robô ligado'):'Robô desligado';
-    $('#sdLancar').disabled=!on||rodando||!pend.length;
+    $('#sdLancar').disabled=rodando||!pend.length;
     $('#sdLancar').textContent=on&&sdTeste()?'🧪 Testar lançamento (não grava)':'📤 Lançar saídas';
     const rel=sdr.robo_saidas_relatorio||{},nomeRes={lancada:'<span class="tag s">Lançada</span>',baixa:'<span class="tag s">Só baixa</span>',duvida:'<span class="tag ed">Já existe?</span>',erro:'<span class="tag n">Não lançada</span>',teste:'<span class="tag ed">Teste OK</span>',parou:'<span class="tag n">Robô parou</span>'};
     $('#sdRelatorio').innerHTML=(rel.itens||[]).length?`<p class="robo-meta">${rel.modo==='testar'?'Teste (nada foi gravado)':'Lançamento'} de ${esc(dataHoraRobo(rel.em))}</p>`+bxTabela(['Saída','Resultado','Detalhe'],rel.itens.map(i=>[esc(i.historico||'—'),nomeRes[i.resultado]||esc(i.resultado),esc(i.motivo||'')]),''):'<p class="robo-meta">O robô ainda não lançou nada.</p>';
@@ -4179,12 +4224,14 @@ async function confirmarPagamento(){
 }
 async function lancarSaidas(){
     const pend=saidas.filter(s=>!['lancada','duvida'].includes(sdSituacao(s).k)),saida=$('#sdComando');
-    if(!sb||!pend.length||!sdLigado()||sdRodando()) return renderSaidas();
+    if(!sb||!pend.length||sdRodando()) return renderSaidas();
+    const ligado=sdLigado();
     if(!confirm(`${sdTeste()?'TESTE (não grava): preencher e cancelar':'Lançar'} ${pend.length} saída(s) no Controle Celular?\n\nTotal: ${brl(pend.reduce((t,s)=>t+sdNum(s.valorVenc),0))}`)) return;
     const em=new Date().toISOString();
-    const {error}=await sb.from('app_state').upsert({key:'robo_saidas_comando',value:{acao:'lancar',ids:pend.map(s=>s.id),em},updated_at:em});
+    const {error}=await sb.from('app_state').upsert({key:'robo_saidas_comando',value:{acao:'lancar',ids:pend.map(s=>s.id),em,ligar:!ligado},updated_at:em});
+    if(!error&&!ligado) await ligarRobo('lancar_saidas');
     saida.className='robo-comando-status '+(error?'erro':'ok');
-    saida.textContent=error?'Não consegui enviar o comando: '+error.message:`Comando enviado às ${dataHoraRobo(em)}. O robô começa em alguns segundos.`;
+    saida.textContent=error?'Não consegui enviar o comando: '+error.message:ligado?`Comando enviado às ${dataHoraRobo(em)}. O robô começa em alguns segundos.`:'Ligando o robô no PC… Ele começa sozinho em até 1 minuto.';
     if(!error){ sdr.robo_saidas_comando={acao:'lancar',ids:pend.map(s=>s.id),em}; setTimeout(carregarSaidas,4000); }
 }
 
@@ -4201,6 +4248,7 @@ setInterval(()=>{ if(sb && !document.hidden && currentAba==='semana' && !$('dial
 <script src="saida-print.js?v=1"></script>
 <script src="saida-print-tela.js?v=1"></script>
 <script src="contas-semana.js?v=1"></script>
-<script src="extrato-mes.js?v=5"></script>
+<script src="extrato-mes.js?v=6"></script>
+<script src="relatorios.js?v=1"></script>
 </body>
 </html>

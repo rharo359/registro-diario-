@@ -128,6 +128,19 @@ function tipo(l) {
     if (/PIX RECEBIDO|TED RECEBID|TRANSF/.test(h)) return 'pix';
     return 'entrada';
 }
+const NOME_TIPO = { maquininha: 'Cartão (maquininha Fiserv)', pix_fiserv: 'PIX pela maquininha', dimo: 'Financeira DIMO', parcelex: 'Financeira Parcelex',
+    claro: 'Comissões Claro', deposito: 'Depósitos de caixa (dinheiro)', rendimento: 'Rendimento da aplicação', estorno: 'Estornos e devoluções',
+    pix: 'PIX e transferências recebidas', entrada: 'Outras entradas' };
+/** Entrou × saiu do período: entradas por origem, saídas pela categoria mãe do Extrato Completo. */
+function entrouSaiu(comp) {
+    const ent = {}, sai = {};
+    comp.forEach(x => {
+        if (x.l.v > 0) { const k = NOME_TIPO[tipo(x.l)] || 'Outras entradas'; ent[k] = cent((ent[k] || 0) + x.l.v); }
+        else { const k = x.mae || x.cat || 'Sem classificação'; sai[k] = cent((sai[k] || 0) - x.l.v); }
+    });
+    const ord = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
+    return { ent: ord(ent), sai: ord(sai) };
+}
 const faixaVenda = v => v < 75 ? 'VENDA DE CHIP' : v < 399 ? 'VENDA DE ACESSÓRIO' : 'VENDA DE CELULAR';
 
 /** Saídas do banco × saídas pagas no Controle Celular (conta do banco, pelo dia do pagamento) e saídas do painel ainda não lançadas.
@@ -233,6 +246,28 @@ function claro(linhas, entradas, de, ate) {
         .forEach(e => { const x = m(mes(e.venc)); x.previsto += +e.valor || 0; x.nPrev++; x.itensPrev.push(e); });
     return Object.values(meses).sort((a, b) => a.mes.localeCompare(b.mes)).map(x => ({ ...x, previsto: cent(x.previsto), recebido: cent(x.recebido), dif: cent(x.recebido - x.previsto) }));
 }
+/** Cada previsão da Claro lançada em Outras receitas (P1, P2…) × o que caiu no banco perto do vencimento.
+ *  Pedido do usuário (23/12/2026): "o P1 de outubro devia ter caído no início de dezembro: quanto caiu nesse período?" */
+function claroPrevisoes(linhas, entradas, hoje) {
+    const ted = linhas.filter(l => tipo(l) === 'claro').map(l => ({ d: l.d, v: cent(l.v) })).sort((a, b) => a.d.localeCompare(b.d)), usado = new Set();
+    const prev = (entradas || []).filter(e => /CLARO|COMISS|REBATE|\bP ?\d\b/.test(semAcento(e.hist + ' ' + e.cat)) && e.venc)
+        .map(e => ({ hist: e.hist, venc: e.venc, v: cent(e.valor), pagoSis: e.pago || '' })).sort((a, b) => a.venc.localeCompare(b.venc));
+    const janela = (p, t) => t.d >= maisDias(p.venc, -10) && t.d <= maisDias(p.venc, 25);
+    for (const tol of [0.01, 1, 0.03]) prev.forEach(p => {   // 1º valor exato, depois até R$ 1, depois até 3%
+        if (p.receb) return;
+        const i = ted.findIndex((t, k) => !usado.has(k) && janela(p, t) && Math.abs(t.v - p.v) <= (tol < 0.02 || tol === 1 ? tol : p.v * tol));
+        if (i >= 0) { usado.add(i); p.receb = ted[i].d; p.caiu = ted[i].v; }
+    });
+    prev.forEach(p => {
+        // não achou um pagamento do mesmo valor: mostra quanto da Claro caiu na janela, para comparar
+        if (!p.receb) p.naJanela = cent(ted.filter((t, k) => !usado.has(k) && janela(p, t)).reduce((s, t) => s + t.v, 0));
+        p.dif = p.receb ? cent(p.caiu - p.v) : 0;
+        p.situacao = p.receb ? (Math.abs(p.dif) > 0.009 ? 'diferenca' : 'recebido') : maisDias(p.venc, 5) < hoje ? 'atrasado' : 'aberto';
+    });
+    const sobra = ted.filter((t, k) => !usado.has(k));
+    const soma = f => cent(prev.filter(f).reduce((t, p) => t + p.v, 0));
+    return { prev, sobra, total: { devia: soma(p => p.venc <= hoje), caiu: cent(prev.reduce((t, p) => t + (p.caiu || 0), 0)), atrasado: soma(p => p.situacao === 'atrasado'), aberto: soma(p => p.situacao === 'aberto') } };
+}
 /** Classificação de uma linha para o Extrato Completo: [mãe, categoria, histórico do Controle Celular, filial, origem]. */
 function classificar(l, achada, aprendizado) {
     const t = tipo(l);
@@ -304,10 +339,27 @@ function conferirDimo(dimo, cc, banco, hojeYmd, extratoAte, ccAte) {
         nAtrasado: itens.filter(x => x.situacao === 'atrasado').length, nDif: itens.filter(x => x.difSistema).length,
         nSoDimo: itens.filter(x => x.origem === 'dimo').length, nNaoLido: itens.filter(x => x.origem === 'naolido').length, nSoSistema: itens.filter(x => x.origem === 'sistema').length } };
 }
+/** Controle DIMO por loja: lançado no sistema × recebido × falta (pedido do usuário em 23/12/2026). */
+function dimoPorLoja(itens) {
+    const L = {};
+    itens.forEach(x => {
+        const o = L[x.loja] = L[x.loja] || { loja: x.loja, qSis: 0, vSis: 0, qRec: 0, vRec: 0, qFalta: 0, vFalta: 0, pend: [], ultimoOk: '', difs: 0 };
+        if (x.vSistema !== null) { o.qSis++; o.vSis += x.vSistema; }
+        if (x.situacao === 'recebido') { o.qRec++; o.vRec += x.vReceb || x.v; } else { o.qFalta++; o.vFalta += x.v; o.pend.push(x); }
+        if (x.difSistema || x.difBanco) o.difs++;
+    });
+    return Object.values(L).map(o => {
+        const primeiraAberta = o.pend.map(x => x.data).sort()[0];
+        o.ultimoOk = itens.filter(x => x.loja === o.loja && x.situacao === 'recebido' && (!primeiraAberta || x.data < primeiraAberta)).map(x => x.data).sort().pop() || '';
+        ['vSis', 'vRec', 'vFalta'].forEach(k => { o[k] = cent(o[k]); });
+        o.ticket = o.qSis ? cent(o.vSis / o.qSis) : 0;
+        return o;
+    }).sort((a, b) => b.vFalta - a.vFalta || b.vSis - a.vSis);
+}
 /** Dias úteis de a (exclusive) até b (inclusive). */
 function diasUteis(a, b) { let n = 0, d = a; if (!a || !b || b <= a) return 0; while (d < b) { d = maisDias(d, 1); if (util(d)) n++; } return n; }
 
-const NUCLEO = { conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
+const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
     quebrasDeSaldo, tipo, conferirSaidas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
@@ -400,9 +452,26 @@ async function importarExtrato(files) {
         const txt = add ? `✅ Extrato salvo (${periodo}): ${add} linha(s) nova(s). As repetidas foram ignoradas.` : `Nada novo: todas as ${total} linhas desse extrato (${periodo}) já estavam guardadas.`;
         st.textContent = txt; EX.mes = ds[ds.length - 1].slice(0, 7);
         if (add) notificar('ok', 'Extrato do banco salvo', `${periodo}: ${add} linha(s) nova(s)${resumo.length > 1 ? ' (' + resumo.join('; ') + ')' : ''}.`);
+        if (add) pedirLeituraSistema(ds[0], ds[ds.length - 1]).then(t => { if (t) st.textContent += ' ' + t; });
         renderExtrato(true);
     } catch (e) { st.textContent = '❌ Não consegui ler o extrato: ' + e.message; }
     finally { const i = $q('#exArquivo'); if (i) i.value = ''; }
+}
+
+/** Pedido do usuário (23/12/2026): ao subir o extrato, conferir com o Controle Celular atualizado.
+ *  Pede ao robô "Lançar Saídas" uma leitura nova das contas do sistema (ele liga sozinho se estiver desligado). */
+async function pedirLeituraSistema(de, ate) {
+    try {
+        const info = EX.contasInfo, velha = !info || !info.em || Date.now() - Date.parse(info.em) > 2 * 36e5 || (info.ate || '') < ate;
+        if (!velha) return '';
+        const atual = await ler('robo_semana_comando');
+        if (atual && atual.value && Date.now() - Date.parse(atual.value.em) < 10 * 6e4) return 'O robô já está lendo o Controle Celular.';
+        const ligado = typeof sdLigado === 'function' && sdLigado(), em = new Date().toISOString();
+        const v = { acao: 'buscar', de: X.maisDias(de, -100), ate: X.maisDias(ate, 21), em, ligar: !ligado, por: 'extrato' };
+        await gravar('robo_semana_comando', v);
+        if (!ligado && typeof ligarRobo === 'function') await ligarRobo('lancar_saidas');
+        return 'Pedi ao robô uma leitura nova do Controle Celular: a conferência das saídas se atualiza em alguns minutos.';
+    } catch (e) { console.warn('leitura do sistema', e); return ''; }
 }
 
 // ----- marcas (ignorar, justificar) -----
@@ -468,7 +537,12 @@ function renderExtrato() {
         <div><small>Período guardado</small><b>${X.dmy(de)} a ${X.dmy(ate)}</b><span>${linhas.length} lançamentos</span></div>
         <div><small>Entradas</small><b class="ok">${R(ent)}</b><span>${linhas.filter(l => l.v > 0).length} linhas</span></div>
         <div><small>Saídas</small><b class="ba">${R(sai)}</b><span>${linhas.filter(l => l.v < 0).length} linhas</span></div>
+        <div><small>Resultado (entrou − saiu)</small><b class="${ent - sai >= 0 ? 'ok' : 'ba'}">${R(ent - sai)}</b><span>${ent - sai >= 0 ? 'sobrou dinheiro no período' : 'saiu mais do que entrou'}</span></div>
         <div><small>Classificação</small><b>${comp.length - semClass} de ${comp.length}</b><span>${semClass ? semClass + ' em branco' : 'todas preenchidas'}${sug ? ' · ' + sug + ' por sugestão' : ''}</span></div></div>`;
+    const es = X.entrouSaiu(comp), barra = (l, tot, cls) => l.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num ${cls}">${R(v)}</td><td class="num"><small>${tot ? (v / tot * 100).toFixed(1).replace('.', ',') : 0}%</small></td></tr>`).join('');
+    $q('#exResumo').innerHTML += `<details class="ex-dias"><summary>De onde veio e para onde foi o dinheiro</summary><div class="grid two">
+        <div class="wrap"><table class="ex-tab"><thead><tr><th>Entrou por</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>${barra(es.ent, ent, 'ok')}</tbody></table></div>
+        <div class="wrap"><table class="ex-tab"><thead><tr><th>Saiu para</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>${barra(es.sai, sai, 'ba')}</tbody></table></div></div></details>`;
     $q('#exSaldo').innerHTML = quebras.length ? `<p class="ex-alerta">⚠️ O saldo não fecha em ${quebras.length} ponto(s): pode estar faltando um dia de extrato. ${quebras.slice(0, 5).map(q => `Entre ${X.dmy(q.de.d)} e ${X.dmy(q.ate.d)} (diferença ${R(q.falta)})`).join('; ')}.</p>`
         : linhas.some(l => l.s !== null) ? '<p class="robo-meta">✅ O saldo fecha linha a linha: não falta nenhum lançamento entre o primeiro e o último dia guardado.</p>' : '';
     $q('#exBaixar').disabled = false;
@@ -495,6 +569,19 @@ function baixarCompleto() {
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'MES ' + EX.mes.slice(5, 7));
     XLSX.writeFile(wb, `EXTRATO COMPLETO ${EX.mes.slice(5, 7)}-${EX.mes.slice(0, 4)}.xlsx`);
 }
+function claroDetalhe(linhas) {
+    const r = X.claroPrevisoes(linhas, EX.entradas, sdHojeX());
+    if (!r.prev.length) return '';
+    const S = { recebido: ['ok', 'Recebido'], diferenca: ['ba', 'Caiu com diferença'], atrasado: ['ba', 'Não caiu'], aberto: ['', 'No prazo'] };
+    return `<h4 style="margin:14px 0 6px">Previsão por previsão</h4><div class="ex-cards">
+        <div><small>Devia ter caído até hoje</small><b>${R(r.total.devia)}</b></div><div><small>Caiu (casado com a previsão)</small><b class="ok">${R(r.total.caiu)}</b></div>
+        <div><small>Não caiu</small><b class="${r.total.atrasado ? 'ba' : 'ok'}">${R(r.total.atrasado)}</b></div><div><small>Ainda no prazo</small><b>${R(r.total.aberto)}</b></div></div>
+        <table class="ex-tab"><thead><tr><th>Previsão no sistema</th><th>Vencimento</th><th class="num">Previsto</th><th>Caiu</th><th class="num">Diferença</th><th>Situação</th></tr></thead><tbody>${
+        r.prev.slice().reverse().map(p => `<tr><td>${esc(p.hist)}</td><td>${X.dmy(p.venc)}</td><td class="num">${R(p.v)}</td>
+        <td>${p.receb ? R(p.caiu) + ' em ' + X.dmy(p.receb) : p.naJanela ? `<small>sem pagamento desse valor; caiu ${R(p.naJanela)} da Claro nesse período</small>` : '—'}</td>
+        <td class="num ${p.dif ? 'ba' : ''}">${p.receb ? R(p.dif) : '—'}</td><td class="${S[p.situacao][0]}">${S[p.situacao][1]}</td></tr>`).join('')}</tbody></table>`
+        + (r.sobra.length ? `<p class="robo-meta">Caiu da Claro sem previsão no sistema: ${r.sobra.map(t => R(t.v) + ' em ' + X.dmy(t.d)).join(' · ')}.</p>` : '');
+}
 function renderClaro() {
     const de = $q('#exClaroDe').value || X.maisDias(EX.mes + '-01', -150), ate = $q('#exClaroAte').value || (ultimaData() || sdHojeX());
     if (!$q('#exClaroDe').value) $q('#exClaroDe').value = de; if (!$q('#exClaroAte').value) $q('#exClaroAte').value = ate;
@@ -504,7 +591,7 @@ function renderClaro() {
         $q('#exClaro').innerHTML = l.length ? `<table class="ex-tab"><thead><tr><th>Mês</th><th class="num">Devia receber</th><th class="num">Recebido no banco</th><th class="num">Diferença</th></tr></thead><tbody>${l.map(x =>
             `<tr><td>${nomeMes(x.mes)}</td><td class="num">${temPrev ? R(x.previsto) + ` <small>(${x.nPrev})</small>` : '—'}</td><td class="num ok">${R(x.recebido)} <small>(${x.nRec})</small></td><td class="num ${temPrev ? (x.dif < -0.009 ? 'ba' : 'ok') : ''}">${temPrev ? (x.dif > 0.009 ? '+' : '') + R(x.dif) : '—'}</td></tr>`).join('')}
             <tr class="tot"><td>Total</td><td class="num">${temPrev ? R(tot.p) : '—'}</td><td class="num">${R(tot.r)}</td><td class="num">${temPrev ? R(cent(tot.r - tot.p)) : '—'}</td></tr></tbody></table>`
-            + (temPrev ? '' : '<p class="robo-meta">O "devia receber" aparece quando o robô ler as entradas do Controle Celular (comissões lançadas com 45 dias).</p>')
+            + (temPrev ? claroDetalhe(linhasEntre(de, ate)) : '<p class="robo-meta">O "devia receber" aparece quando o robô ler as Outras receitas do Controle Celular (o P1, P2… lançados com a previsão). Ele lê junto com a próxima busca de contas.</p>')
             : '<p class="robo-meta">Nenhum pagamento da Claro no extrato guardado nesse período.</p>';
     });
 }
@@ -522,6 +609,15 @@ function renderSaidasFaltam() {
         $q('#exSdResumo').textContent = `${f.length} saída(s) do banco sem lançamento no Controle Celular de ${X.dmy(de)} a ${X.dmy(ate)}, total ${R(tot)}. ` +
             `${c.saidas.achadas.length} localizada(s).` + (sis ? ` Contas do sistema lidas em ${dataHoraRobo(sis.em)}.` : ' O robô ainda não leu as contas do sistema.');
         EX.faltamSaidas = f;
+        // resumo por dia (pedido do usuário em 23/12/2026): saber de que dia está faltando lançar
+        const porDia = {};
+        const dd = d => porDia[d] = porDia[d] || { banco: 0, sistema: 0, painel: 0, faltam: 0, vFaltam: 0 };
+        c.saidas.achadas.forEach(a => { const x = dd(a.l.d); x.banco++; a.contas.every(k => k.fonte === 'sistema') ? x.sistema++ : x.painel++; });
+        f.forEach(l => { const x = dd(l.d); x.banco++; x.faltam++; x.vFaltam -= l.v; });
+        $q('#exSdDias').innerHTML = Object.keys(porDia).length ? `<details class="ex-dias" ${f.length ? 'open' : ''}><summary>Resumo por dia: ${Object.values(porDia).filter(x => x.faltam).length} dia(s) com saída faltando</summary>
+            <table class="ex-tab"><thead><tr><th>Dia</th><th class="num">Saídas no banco</th><th class="num">No sistema</th><th class="num">Só no painel</th><th class="num">Faltam</th><th></th></tr></thead><tbody>${
+            Object.keys(porDia).sort().reverse().map(d => { const x = porDia[d]; return `<tr><td>${X.dmy(d)}</td><td class="num">${x.banco}</td><td class="num">${x.sistema}</td><td class="num">${x.painel || '—'}</td>
+            <td class="num ${x.faltam ? 'ba' : 'ok'}">${x.faltam ? x.faltam + ' · ' + R(x.vFaltam) : '✅'}</td><td><small>${x.faltam ? 'falta lançar' : x.painel ? 'robô ainda vai lançar' : 'completo'}</small></td></tr>`; }).join('')}</tbody></table></details>` : '';
         $q('#exSaidasLista').innerHTML = f.length ? `<table class="ex-tab"><thead><tr><th>Data no banco</th><th>Histórico do banco</th><th class="num">Valor</th><th>Sugestão</th><th></th></tr></thead><tbody>${f.map((l, i) => {
             const ap = EX.aprendizado && EX.aprendizado[X.chaveAprender(l.h)];
             return `<tr><td>${X.dmy(l.d)}</td><td>${esc(l.h)}</td><td class="num ba">${R(-l.v)}</td><td><small>${ap && ap[5] >= 0.6 ? esc(ap[2] || ap[1]) : ''}</small></td>
@@ -617,13 +713,25 @@ async function renderDimo() {
         <div><small>A receber</small><b>${R(r.total.areceber)}</b><span>ainda no prazo</span></div>
         <div><small>Sistema × DIMO</small><b class="${r.total.nDif + r.total.nSoDimo ? 'ba' : 'ok'}">${r.total.nDif + r.total.nSoDimo}</b><span>${r.total.nDif} com valor diferente · ${r.total.nSoDimo} sem lançamento no sistema</span></div></div>
       <p class="robo-meta">Vendas da DIMO lidas em ${d.dvEm ? dataHoraRobo(d.dvEm) : '—'} · Controle Celular lido até ${X.dmy(d.ccAte) || '—'}, em ${d.ccEm ? dataHoraRobo(d.ccEm) : '—'} (atualiza quando o robô de baixas roda) · banco até ${X.dmy(ate) || '—'}. Previsto = assinatura + 4 dias, no próximo dia útil.</p>
+      ${(() => { const pl = X.dimoPorLoja(r.itens.filter(x => x.origem !== 'antigo')); return pl.length ? `<h4 style="margin:12px 0 6px">Por loja</h4><div class="wrap"><table class="ex-tab"><thead><tr><th>Loja</th><th class="num">Lançado no sistema</th><th class="num">Ticket médio</th><th class="num">Recebido</th><th class="num">Falta receber</th><th>Situação</th></tr></thead><tbody>${pl.map(o => `<tr>
+        <td>${esc(o.loja)}</td><td class="num">${o.qSis} · ${R(o.vSis)}</td><td class="num">${R(o.ticket)}</td><td class="num ok">${o.qRec} · ${R(o.vRec)}</td>
+        <td class="num ${o.qFalta ? 'ba' : 'ok'}">${o.qFalta ? o.qFalta + ' · ' + R(o.vFalta) : '✅'}</td>
+        <td><small>${o.ultimoOk ? 'recebido até as vendas de ' + X.dmy(o.ultimoOk) : ''}${o.pend.length ? (o.ultimoOk ? '; ' : '') + 'pendente: ' + [...new Set(o.pend.map(x => X.dmy(x.data).slice(0, 5)))].join(', ') : ''}${o.difs ? ` · ${o.difs} com diferença pequena (provável erro de lançamento)` : ''}</small></td></tr>`).join('')}</tbody></table></div>` : ''; })()}
+      <details class="ex-dias"><summary>Ver venda a venda</summary>
       <table class="ex-tab"><thead><tr><th>Venda</th><th>Loja</th><th>Atend.</th><th class="num">DIMO paga</th><th class="num">No sistema</th><th>Previsto</th><th>Recebido</th><th>Situação</th></tr></thead><tbody>${vis.map(x => `<tr>
         <td>${X.dmy(x.data)}</td><td>${esc(x.loja)}${orig(x)}</td><td>${esc(x.os || '—')}</td><td class="num">${x.origem === 'sistema' || x.origem === 'antigo' ? '—' : R(x.v)}</td>
         <td class="num ${x.difSistema ? 'ba' : ''}">${x.vSistema === null ? '—' : R(x.vSistema)}${x.difSistema ? `<br><small>${x.difSistema > 0 ? 'DIMO paga ' + R(x.difSistema) + ' a mais' : 'DIMO paga ' + R(-x.difSistema) + ' a menos'}</small>` : ''}</td>
         <td>${X.dmy(x.prev)}</td><td>${x.receb ? X.dmy(x.receb) + (x.difBanco ? `<br><small class="ba">caiu ${R(x.vReceb)}</small>` : '') + (x.recebPor ? ' <small>(baixa no sistema)</small>' : '') + (x.atraso ? `<br><small>${x.atraso} dia(s) útil(eis) depois</small>` : '') : '—'}</td>
-        <td class="${SIT[x.situacao][0]}">${SIT[x.situacao][1]}${x.situacao === 'areceber' && x.prev === sdHojeX() ? ' <small>(previsto para hoje)</small>' : ''}${x.situacao === 'atrasado' ? ` <small>(${x.atraso} dia(s) útil(eis))</small>` : ''}</td></tr>`).join('')}</tbody></table>`;
+        <td class="${SIT[x.situacao][0]}">${SIT[x.situacao][1]}${x.situacao === 'areceber' && x.prev === sdHojeX() ? ' <small>(previsto para hoje)</small>' : ''}${x.situacao === 'atrasado' ? ` <small>(${x.atraso} dia(s) útil(eis))</small>` : ''}</td></tr>`).join('')}</tbody></table></details>`;
     $q('#exDimoCobrar').disabled = !r.total.nAtrasado;
+    // o Detalhamento por filial usa estas lojas para os recebimentos sem loja ("Pendente")
+    if (!EX.dimoAntes && currentAba === 'fin' && typeof renderFinanceiras === 'function') { EX.dimoAntes = true; renderFinanceiras(); }
 }
+/** Loja de um recebimento da DIMO (dia e valor do banco), pelo Controle DIMO. */
+raiz.exLojaDimo = (ymd, valor) => {
+    const it = EX.dimo && EX.dimo.itens.find(x => x.receb === ymd && Math.abs((x.vReceb || x.v) - valor) < 0.01 && x.origem !== 'naolido');
+    return it ? it.loja : '';
+};
 raiz.exDimoCobranca = async () => {
     const r = EX.dimo; if (!r) return; const a = r.itens.filter(x => x.situacao === 'atrasado');
     const t = `*DIMO – pagamentos em atraso (${X.dmy(sdHojeX())})*\n\n` + a.map(x => `• Venda de ${X.dmy(x.data)} – ${x.loja} – ${R(x.v)} (previsto ${X.dmy(x.prev)})`).join('\n') + `\n\n*Total: ${R(r.total.atrasado)}* (${a.length} venda${a.length > 1 ? 's' : ''})`;
@@ -700,6 +808,8 @@ raiz.exBaixarFaltam = () => {
     XLSX.writeFile(wb, `SAIDAS NAO LOCALIZADAS ${$q('#exSdDe').value} a ${$q('#exSdAte').value}.xlsx`);
 };
 raiz.exImportar = importarExtrato;
+// para a aba Relatórios (relatorios.js)
+raiz.exBase = { carregarBase, garantirMeses, linhasEntre, mesesEntre, conferencia, dadosDimo, ultimaData: () => ultimaData(), primeiraData: () => primeiraData() };
 raiz.exBaixarCompleto = baixarCompleto;
 raiz.exApagarMes = async () => {
     const m = EX.mes; if (!m || !(EX.meses[m] || []).length) return alert('Não há extrato guardado neste mês.');

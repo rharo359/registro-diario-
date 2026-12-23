@@ -497,14 +497,14 @@ function renderSemana(forcar) {
     $('#smHoje').classList.toggle('hide', ini === smSabado(hoje));
     $('#smBadge').className = 'robo-badge ' + (on ? 'ok' : 'erro');
     $('#smBadge').textContent = on ? (esperando || rodando ? 'Robô trabalhando' : sdTeste() ? 'Robô ligado (teste)' : 'Robô ligado') : 'Robô desligado';
-    $('#smBuscar').disabled = !on || rodando || esperando;
+    $('#smBuscar').disabled = rodando || esperando;
     const st = sdr.robo_semana_status || {}, c = sdr.robo_semana_comando || {}, e = $('#smEstado');
     let txt = '', cls = '';
     if (esperando) txt = '⏳ ' + (st.pedido === c.em && st.texto ? st.texto : 'Pedido enviado. O robô abre o Controle Celular e lê as contas (só leitura); leva uns 3 minutos.');
     else if (st.pedido && st.pedido === c.em && st.estado === 'erro') { txt = '❌ ' + st.texto; cls = 'erro'; }
     else if (d && d.em) txt = `Contas lidas do sistema em ${dataHoraRobo(d.em)} (vencimentos de ${smDmy(d.de)} a ${smDmy(d.ate)}).` + (smCobre(d, ini, fim) ? '' : ' Esta semana não está nessa leitura: toque em Buscar contas no sistema.');
     else txt = 'Ainda não há contas lidas do sistema. Toque em Buscar contas no sistema.';
-    if (!on) txt += ' Para buscar e lançar, ligue o robô "Lançar Saídas" na Central de Robôs do PC.';
+    if (!on) txt += ' O robô está desligado: ao buscar ou lançar, ele liga sozinho no PC.';
     e.textContent = txt; e.className = 'robo-comando-status ' + cls;
     const regras = smRegras(), minhas = saidas.filter(s => s.origem === 'semana' && s.semana === ini);
     const sig = JSON.stringify([ini, d && d.em, regras, saidas.length, saidas.map(s => s.id + (s.alterado || '')).join(), JSON.stringify(sdr.robo_saidas_lancadas || {}).length, minhas.map(s => sdSituacao(s).k + sdNaFila(s.id))]);
@@ -570,7 +570,7 @@ function smMinhasHtml(minhas) {
     const pend = minhas.filter(s => ['pendente', 'erro'].includes(sdSituacao(s).k) && !sdNaFila(s.id));
     return `<div class="sm-minhas"><div class="sm-dia"><b>Criadas por aqui para esta semana</b><span>${minhas.length}</span></div>`
         + minhas.map(s => `<div class="sm-ja"><span>${esc(s.historico)} <small>${smDm(s.vencimento)} · ${brl(s.valorVenc)}</small></span><span>${sdSituacaoTag(s)}</span></div>`).join('')
-        + (pend.length ? `<button type="button" class="pri sm-pend" onclick="smLancarPendentes()" ${sdLigado() && !sdRodando() ? '' : 'disabled'}>📤 Lançar ${pend.length} pendente(s) no sistema</button>` : '') + '</div>';
+        + (pend.length ? `<button type="button" class="pri sm-pend" onclick="smLancarPendentes()" ${!sdRodando() ? '' : 'disabled'}>📤 Lançar ${pend.length} pendente(s) no sistema</button>` : '') + '</div>';
 }
 function smItem(id) { const c = SM.cmp; return c && [...c.faltam, ...c.talvez, ...c.soMes, ...c.naoFixas, ...c.parceladas].find(it => it.id === id); }
 function smMarcar(cb) { const el = cb.closest('.sm-item'); SM.sel[el.dataset.id] = cb.checked; el.classList.toggle('on', cb.checked); smRodape(); }
@@ -586,7 +586,7 @@ function smRodape() {
     $('#smLancar').textContent = sel.length ? `📤 Lançar ${sel.length} conta(s) · ${brl(total)}` : '📤 Lançar as marcadas';
     $('#smLancarTxt').textContent = !sel.length ? 'Marque as contas que você quer lançar.' : rod ? 'O robô está ocupado; espere ele terminar.'
         : on ? (sdTeste() ? 'O robô está em modo TESTE: vai preencher e cancelar, sem gravar.' : 'Depois de confirmar, o robô lança no Controle Celular, sem lançar em dobro.')
-        : 'O robô está desligado: as contas ficam guardadas como pendentes até você ligar o robô.';
+        : 'O robô está desligado: ao confirmar, ele liga sozinho no PC e lança.';
 }
 function smNovaDe(it) { return smNovaSaida(it, SM.edit[it.id] || {}, sdListas(), sdHoje(), SM.ini, saidas, SD_MATRIZ); }
 async function smLancar() {
@@ -598,27 +598,27 @@ async function smLancar() {
     const fora = novas.filter(s => s.vencimento < ini || s.vencimento > fim), on = sdLigado() && !sdRodando(), total = novas.reduce((t, s) => t + s.valorVenc, 0);
     const lista = novas.slice(0, 14).map(s => `• ${smDm(s.vencimento)}  ${s.historico}  ${brl(s.valorVenc)}`).join('\n') + (novas.length > 14 ? `\n… e mais ${novas.length - 14}` : '');
     if (!confirm(`Lançar ${novas.length} conta(s), total ${brl(total)}?\n\n${lista}\n\n` + (on ? (sdTeste() ? 'O robô está em modo TESTE: vai preencher e cancelar, sem gravar.' : 'O robô lança agora no Controle Celular. Se achar a conta já lançada, ele não repete e pergunta.')
-        : 'O robô está desligado: elas ficam guardadas como pendentes até você ligar o robô e tocar em Lançar pendentes.') + (fora.length ? `\n\nAtenção: ${fora.length} com vencimento fora desta semana.` : ''))) return;
+        : 'O robô está desligado: ele liga sozinho no PC e lança em seguida.') + (fora.length ? `\n\nAtenção: ${fora.length} com vencimento fora desta semana.` : ''))) return;
     const { data: ses } = await sb.auth.getSession();
     const agora = new Date().toISOString(), por = ses?.session?.user?.email || user.email || '';
     const comId = novas.map((s, i) => Object.assign({ id: 'sd' + Date.now().toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 6) }, s, { criado: agora, por }));
     if (!await sdSalvarLista(l => l.concat(comId))) return;
     itens.forEach(it => { delete SM.sel[it.id]; delete SM.edit[it.id]; });
-    if (on) await smEnviar(comId.map(s => s.id));
-    else smMsg(`✅ ${comId.length} conta(s) guardada(s) como pendentes. Ligue o robô "Lançar Saídas" e toque em Lançar pendentes.`);
+    await smEnviar(comId.map(s => s.id));
     renderSemana(true);
 }
 async function smLancarPendentes() {
     const pend = saidas.filter(s => s.origem === 'semana' && s.semana === SM.ini && ['pendente', 'erro'].includes(sdSituacao(s).k) && !sdNaFila(s.id));
-    if (!pend.length || !sb || !sdLigado() || sdRodando()) return renderSemana(true);
+    if (!pend.length || !sb || sdRodando()) return renderSemana(true);
     if (!confirm(`${sdTeste() ? 'TESTE (não grava): preencher e cancelar' : 'Lançar'} ${pend.length} conta(s) no Controle Celular?\n\nTotal: ${brl(pend.reduce((t, s) => t + sdNum(s.valorVenc), 0))}`)) return;
     await smEnviar(pend.map(s => s.id));
     renderSemana(true);
 }
 async function smEnviar(ids) {
-    const em = new Date().toISOString(), v = { acao: 'lancar', ids, em };
+    const em = new Date().toISOString(), v = { acao: 'lancar', ids, em, ligar: !sdLigado() };
     const { error } = await sb.from('app_state').upsert({ key: 'robo_saidas_comando', value: v, updated_at: em });
     if (error) return smMsg('❌ Não consegui mandar ao robô: ' + error.message, true);
+    if (v.ligar) await ligarRobo('lancar_saidas');
     sdr.robo_saidas_comando = v;
     smMsg(`✅ ${ids.length} conta(s) enviada(s) ao robô às ${dataHoraRobo(em)}. Ele começa em alguns segundos; acompanhe aqui ou na aba Saídas.`);
     setTimeout(carregarSemana, 4000);
@@ -626,12 +626,12 @@ async function smEnviar(ids) {
 function smMsg(t, erro) { const e = $('#smLancarMsg'); e.textContent = t; e.className = 'robo-comando-status ' + (erro ? 'erro' : 'ok'); }
 async function smBuscar() {
     if (!sb) return msg('Entre na sua conta.');
-    if (!sdLigado()) return alert('Ligue o robô "Lançar Saídas" na Central de Robôs do PC.');
     if (sdRodando() || smEsperando()) return alert('O robô está ocupado. Espere ele terminar.');
     const ini = SM.ini, fim = smMaisDias(ini, 6), em = new Date().toISOString();
-    const v = { acao: 'buscar', de: smMaisDias(smMaisMes(ini, -3), -5), ate: smMaisDias(fim, 12), em };
+    const v = { acao: 'buscar', de: smMaisDias(smMaisMes(ini, -3), -5), ate: smMaisDias(fim, 12), em, ligar: !sdLigado() };
     const { error } = await sb.from('app_state').upsert({ key: 'robo_semana_comando', value: v, updated_at: em });
     if (error) return alert('Não consegui mandar o pedido: ' + error.message);
+    if (v.ligar) await ligarRobo('lancar_saidas');
     sdr.robo_semana_comando = v;
     renderSemana(true);
     setTimeout(carregarSemana, 4000);
