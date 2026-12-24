@@ -318,6 +318,8 @@ async function renderRelatorios() {
 }
 const RL = raiz.RL = { ultimo: null };
 raiz.renderRelatorios = renderRelatorios;
+// a aba Previsão reaproveita a junção dos dados (saldo do banco, cartão a cair, DIMO)
+raiz.rlNucleo = { juntar, custoReceber, loja };
 raiz.rlCopiarResumo = async () => {
     const u = RL.ultimo; if (!u) return;
     const txt = `*Leitura do mês — ${nomeMes(u.z.mes)}*\n\n` + u.frases.map(f => '• ' + f.replace(/<[^>]+>/g, '')).join('\n');
