@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="versao" content="2026-12-24e">
+<meta name="versao" content="2026-12-24f">
 <title>Dashboard · Gestão Financeira</title>
 <meta name="theme-color" content="#1d4ed8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
 <link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
@@ -803,13 +803,13 @@ body.pro #msg{font-weight:500;font-size:12px}
           <h2 style="margin:0">Lançamentos e Vendas (Para Abater)</h2>
           <button onclick="abrirRecebimento()"><span class="emo">➕ </span>Adicionar recebimento (DIMO / PARCELEX)</button>
         </div>
-        <p class="robo-meta">Entram sozinhos pelo extrato do banco e pela planilha da conciliação, uma vez só. Lance à mão apenas o que não estiver no extrato.</p>
+        <p class="robo-meta">A DIMO entra sozinha pelo extrato do banco e pela planilha da conciliação, uma vez só.</p>
         <div class="wrap" id="tFinLancamentos"></div>
     </div>
   <div class="card" id="exDimoBox"><div class="robo-card-head"><div><h3>🧾 Controle DIMO</h3><div class="robo-meta">Cada venda da DIMO × o lançado no Controle Celular × o que caiu no banco.</div></div>
     <div class="ex-periodo"><select id="exDimoFiltro" onchange="exRender.dimo()"><option value="">Todas</option><option value="atrasado">Atrasadas</option><option value="areceber">A receber</option><option value="recebido">Recebidas</option><option value="dif">Sistema × DIMO</option></select><button id="exDimoCobrar" onclick="exDimoCobranca()" disabled>📋 Copiar cobrança</button></div></div>
     <div id="exDimoMsg" class="robo-comando-status" role="status"></div><div class="wrap" id="exDimoConteudo"></div></div>
-  <div class="card" id="exFinBox"><h3>🏦 DIMO e Parcelex: painel × extrato do banco</h3><div id="exFinConteudo"></div></div>
+  <div class="card" id="exFinBox"><h3>🏦 DIMO: painel × extrato do banco</h3><div id="exFinConteudo"></div></div>
   </div>
 
   <!-- ABA CONTROLE GERAL -->
@@ -2159,7 +2159,7 @@ function abrirRecebimento(){
 function salvarRecebimento(){
     const data = $('#rcData').value, mesRef = $('#rcMesRef').value, financeira = $('#rcFin').value, valor = N($('#rcValor').value), loja = $('#rcLoja').value;
     if(!data || !mesRef || valor <= 0) return alert('Preencha a data, mês e valor.');
-    const noExtrato = window.exFinNoExtrato ? exFinNoExtrato(data, financeira, valor) : '';
+    const noExtrato = financeira === 'DIMO' && window.exFinNoExtrato ? exFinNoExtrato(data, financeira, valor) : '';
     if(noExtrato === 'tem') return alert('Esse recebimento está no extrato do banco e já entrou sozinho no painel. Não precisa lançar.');
     if(noExtrato === 'ignorado') return alert('Esse recebimento está no extrato do banco, mas você mandou ignorar. No fim desta página, abra os ignorados e toque em "Voltar para o painel".');
     if(noExtrato === 'nao' && !confirm(`O extrato do banco de ${dmyDe(data)} não tem ${brl(valor)} da ${financeira}. Lançar assim mesmo?`)) return;
@@ -2175,6 +2175,7 @@ function salvarRecebimento(){
 
     $('#dlgRecebimento').close();
     renderFinanceiras();
+    if(window.exRender && exRender.fin) exRender.fin();   // a linha incluída sai da lista na hora (antes ficava, e cada toque lançava de novo)
     if(financeira === 'PARCELEX') abrirVendasParc(chave, dmyDe(data), valor);
 }
 function removerRecebimento(id){
@@ -3038,7 +3039,7 @@ async function importFile(files){
       if(ds.length) setPeriodo(ds[0], ds[ds.length-1]);
       else mudarAba(currentAba);
       const ok = await save();
-      if(ok && window.exAcertarFin) await exAcertarFin();   // DIMO/Parcelex que a planilha trouxe não ficam repetidas com as do extrato
+      if(ok && window.exAcertarFin) await exAcertarFin();   // a DIMO que a planilha trouxe não fica repetida com a do extrato
       texto = ok ? `✅ Dia(s) salvo(s): ${fmt(adicionados)||'ok'}.` : '⚠ Entrou na tela, mas falhou na nuvem.';
     }
     if(ultimaConciliacao){ try{ await salvarRecebido(ultimaConciliacao); }catch(e){ erros.push('Recebimento: '+e.message); } ultimaConciliacao = null; }
@@ -4288,7 +4289,7 @@ setInterval(()=>{ if(sb && !document.hidden && currentAba==='semana' && !$('dial
 <script src="saida-print.js?v=1"></script>
 <script src="saida-print-tela.js?v=1"></script>
 <script src="contas-semana.js?v=1"></script>
-<script src="extrato-mes.js?v=8"></script>
+<script src="extrato-mes.js?v=9"></script>
 <script src="relatorios.js?v=2"></script>
 <script src="previsao.js?v=2"></script>
 </body>
