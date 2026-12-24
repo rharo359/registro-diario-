@@ -183,30 +183,45 @@ function conferirSaidas(linhas, contas, painel, marcas) {
     });
     return { achadas, faltam };
 }
+// Palavras comuns demais para servir de confirmação de nome (empresa, loja, genéricas).
+const COMUNS_NOME = new Set(('LOJA LOJAS CARTAO PAGAMENTO BOLETO OUTROS BANCOS PIX TED ENVIADO ENVIADA DEPOSITO TRANSFERENCIA ' +
+    'PARCELA COMPRA COMPRAS LTDA EIRELI EPP COMERCIO DISTRIBUIDORA SERVICO SERVICOS INOVACELL MATRIZ REFERENTE VALOR CONTA ' +
+    'REEMBOLSO SALARIO ADIANTAMENTO COMISSAO DIAS CLARO TAXA FRETE DEBITO CREDITO FATURA MENSAL ALUGUEL ENERGIA AGUA INTERNET ' +
+    'ABAETETUBA BRAGANCA CASTANHAL ICOARACI BELEM MARABA PARAGOMINAS PARAUAPEBAS').split(' '));
+function semAc(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
+function palavrasNome(t) { return new Set(semAc(t).replace(/[^A-Z0-9 ]+/g, ' ').split(/\s+/).filter(p => p.length >= 4 && !/^\d+$/.test(p) && !COMUNS_NOME.has(p))); }
+function nomeBanco(h) { return semAc(h).replace(/^(PIX ENVIADO|PAGAMENTO DE BOLETO OUTROS BANCOS|PAGAMENTO DE BOLETO|TED ENVIADA|PAGAMENTO|DEBITO)\s*/, '').replace(/\d{5,}/g, ' '); }
+/** O nome de quem o banco pagou combina com a conta (fornecedor, histórico ou vendedor)? */
+function nomeConfere(l, c) {
+    const a = palavrasNome(nomeBanco(l.h)), b = palavrasNome((c.hist || '') + ' ' + (c.forn || '') + ' ' + (c.vend || ''));
+    for (const w of a) if (b.has(w)) return true;
+    return false;
+}
 /** Saídas do banco que ainda estão EM ABERTO no sistema (não pagas) e poderiam receber baixa. Entram as linhas do
  *  banco que não casaram com nenhuma conta já paga (as "faltam" de conferirSaidas). Pedido do usuário (24/12/2026).
  *  - "certeza": UMA única conta aberta SANTANDER, valor exato, vencimento perto da data do banco (de 2 dias antes a 5
- *    depois) e sem outra linha do banco disputando a mesma conta → o robô pode dar baixa sozinho.
- *  - "duvida": mais de uma conta assim, ou valor só perto (centavos), ou data longe do vencimento → o usuário confirma.
- *  Só compara, não dá baixa: a baixa é feita pelo robô, com o comando do painel. */
+ *    depois), sem outra linha do banco disputando, E o nome de quem o banco pagou confere com a conta → baixa sozinho.
+ *  - "duvida": valor+data batem mas o nome não confere ('nome'); mais de uma conta ('multi'); valor só perto ('centavos');
+ *    data longe do vencimento ('data') → o usuário confirma. Só compara; a baixa é feita pelo robô, com o comando do painel. */
 function conferirBaixas(faltam, contas, marcas) {
     const abertas = (contas || []).filter(c => !String(c.pago || '').trim() && /SANTANDER/i.test(c.conta || '') && c.venc && cent(c.valor) > 0);
     const linhas = (faltam || []).filter(l => { const m = marcas && marcas[chaveLinha(l)]; return !(m && m.acao === 'ignorar'); });
     const dv = (c, l) => Math.round((dia(l.d) - dia(c.venc)) / 864e5);   // dias entre a data do banco e o vencimento
     const usado = new Set(), achou = new Map();
     const exato = (l, lo, hi) => abertas.filter(c => !usado.has(c) && cent(c.valor) === cent(-l.v) && dv(c, l) >= lo && dv(c, l) <= hi);
-    linhas.forEach(l => {   // 1ª volta: a certeza é 1 para 1
+    linhas.forEach(l => {   // 1ª volta: certeza = 1 para 1, com o nome conferindo
         const cs = exato(l, -2, 5);
         if (cs.length !== 1) return;
         const c = cs[0], disputa = linhas.some(o => o !== l && cent(-o.v) === cent(c.valor) && dv(c, o) >= -2 && dv(c, o) <= 5);
-        if (!disputa) { usado.add(c); achou.set(l, { conta: c, tipo: 'certeza' }); }
+        if (!disputa && nomeConfere(l, c)) { usado.add(c); achou.set(l, { conta: c, tipo: 'certeza' }); }
     });
     linhas.forEach(l => {   // 2ª volta: dúvidas
         if (achou.has(l)) return;
-        const varias = exato(l, -2, 5);
-        if (varias.length > 1) return achou.set(l, { conta: varias[0], tipo: 'duvida', motivo: 'multi' });
+        const umExato = exato(l, -2, 5);
+        if (umExato.length === 1) return achou.set(l, { conta: umExato[0], tipo: 'duvida', motivo: nomeConfere(l, umExato[0]) ? 'multi' : 'nome' });
+        if (umExato.length > 1) return achou.set(l, { conta: umExato[0], tipo: 'duvida', motivo: 'multi' });
         const longe = abertas.filter(c => !usado.has(c) && cent(c.valor) === cent(-l.v) && dv(c, l) >= -15 && dv(c, l) <= 30);
-        if (longe.length) return achou.set(l, { conta: longe.sort((a, b) => Math.abs(dv(a, l)) - Math.abs(dv(b, l)))[0], tipo: 'duvida', motivo: 'data' });
+        if (longe.length) return achou.set(l, { conta: longe.sort((a, b) => Math.abs(dv(a, l)) - Math.abs(dv(b, l)))[0], tipo: 'duvida', motivo: nomeConfere(l, longe[0]) ? 'data' : 'nome' });
         const centavos = abertas.filter(c => !usado.has(c) && Math.abs(cent(c.valor) + l.v) <= 0.1 && dv(c, l) >= -5 && dv(c, l) <= 10);
         if (centavos.length) achou.set(l, { conta: centavos.sort((a, b) => Math.abs(cent(a.valor) + l.v) - Math.abs(cent(b.valor) + l.v))[0], tipo: 'duvida', motivo: 'centavos' });
     });
@@ -637,14 +652,15 @@ function renderBaixas(b) {
     const r = EX.baixasResultado, cont = res => (r && r.itens ? r.itens.filter(i => res.includes(i.resultado)).length : 0);
     const resumo = r && r.itens ? `<p class="robo-meta">Última rodada do robô (${r.modo === 'testar' ? 'teste, não gravou' : 'de verdade'}, ${dataHoraRobo(r.em)}): ${cont(['baixa'])} baixa(s) dada(s), ${cont(['teste'])} testada(s), ${cont(['pulei', 'duvida', 'erro'])} pulada(s). <a href="#" onclick="exVerBaixas();return false;">ver detalhes</a></p>` : '';
     if (!b.certezas.length && !b.duvidas.length) { box.innerHTML = resumo ? `<div class="card" style="margin:0 0 12px">${resumo}</div>` : ''; return; }
-    const porque = x => x.motivo === 'multi' ? 'há mais de uma conta em aberto com esse valor perto do vencimento'
+    const porque = x => x.motivo === 'nome' ? 'valor e data batem, mas o nome de quem o banco pagou não confere com a conta — pode ser coincidência'
+        : x.motivo === 'multi' ? 'há mais de uma conta em aberto com esse valor perto do vencimento'
         : x.motivo === 'data' ? `valor igual, mas a data do banco está longe do vencimento (${X.dmy(x.conta.venc)})`
         : x.motivo === 'centavos' ? `valor quase igual: no sistema ${R(x.conta.valor)} (diferença ${R(Math.abs(cent(x.conta.valor) + x.l.v))})`
         : 'confira antes';
     const conta = c => `${esc(c.hist || '')} · venc. ${X.dmy(c.venc)} · ${R(c.valor)}${c.rat ? ' · rateada' : c.local ? ' · ' + esc(c.local) : ''}`;
     const linha = x => `<tr><td>${X.dmy(x.l.d)}</td><td>${esc(x.l.h)}</td><td class="num ba">${R(-x.l.v)}</td><td><small>${conta(x.conta)}</small></td>`;
     const certo = b.certezas.length ? `<h4 class="ok">✅ Baixas que o robô pode dar (tenho certeza) — ${b.certezas.length}</h4>
-        <p class="robo-meta">Cada uma saiu do banco e tem <b>uma única</b> conta em aberto no sistema, com o mesmo valor e perto do vencimento.</p>
+        <p class="robo-meta">Cada uma saiu do banco e tem <b>uma única</b> conta em aberto no sistema, com o mesmo valor, perto do vencimento <b>e o nome de quem o banco pagou conferindo</b>.</p>
         <div class="robo-acoes"><button onclick="exBaixarExtrato('testar')">🧪 Testar as ${b.certezas.length} (abre e cancela, não grava)</button>
         <button class="pri" onclick="exBaixarExtrato('gravar')">✅ Dar baixa de verdade nas ${b.certezas.length}</button></div>
         <table class="ex-tab"><thead><tr><th>Data no banco</th><th>Histórico do banco</th><th class="num">Valor</th><th>Conta no sistema (em aberto)</th><th></th></tr></thead><tbody>${
