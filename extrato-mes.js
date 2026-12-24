@@ -447,6 +447,7 @@ async function carregarBase(forcar) {
         EX.entradas = en && en.value ? linhasSistema(en.value) : [];
         if (cs && cs.updated_at !== EX.contasEm) { const c = await ler('robo_semana_contas'); EX.contas = c ? linhasSistema(c.value) : []; EX.contasEm = cs.updated_at; EX.contasInfo = c && c.value; }
         if (rs && (!EX.resultado || rs.updated_at !== EX.resultadoEm)) { const r = await ler('conc_resultado'); EX.resultado = r && r.value; EX.resultadoEm = rs.updated_at; }
+        try { const rb = await ler('robo_baixas_extrato_resultado'); EX.baixasResultado = rb && rb.value; } catch (e) { /* sem resultado de baixa ainda */ }
     } finally { EX.carregando = false; }
 }
 function linhasSistema(d) { const c = (d && d.colunas) || []; return ((d && d.linhas) || []).map(a => { const o = {}; c.forEach((k, i) => { o[k] = a[i]; }); return o; }); }
@@ -628,11 +629,14 @@ function renderClaro() {
 }
 
 // ===================== BAIXAS PELO EXTRATO (contas em aberto que o banco já pagou) =====================
-/** ETAPA 1 (pedido do usuário em 24/12/2026): só MOSTRA. Nenhuma baixa é dada aqui.
- *  Quando o usuário confirmar que a detecção está certa, a Etapa 2 manda o robô dar a baixa (em teste primeiro). */
+/** Baixas pelo extrato (pedido do usuário em 24/12/2026): mostra as contas EM ABERTO no sistema que o banco já pagou
+ *  e deixa o robô dar a baixa. "Certeza" vai em lote (um botão só); "dúvida", uma a uma, depois de você confirmar.
+ *  Sempre com a opção de testar (abre e cancela) antes de gravar. Quem grava é o robô, com a Central aberta. */
 function renderBaixas(b) {
     const box = $q('#exBaixas'); if (!box) return;
-    if (!b.certezas.length && !b.duvidas.length) { box.innerHTML = ''; return; }
+    const r = EX.baixasResultado, cont = res => (r && r.itens ? r.itens.filter(i => res.includes(i.resultado)).length : 0);
+    const resumo = r && r.itens ? `<p class="robo-meta">Última rodada do robô (${r.modo === 'testar' ? 'teste, não gravou' : 'de verdade'}, ${dataHoraRobo(r.em)}): ${cont(['baixa'])} baixa(s) dada(s), ${cont(['teste'])} testada(s), ${cont(['pulei', 'duvida', 'erro'])} pulada(s). <a href="#" onclick="exVerBaixas();return false;">ver detalhes</a></p>` : '';
+    if (!b.certezas.length && !b.duvidas.length) { box.innerHTML = resumo ? `<div class="card" style="margin:0 0 12px">${resumo}</div>` : ''; return; }
     const porque = x => x.motivo === 'multi' ? 'há mais de uma conta em aberto com esse valor perto do vencimento'
         : x.motivo === 'data' ? `valor igual, mas a data do banco está longe do vencimento (${X.dmy(x.conta.venc)})`
         : x.motivo === 'centavos' ? `valor quase igual: no sistema ${R(x.conta.valor)} (diferença ${R(Math.abs(cent(x.conta.valor) + x.l.v))})`
@@ -640,15 +644,41 @@ function renderBaixas(b) {
     const conta = c => `${esc(c.hist || '')} · venc. ${X.dmy(c.venc)} · ${R(c.valor)}${c.rat ? ' · rateada' : c.local ? ' · ' + esc(c.local) : ''}`;
     const linha = x => `<tr><td>${X.dmy(x.l.d)}</td><td>${esc(x.l.h)}</td><td class="num ba">${R(-x.l.v)}</td><td><small>${conta(x.conta)}</small></td>`;
     const certo = b.certezas.length ? `<h4 class="ok">✅ Baixas que o robô pode dar (tenho certeza) — ${b.certezas.length}</h4>
-        <p class="robo-meta">Cada uma saiu do banco e tem <b>uma única</b> conta em aberto no sistema, com o mesmo valor e perto do vencimento. Por enquanto é só conferência: <b>nenhuma baixa foi dada</b>.</p>
+        <p class="robo-meta">Cada uma saiu do banco e tem <b>uma única</b> conta em aberto no sistema, com o mesmo valor e perto do vencimento.</p>
+        <div class="robo-acoes"><button onclick="exBaixarExtrato('testar')">🧪 Testar as ${b.certezas.length} (abre e cancela, não grava)</button>
+        <button class="pri" onclick="exBaixarExtrato('gravar')">✅ Dar baixa de verdade nas ${b.certezas.length}</button></div>
         <table class="ex-tab"><thead><tr><th>Data no banco</th><th>Histórico do banco</th><th class="num">Valor</th><th>Conta no sistema (em aberto)</th><th></th></tr></thead><tbody>${
         b.certezas.map(x => linha(x) + `<td class="ex-acoes"><button onclick="exIgnorar('${esc(X.chaveLinha(x.l))}',true)" title="Não é essa conta / não é para baixar">Não é essa</button></td></tr>`).join('')}</tbody></table>` : '';
     const duv = b.duvidas.length ? `<h4 class="ba">❓ Para você confirmar antes da baixa — ${b.duvidas.length}</h4>
-        <p class="robo-meta">Parece já ter sido paga, mas não tenho certeza. Confira: na Etapa 2, se for a mesma conta, você confirma e o robô dá a baixa.</p>
+        <p class="robo-meta">Parece já ter sido paga, mas não tenho certeza. Se for a mesma conta, toque em <b>Dar baixa</b> que o robô baixa só essa.</p>
         <table class="ex-tab"><thead><tr><th>Data no banco</th><th>Histórico do banco</th><th class="num">Valor</th><th>Conta parecida (em aberto)</th><th>Por que conferir</th><th></th></tr></thead><tbody>${
-        b.duvidas.map(x => linha(x) + `<td><small>${porque(x)}</small></td><td class="ex-acoes"><button onclick="exIgnorar('${esc(X.chaveLinha(x.l))}',true)">Não é essa</button></td></tr>`).join('')}</tbody></table>` : '';
-    box.innerHTML = `<div class="card" style="margin:0 0 12px;border-left:3px solid var(--ok,#2a9d4a)">${certo}${duv}</div>`;
+        b.duvidas.map(x => linha(x) + `<td><small>${porque(x)}</small></td><td class="ex-acoes"><button class="pri" onclick="exBaixarExtrato('gravar','${esc(X.chaveLinha(x.l))}')">Dar baixa</button><button onclick="exIgnorar('${esc(X.chaveLinha(x.l))}',true)">Não é essa</button></td></tr>`).join('')}</tbody></table>` : '';
+    box.innerHTML = `<div class="card" style="margin:0 0 12px;border-left:3px solid var(--ok,#2a9d4a)">${certo}${duv}<div id="exBaixasStatus" class="robo-meta"></div>${resumo}</div>`;
 }
+/** Manda o robô dar baixa: modo 'testar' (abre e cancela) ou 'gravar'. soChave = só aquela linha do banco (as dúvidas). */
+raiz.exBaixarExtrato = async (modo, soChave) => {
+    const b = EX.baixas; if (!b) return;
+    const testar = modo === 'testar';
+    const itens = soChave ? [...b.certezas, ...b.duvidas].filter(x => X.chaveLinha(x.l) === soChave) : b.certezas;
+    if (!itens.length) return alert('Nada para baixar.');
+    const quem = itens.length === 1 ? `a conta "${itens[0].conta.hist}" (${R(itens[0].conta.valor)})` : `${itens.length} conta(s) com certeza`;
+    const msg = testar ? `TESTE: o robô vai abrir ${quem} no Controle Celular e CANCELAR sem gravar. Serve só para você ver. Continuar?`
+        : `O robô vai DAR BAIXA em ${quem} no Controle Celular — isso GRAVA o pagamento no sistema. Continuar?`;
+    if (!confirm(msg)) return;
+    const itensCmd = itens.map(x => ({ chave: X.chaveLinha(x.l), historico: x.conta.hist, venc: X.dmy(x.conta.venc), valor: x.conta.valor,
+        local: x.conta.local || '', rat: x.conta.rat ? 1 : 0, pagoDia: x.l.d, valorPago: cent(-x.l.v), dBanco: x.l.d, hBanco: x.l.h }));
+    const ligado = typeof sdLigado === 'function' && sdLigado();
+    try {
+        await gravar('robo_baixas_extrato_comando', { em: new Date().toISOString(), testar, por: 'extrato', itens: itensCmd, ligar: !ligado });
+        if (!ligado && typeof ligarRobo === 'function') await ligarRobo('lancar_saidas');
+        notificar('info', testar ? 'Teste de baixa pedido' : 'Baixa pelo extrato pedida', `${itens.length} conta(s) enviada(s) ao robô${testar ? ' (teste, não grava)' : ''}.`);
+        const st = $q('#exBaixasStatus'); if (st) st.textContent = `⏳ Pedido enviado ao robô (${testar ? 'teste' : 'baixa de verdade'}). Acompanhe pela tela do Controle Celular e pela aba Notificações; o resultado aparece aqui quando terminar.`;
+    } catch (e) { alert('Não consegui enviar o pedido: ' + e.message); }
+};
+raiz.exVerBaixas = () => {
+    const r = EX.baixasResultado; if (!r || !r.itens) return;
+    alert(`Baixas pelo extrato (${r.modo === 'testar' ? 'teste, não gravou' : 'de verdade'}):\n\n` + r.itens.map(i => `• ${i.historico || ''} — ${i.resultado}: ${i.motivo || ''}`).join('\n'));
+};
 
 // ===================== SAÍDAS NÃO LOCALIZADAS (aba Saídas) =====================
 function renderSaidasFaltam() {
@@ -660,7 +690,7 @@ function renderSaidasFaltam() {
         const c = conferencia(de, ate);
         const baixas = X.conferirBaixas(c.saidas.faltam, EX.contas, EX.marcas);   // contas em aberto que o banco já pagou
         const idBaixa = new Set([...baixas.certezas, ...baixas.duvidas].map(b => X.chaveLinha(b.l)));
-        renderBaixas(baixas);
+        EX.baixas = baixas; renderBaixas(baixas);
         const f = c.saidas.faltam.filter(l => !idBaixa.has(X.chaveLinha(l))).sort((a, b) => b.d.localeCompare(a.d) || a.o - b.o);
         const ign = c.linhas.filter(l => l.v < 0 && EX.marcas[X.chaveLinha(l)] && EX.marcas[X.chaveLinha(l)].acao === 'ignorar');
         const tot = f.reduce((t, l) => t - l.v, 0), sis = EX.contasInfo;
