@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="versao" content="2026-12-24d">
+<meta name="versao" content="2026-12-24e">
 <title>Dashboard · Gestão Financeira</title>
 <meta name="theme-color" content="#1d4ed8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
 <link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
@@ -801,14 +801,15 @@ body.pro #msg{font-weight:500;font-size:12px}
     <div class="card" style="margin-top:20px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
           <h2 style="margin:0">Lançamentos e Vendas (Para Abater)</h2>
-          <button class="pri" onclick="abrirRecebimento()"><span class="emo">➕ </span>Adicionar recebimento (DIMO / PARCELEX)</button>
+          <button onclick="abrirRecebimento()"><span class="emo">➕ </span>Adicionar recebimento (DIMO / PARCELEX)</button>
         </div>
+        <p class="robo-meta">Entram sozinhos pelo extrato do banco e pela planilha da conciliação, uma vez só. Lance à mão apenas o que não estiver no extrato.</p>
         <div class="wrap" id="tFinLancamentos"></div>
     </div>
   <div class="card" id="exDimoBox"><div class="robo-card-head"><div><h3>🧾 Controle DIMO</h3><div class="robo-meta">Cada venda da DIMO × o lançado no Controle Celular × o que caiu no banco.</div></div>
     <div class="ex-periodo"><select id="exDimoFiltro" onchange="exRender.dimo()"><option value="">Todas</option><option value="atrasado">Atrasadas</option><option value="areceber">A receber</option><option value="recebido">Recebidas</option><option value="dif">Sistema × DIMO</option></select><button id="exDimoCobrar" onclick="exDimoCobranca()" disabled>📋 Copiar cobrança</button></div></div>
     <div id="exDimoMsg" class="robo-comando-status" role="status"></div><div class="wrap" id="exDimoConteudo"></div></div>
-  <div class="card" id="exFinBox"><h3>🏦 DIMO e Parcelex no banco, fora do painel</h3><div id="exFinConteudo"></div></div>
+  <div class="card" id="exFinBox"><h3>🏦 DIMO e Parcelex: painel × extrato do banco</h3><div id="exFinConteudo"></div></div>
   </div>
 
   <!-- ABA CONTROLE GERAL -->
@@ -1660,7 +1661,7 @@ async function loadCloud(silent){
     if(!sb) return;
     const tinhaDados = !!D;
     if(!tinhaDados) msg('☁ Carregando dados...');
-    const { data, error } = await sb.from('app_state').select('key,value').not('key','in','(saidas_modelos,extrato_aprendizado,extrato_marcas,notificacoes,conc_resultado,dimo_vendas,cc_dimo,previsao_base,conc_comando,conc_status,robo_entradas_contas)').not('key','like','extrato:%');
+    const { data, error } = await sb.from('app_state').select('key,value').not('key','in','(recebimentos_repetidos,saidas_modelos,extrato_aprendizado,extrato_marcas,notificacoes,conc_resultado,dimo_vendas,cc_dimo,previsao_base,conc_comando,conc_status,robo_entradas_contas)').not('key','like','extrato:%');
     if(error){
         registrarBancoRobo(false,'Falha ao acessar os dados. Verifique a internet e o login.');
         if(currentAba === 'robo') renderRobo();
@@ -1933,12 +1934,20 @@ let dimoChaveTemp = '';
 let finTempData = '';
 let finTempValor = 0;
 
+// Loja(s) de um recebimento da DIMO: a escolhida à mão, a que o robô de baixas achou ou a do Controle DIMO (um TED pode juntar vendas de várias lojas).
+function dimoPartes(chave, data, valor, vistos){
+    const loja = (metasFin[chave]||{}).loja || vendasDimo[chave] || bxLoja(chave);
+    if(loja) return [{ loja, v: valor, q: 1 }];
+    const k = data + '_' + valor, n = vistos[k] || 0; vistos[k] = n + 1;   // dois iguais no mesmo dia: cada um pega a sua venda
+    return (window.exDimoPartes && exDimoPartes(ymdDe(data), valor, n)) || [{ loja: '', v: valor, q: 1 }];
+}
 function totalFinMes(mes, fLoja){
     const h6 = T(6)[0] || []; const col=(n,d)=>{const i=h6.findIndex(x=>String(x).toLowerCase().includes(n)); return i>=0?i:d;};
-    const iData=col('data',0), iFin=col('financeira',1), iVal=col('valor',6); let tot=0;
+    const iData=col('data',0), iFin=col('financeira',1), iVal=col('valor',6), vistos={}; let tot=0;
     const f=(data,finRaw,valor,ch)=>{ const fin=String(finRaw||'').toUpperCase(); const financeira=fin.includes('DIMO')?'DIMO':fin.includes('PARCELEX')?'PARCELEX':fin;
         if(financeira!=='DIMO'&&financeira!=='PARCELEX') return; const meta=metasFin[ch]||{}; const comp=meta.mesRef||(ymdDe(data)?ymdDe(data).slice(0,7):''); if(comp!==mes) return;
-        if(fLoja){ const lj=meta.loja||(financeira==='DIMO'?(vendasDimo[ch]||bxLoja(ch)):''); if(financeira==='DIMO'&&lj!==fLoja) return; if(financeira==='PARCELEX'&&!(vendasParcelex[ch]||[]).some(d=>d.loja===fLoja)&&lj!==fLoja) return; }
+        if(fLoja&&financeira==='DIMO'){ dimoPartes(ch,data,valor,vistos).forEach(p=>{ if(p.loja===fLoja) tot+=p.v; }); return; }
+        if(fLoja&&!(vendasParcelex[ch]||[]).some(d=>d.loja===fLoja)&&(meta.loja||'')!==fLoja) return;
         tot+=valor; };
     B(6).forEach(r=>{ if(String(r[iData]).toUpperCase().includes('TOTAL')) return; const v=N(r[iVal]); f(r[iData],r[iFin],v,`${r[iData]}_${v}`); });
     recebManuais.forEach(m=>f(dmyDe(m.data),m.financeira,N(m.valor),'m_'+m.id));
@@ -1957,7 +1966,7 @@ function renderFinanceiras() {
     let totalDimo = 0, vendasDimoTotal = 0;
     let totalParcelex = 0, vendasParcelexTotal = 0;
     let lancamentos = [];
-    let dimoPorLoja = {}, parcPorLoja = {};
+    let dimoPorLoja = {}, parcPorLoja = {}, vistos = {};
 
     const h6 = T(6)[0] || [];
     const col = (name, def) => { const i = h6.findIndex(x => String(x).toLowerCase().includes(name)); return i >= 0 ? i : def; };
@@ -1969,23 +1978,22 @@ function renderFinanceiras() {
 
         if(mesRef && competencia !== mesRef) return;
 
-        let lojaDaVenda = meta.loja || '';
-        if(financeira === 'DIMO' && !lojaDaVenda) lojaDaVenda = vendasDimo[chaveVenda] || bxLoja(chaveVenda) || (window.exLojaDimo ? exLojaDimo(ymdDe(data), valor) : '');
-
-        if(fLoja) {
-            if(financeira === 'DIMO' && lojaDaVenda !== fLoja) return;
-            if(financeira === 'PARCELEX') {
-                const det = vendasParcelex[chaveVenda] || [];
-                if(!det.some(d => d.loja === fLoja) && lojaDaVenda !== fLoja) return;
-            }
+        if(fLoja && financeira === 'PARCELEX') {
+            const det = vendasParcelex[chaveVenda] || [];
+            if(!det.some(d => d.loja === fLoja) && (meta.loja || '') !== fLoja) return;
         }
 
         if(financeira === 'DIMO') {
-            totalDimo += valor; vendasDimoTotal += 1;
-            const k = lojaDaVenda || 'Pendente';
-            if(!dimoPorLoja[k]) dimoPorLoja[k] = { valor:0, qtd:0 };
-            dimoPorLoja[k].valor += valor; dimoPorLoja[k].qtd += 1;
-            lancamentos.push({ chaveVenda, data, financeira, valor, loja: lojaDaVenda, manualId });
+            const partes = dimoPartes(chaveVenda, data, valor, vistos).filter(p => !fLoja || p.loja === fLoja);
+            if(!partes.length) return;
+            let v = 0, q = 0;
+            partes.forEach(p => {
+                const k = p.loja || 'Pendente'; v += p.v; q += p.q;
+                if(!dimoPorLoja[k]) dimoPorLoja[k] = { valor:0, qtd:0 };
+                dimoPorLoja[k].valor += p.v; dimoPorLoja[k].qtd += p.q;
+            });
+            totalDimo += v; vendasDimoTotal += q;
+            lancamentos.push({ chaveVenda, data, financeira, valor: v, loja: partes.map(p => p.loja).filter(Boolean).join(' + '), qtd: q, manualId });
         } else if(financeira === 'PARCELEX') {
             totalParcelex += valor;
             const detalhes = vendasParcelex[chaveVenda] || [];
@@ -2066,9 +2074,9 @@ function renderFinanceiras() {
     lancamentos.forEach(l => {
         if(l.financeira === 'DIMO') {
             let colLoja = l.loja ? `<span class="tag s">${esc(l.loja)}</span>` : `<button onclick="abrirVincularDimo('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px; border:1px dashed var(--ac); color:var(--ac); background:transparent;">+ Adicionar Loja</button>`;
-            linhasTabela += `<tr data-bxid="${esc(l.chaveVenda)}"><td>${esc(l.data)}</td><td>${colLoja}</td><td>${esc(l.financeira)}</td><td class="ok">${brl(l.valor)}</td><td>1 Venda</td><td>${l.manualId ? btnManual(l.manualId) : '<span class="tag s">Automático</span>'}</td></tr>`;
+            linhasTabela += `<tr data-bxid="${esc(l.chaveVenda)}" data-bxant="${esc((metasFin[l.chaveVenda]||{}).antes)}"><td>${esc(l.data)}</td><td>${colLoja}</td><td>${esc(l.financeira)}</td><td class="ok">${brl(l.valor)}</td><td>${l.qtd === 1 ? '1 Venda' : l.qtd ? l.qtd + ' Vendas' : 'Parte de 1 venda'}</td><td>${l.manualId ? btnManual(l.manualId) : '<span class="tag s">Automático</span>'}</td></tr>`;
         } else {
-            linhasTabela += `<tr data-bxid="${esc(l.chaveVenda)}"><td>${esc(l.data)}</td><td>Múltiplas</td><td>${esc(l.financeira)}</td><td class="ok">${brl(l.valor)}</td><td><b>${l.qtd > 0 ? l.qtd : '—'}</b></td><td><button onclick="abrirVendasParc('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px;">Informar</button>${l.manualId ? ' ' + btnManual(l.manualId) : ''}</td></tr>`;
+            linhasTabela += `<tr data-bxid="${esc(l.chaveVenda)}" data-bxant="${esc((metasFin[l.chaveVenda]||{}).antes)}"><td>${esc(l.data)}</td><td>Múltiplas</td><td>${esc(l.financeira)}</td><td class="ok">${brl(l.valor)}</td><td><b>${l.qtd > 0 ? l.qtd : '—'}</b></td><td><button onclick="abrirVendasParc('${l.chaveVenda}', '${l.data}', ${l.valor})" style="padding:2px 8px;font-size:11px;">Informar</button>${l.manualId ? ' ' + btnManual(l.manualId) : ''}</td></tr>`;
         }
     });
     $('#tFinLancamentos').innerHTML = `<table><tr><th>Data</th><th>Loja</th><th>Financeira</th><th>Valor Recebido</th><th>Vendas</th><th>Ação</th></tr>${linhasTabela || '<tr><td colspan="6" style="text-align:center;">Nenhum lançamento</td></tr>'}</table>`;
@@ -2090,7 +2098,7 @@ function salvarVendaDimo() {
     const loja = $('#vdLoja').value;
     const mesRef = $('#vdMesRef').value;
     if(!loja || !mesRef) return alert('Selecione a loja e o mês de referência.');
-    metasFin[dimoChaveTemp] = { loja, mesRef };
+    metasFin[dimoChaveTemp] = { ...metasFin[dimoChaveTemp], loja, mesRef };
     persist('metas_financeiras', metasFin);
     $('#dlgVincularDimo').close(); renderFinanceiras();
 }
@@ -2135,6 +2143,8 @@ function salvarVendasParc() {
 }
 
 function btnManual(id){
+    if((recebManuais.find(m => m.id === id) || {}).origem === 'extrato')
+        return `<span class="tag s">Extrato</span> <button onclick="exFinTirar('${id}')" style="color:var(--mu);padding:2px 8px;font-size:11px;background:transparent;border:none;cursor:pointer;">Tirar</button>`;
     return `<span class="tag m">Manual</span> <button onclick="removerRecebimento('${id}')" style="color:var(--ba);padding:2px 8px;font-size:11px;background:transparent;border:none;cursor:pointer;">Excluir</button>`;
 }
 function abrirRecebimento(){
@@ -2149,6 +2159,10 @@ function abrirRecebimento(){
 function salvarRecebimento(){
     const data = $('#rcData').value, mesRef = $('#rcMesRef').value, financeira = $('#rcFin').value, valor = N($('#rcValor').value), loja = $('#rcLoja').value;
     if(!data || !mesRef || valor <= 0) return alert('Preencha a data, mês e valor.');
+    const noExtrato = window.exFinNoExtrato ? exFinNoExtrato(data, financeira, valor) : '';
+    if(noExtrato === 'tem') return alert('Esse recebimento está no extrato do banco e já entrou sozinho no painel. Não precisa lançar.');
+    if(noExtrato === 'ignorado') return alert('Esse recebimento está no extrato do banco, mas você mandou ignorar. No fim desta página, abra os ignorados e toque em "Voltar para o painel".');
+    if(noExtrato === 'nao' && !confirm(`O extrato do banco de ${dmyDe(data)} não tem ${brl(valor)} da ${financeira}. Lançar assim mesmo?`)) return;
     const id = 'm' + Date.now();
     recebManuais.push({ id, data, financeira, valor });
     persist('recebimentos_manuais', recebManuais);
@@ -3024,6 +3038,7 @@ async function importFile(files){
       if(ds.length) setPeriodo(ds[0], ds[ds.length-1]);
       else mudarAba(currentAba);
       const ok = await save();
+      if(ok && window.exAcertarFin) await exAcertarFin();   // DIMO/Parcelex que a planilha trouxe não ficam repetidas com as do extrato
       texto = ok ? `✅ Dia(s) salvo(s): ${fmt(adicionados)||'ok'}.` : '⚠ Entrou na tela, mas falhou na nuvem.';
     }
     if(ultimaConciliacao){ try{ await salvarRecebido(ultimaConciliacao); }catch(e){ erros.push('Recebimento: '+e.message); } ultimaConciliacao = null; }
@@ -3362,7 +3377,7 @@ function bxChave(loja,data,valor,taxa){ return [String(loja).normalize('NFD').re
 function pintarBaixas(){
     const conta={}; let n=0; const linhas=document.querySelectorAll('#tbodyVendas tr[data-bx]');
     bxPagas().filter(i=>!['PIX chave','DIMO','PARCELEX'].includes(i.tipo)).forEach(i=>{ const k=bxChave(i.loja,i.data,i.valor,i.taxa); conta[k]=(conta[k]||0)+1; });
-    const ids=new Set(bxPagas().map(i=>String(i.id||''))); document.querySelectorAll('tr[data-bxid]').forEach(tr=>tr.classList.toggle('bx-pago',ids.has(tr.dataset.bxid)));
+    const ids=new Set(bxPagas().map(i=>String(i.id||''))); document.querySelectorAll('tr[data-bxid]').forEach(tr=>tr.classList.toggle('bx-pago',ids.has(tr.dataset.bxid)||(!!tr.dataset.bxant&&ids.has(tr.dataset.bxant))));
     linhas.forEach(tr=>{ const pago=conta[tr.dataset.bx]>0; if(pago){ conta[tr.dataset.bx]--; n++; } tr.classList.toggle('bx-pago',pago); });
     $('#bxLegenda').textContent=`Linha verde: já tem baixa no Controle Celular (${n} de ${linhas.length}).`;
 }
@@ -4273,7 +4288,7 @@ setInterval(()=>{ if(sb && !document.hidden && currentAba==='semana' && !$('dial
 <script src="saida-print.js?v=1"></script>
 <script src="saida-print-tela.js?v=1"></script>
 <script src="contas-semana.js?v=1"></script>
-<script src="extrato-mes.js?v=7"></script>
+<script src="extrato-mes.js?v=8"></script>
 <script src="relatorios.js?v=2"></script>
 <script src="previsao.js?v=2"></script>
 </body>

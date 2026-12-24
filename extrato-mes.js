@@ -267,13 +267,15 @@ function conferirDepositos(linhas, depositos, marcas) {
     });
     return { ok, semLoja };
 }
+/** Recebimentos da planilha da conciliação (aba 6). "chave" é a mesma que o painel e o robô de baixas usam. */
+function linhasAba6(aba6) {
+    if (!aba6 || !aba6.length) return [];
+    const h = aba6[0].map(x => semAcento(x)), iD = h.findIndex(x => x.includes('DATA')), iF = h.findIndex(x => x.includes('FINANCEIRA')), iV = h.findIndex(x => x.includes('VALOR'));
+    return aba6.slice(1).map(r => ({ d: dataDe(r[iD]), f: semAcento(r[iF]).includes('PARCELEX') ? 'parcelex' : 'dimo', v: cent(numero(r[iV])), chave: `${r[iD]}_${numero(r[iV])}` })).filter(x => x.d);
+}
 /** DIMO e Parcelex que caíram no banco × o que está no painel (aba 6 importada e recebimentos manuais). */
 function conferirFinanceiras(linhas, aba6, manuais, marcas) {
-    const painel = [];
-    if (aba6 && aba6.length) {
-        const h = aba6[0].map(x => semAcento(x)), iD = h.findIndex(x => x.includes('DATA')), iF = h.findIndex(x => x.includes('FINANCEIRA')), iV = h.findIndex(x => x.includes('VALOR'));
-        aba6.slice(1).forEach(r => { const d = dataDe(r[iD]); if (d) painel.push({ d, f: semAcento(r[iF]).includes('PARCELEX') ? 'parcelex' : 'dimo', v: cent(numero(r[iV])) }); });
-    }
+    const painel = linhasAba6(aba6);
     (manuais || []).forEach(m => painel.push({ d: m.data, f: String(m.financeira).toUpperCase() === 'PARCELEX' ? 'parcelex' : 'dimo', v: cent(m.valor) }));
     const usado = new Set(), fora = [];
     linhas.filter(l => ['dimo', 'parcelex'].includes(tipo(l))).forEach(l => {
@@ -282,6 +284,46 @@ function conferirFinanceiras(linhas, aba6, manuais, marcas) {
         if (i >= 0) usado.add(i); else fora.push(l);
     });
     return { fora };
+}
+/** DIMO e Parcelex sozinhas, só pelo extrato (pedido do usuário em 24/12/2026: "não precisa eu aprovar a entrada", "tudo que
+ *  tiver no extrato deve estar no painel"). Compara cada crédito do banco com a planilha da conciliação (aba 6) e com a lista
+ *  "recebimentos_manuais" (a mesma que o robô de baixas lê) e devolve a lista certa:
+ *  - crédito que falta entra sozinho (origem 'extrato'); o que o usuário marcou como Ignorar não entra;
+ *  - quando a planilha traz depois o mesmo crédito, o que tinha entrado sozinho sai (não conta duas vezes);
+ *  - o mesmo crédito lançado à mão mais vezes do que caiu no banco fica uma vez só (os outros saem em "repetidos");
+ *  - lançado à mão e que o banco não tem: fica, e aparece em "semBanco" para o usuário decidir.
+ *  "para" diz em qual chave o crédito ficou, para levar junto a loja e o mês escolhidos à mão. */
+function acertarFinanceiras(linhas, aba6, manuais, marcas, metas) {
+    const dias = new Set(linhas.map(l => l.d)), ds = [...dias].sort(), p0 = ds[0] || '', ate = ds[ds.length - 1] || '';
+    const banco = linhas.filter(l => ['dimo', 'parcelex'].includes(tipo(l))).map(l => ({ l, d: l.d, f: tipo(l), v: cent(l.v), por: '',
+        ignorado: ((marcas || {})[chaveLinha(l)] || {}).acao === 'ignorar' })).sort((a, b) => a.d.localeCompare(b.d) || b.l.o - a.l.o);
+    const fechado = d => d >= p0 && d < ate && (dias.has(d) || !util(d));   // dia que o extrato já mostra inteiro
+    const iguais = x => banco.filter(b => b.d === x.d && b.f === x.f && b.v === x.v);
+    const pegar = (x, tol) => banco.filter(b => !b.por && b.f === x.f && b.v === x.v && Math.abs(dia(b.d) - dia(x.d)) <= tol * 864e5)
+        .sort((a, b) => a.ignorado - b.ignorado || Math.abs(dia(a.d) - dia(x.d)) - Math.abs(dia(b.d) - dia(x.d)))[0];
+    const P = linhasAba6(aba6), M = (manuais || []).map(m => ({ m, d: String(m.data).slice(0, 10), f: String(m.financeira).toUpperCase().includes('PARCELEX') ? 'parcelex' : 'dimo', v: cent(m.valor) }));
+    const temLoja = x => ((metas || {})['m_' + x.m.id] || {}).loja ? 0 : 1;
+    const mao = M.filter(x => x.m.origem !== 'extrato').sort((a, b) => temLoja(a) - temLoja(b)), auto = M.filter(x => x.m.origem === 'extrato');
+    const casar = (l, tol, chave) => l.forEach(x => { if (x.ok || x.fora) return; const b = pegar(x, tol); if (!b) return; b.por = chave(x); x.ok = true;
+        if (x.m && !b.ignorado) x.m = { ...x.m, data: b.d, origem: 'extrato' }; });   // está no banco: vale como do extrato, com o dia do banco
+    casar(P, 0, x => x.chave); casar(P, 3, x => x.chave);   // até 3 dias: lançado com o dia um pouco diferente do banco
+    auto.forEach(x => { const b = iguais(x).find(y => !y.por && !y.ignorado); if (b) { b.por = 'm_' + x.m.id; x.ok = true; } });
+    casar(mao, 0, x => 'm_' + x.m.id);
+    // igual a um crédito do banco que já está no painel: é repetido
+    const para = x => (iguais(x).find(b => b.por) || {}).por || '';
+    mao.forEach(x => { if (!x.ok && iguais(x).length) { x.fora = true; x.para = para(x); } });
+    casar(mao, 3, x => 'm_' + x.m.id);
+    auto.forEach(x => { if (!x.ok && (iguais(x).length || fechado(x.d))) { x.fora = true; x.para = para(x); } });   // a planilha trouxe, foi ignorado ou saiu do extrato
+    const ids = new Set(M.filter(x => !x.fora).map(x => String(x.m.id))), entraram = [];
+    banco.filter(b => !b.por && !b.ignorado).forEach(b => {
+        let n = 1, id; do { id = `x${b.d}-${b.f}-${Math.round(b.v * 100)}-${n++}`; } while (ids.has(id));
+        ids.add(id); b.por = 'm_' + id; entraram.push({ id, data: b.d, financeira: b.f.toUpperCase(), valor: b.v, origem: 'extrato' });
+    });
+    const saiu = l => l.filter(x => x.fora).map(x => ({ m: x.m, para: x.para })), lista = M.filter(x => !x.fora).map(x => x.m).concat(entraram);
+    const valem = banco.filter(b => !b.ignorado || b.por), soma = l => cent(l.reduce((t, x) => t + x.v, 0));
+    return { lista, mudou: JSON.stringify(lista) !== JSON.stringify(manuais || []), entraram, trocados: saiu(auto), repetidos: saiu(mao),
+        semBanco: mao.filter(x => !x.ok && !x.fora && fechado(x.d)).map(x => x.m), ignorados: banco.filter(b => b.ignorado && !b.por).map(b => b.l),
+        sobraPlanilha: P.filter(x => !x.ok && fechado(x.d)), banco: { de: p0, ate, n: valem.length, v: soma(valem) } };
 }
 /** Comissões da Claro: o que caiu no banco por mês × o que foi lançado no sistema para receber (entradas com vencimento no mês). */
 function claro(linhas, entradas, de, ate) {
@@ -341,20 +383,36 @@ function extratoCompleto(linhas, achadas, aprendizado) {
     });
 }
 
+/** Vendas DIMO lidas no Controle Celular. O robô guardou algumas duas vezes em 23/12/2026 (uma sem o vencimento, às vezes
+ *  sem o número do atendimento, e outra completa): fica uma só, senão a repetida aparece como atrasada. */
+function vendasDoSistema(cc) {
+    const L = s => semAcento(s).replace(/[^A-Z]/g, ''), k = x => [x.data, L(x.loja), cent(x.valor).toFixed(2)].join('|');
+    const r = cc.filter(x => x.venc).map(x => ({ ...x })), usadas = new Set();
+    cc.filter(x => !x.venc).forEach(x => {
+        const i = r.findIndex((c, n) => k(c) === k(x) && (x.os ? c.os === x.os : !usadas.has(n)));
+        if (i < 0) { r.push({ ...x }); usadas.add(r.length - 1); return; }
+        if (!x.os) usadas.add(i); if (!r[i].pago && x.pago) r[i].pago = x.pago;
+    });
+    return r;
+}
 /** Controle DIMO (pedido do usuário em 23/12/2026): cada venda da DIMO (lista do robô de previsão) × o lançado no
  *  Controle Celular (lista do robô de baixas) × o que caiu no banco. Previsto = assinatura + 4 dias, no próximo dia útil
- *  (a mesma regra do robô de previsão). Devolve uma linha por venda, com a situação. */
+ *  (a mesma regra do robô de previsão). Devolve uma linha por venda, com a situação.
+ *  Desde 24/12/2026 (pedido do usuário) vale só o extrato, e a DIMO pode pagar depois do dia ou juntar vendas: se o que devia
+ *  ter caído de um dia até outro é igual ao que caiu, todas essas vendas ficam recebidas, com o dia em que o dinheiro entrou. */
 function conferirDimo(dimo, cc, banco, hojeYmd, extratoAte, ccAte) {
     const L = s => semAcento(s).replace(/[^A-Z]/g, '');
     const nome = t => String(t || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());   // PARAUAPEBAS → Parauapebas
-    const D = (dimo || []).map(x => ({ data: x.a, loja: nome(x.loja), v: cent(x.v), prev: x.p || proxUtil(maisDias(x.a, 4)) }));
-    const C = (cc || []).map(x => ({ data: x.data, loja: x.loja, v: cent(x.valor), os: x.os, pago: x.pago || '' }));
+    const C = vendasDoSistema(cc || []).map(x => ({ data: x.data, loja: x.loja, v: cent(x.valor), os: x.os, pago: x.pago || '' }));
+    const noSistema = C.reduce((m, c) => { m[L(c.loja)] = m[L(c.loja)] || c.loja; return m; }, {});   // BELEM → Belém
+    const D = (dimo || []).map(x => ({ data: x.a, loja: noSistema[L(x.loja)] || nome(x.loja), v: cent(x.v), prev: x.p || proxUtil(maisDias(x.a, 4)) }));
     const iniD = D.reduce((m, x) => !m || x.data < m ? x.data : m, '');
     const usadoC = new Set(), itens = [];
-    // 1) mesma loja e dia, valor igual; 2) mesma loja e dia, diferença de até R$ 5 (lançado com outro valor)
-    for (const tol of [0.009, 5]) D.forEach(d => {
+    // mesma loja e dia: 1) valor igual; 2) diferença de até R$ 5; 3) até 10% (a mesma venda lançada com outro valor)
+    for (const tol of [() => 0.009, () => 5, v => v * 0.1]) D.forEach(d => {
         if (d.par !== undefined) return;
-        const i = C.findIndex((c, k) => !usadoC.has(k) && c.data === d.data && L(c.loja) === L(d.loja) && Math.abs(c.v - d.v) <= tol);
+        let i = -1, dif = Infinity;
+        C.forEach((c, k) => { const x = Math.abs(c.v - d.v); if (!usadoC.has(k) && c.data === d.data && L(c.loja) === L(d.loja) && x <= tol(d.v) && x < dif) { dif = x; i = k; } });
         if (i >= 0) { usadoC.add(i); d.par = i; }
     });
     D.forEach(d => { const c = d.par !== undefined ? C[d.par] : null;
@@ -363,25 +421,61 @@ function conferirDimo(dimo, cc, banco, hojeYmd, extratoAte, ccAte) {
         itens.push({ data: c.data, loja: c.loja, v: c.v, vSistema: c.v, os: c.os, prev: proxUtil(maisDias(c.data, 4)), pagoCC: c.pago, origem: iniD && c.data >= iniD ? 'sistema' : 'antigo' }); });
     // venda da DIMO depois do último dia que o robô leu no sistema: ainda não dá para dizer que falta lançar
     itens.forEach(it => { if (it.origem === 'dimo' && (!ccAte || it.data > ccAte)) it.origem = 'naolido'; });
-    // banco: cada TED da DIMO paga uma venda; procura o valor da DIMO (ou do sistema), a partir do dia da venda
-    const ted = banco.filter(l => tipo(l) === 'dimo').map(l => ({ d: l.d, v: cent(l.v) })).sort((a, b) => a.d.localeCompare(b.d)), usadoB = new Set();
     itens.sort((a, b) => a.data.localeCompare(b.data) || a.prev.localeCompare(b.prev));
-    for (const tol of [0.009, 0.2, 5]) itens.forEach(it => {   // até R$ 5: venda lançada com outro valor
-        if (it.receb) return;
-        let i = -1, melhor = Infinity;   // o TED mais perto da data prevista (o mesmo valor pode ser de outra venda)
-        ted.forEach((t, k) => { if (usadoB.has(k) || t.d <= it.data || t.d > maisDias(it.prev, 20) || ![it.v, it.vSistema].some(v => v !== null && Math.abs(t.v - v) <= tol)) return;
-            const dist = Math.abs(dia(t.d) - dia(it.prev)); if (dist < melhor) { melhor = dist; i = k; } });
-        if (i >= 0) { usadoB.add(i); it.receb = ted[i].d; it.vReceb = ted[i].v; if (Math.abs(ted[i].v - it.v) > 0.009) it.difBanco = cent(ted[i].v - it.v); }
-    });
+
+    // ----- banco: cada TED da DIMO paga uma ou mais vendas -----
+    const ted = banco.filter(l => tipo(l) === 'dimo').map(l => ({ d: l.d, v: cent(l.v), partes: [] })).sort((a, b) => a.d.localeCompare(b.d));
+    const livre = t => !t.partes.length, abertas = () => itens.filter(it => !it.receb).sort((a, b) => a.prev.localeCompare(b.prev) || a.data.localeCompare(b.data));
+    const cabe = (it, t, dias) => livre(t) && t.d > it.data && t.d <= maisDias(it.prev, dias), longe = (it, t) => Math.abs(dia(t.d) - dia(it.prev));
+    const difere = (it, t) => Math.min(...[it.v, it.vSistema].filter(v => v !== null).map(v => Math.abs(t.v - v)));
+    const pagar = (it, t) => { t.partes = [{ loja: it.loja, v: t.v, q: 1 }]; it.receb = t.d; it.vReceb = t.v; if (Math.abs(t.v - it.v) > 0.009) it.difBanco = cent(t.v - it.v); };
+    // venda que já tinha baixa no sistema antes do primeiro dia do extrato guardado: não disputa os TEDs de agora
+    const iniB = banco.reduce((m, l) => !m || l.d < m ? l.d : m, '');
+    itens.forEach(it => { const p = dataDe(it.pagoCC); if (p && iniB && p < iniB) { it.receb = p; it.recebPor = 'sistema'; } });
+    // 1) valor igual, no TED mais perto da data prevista: primeiro quem foi pago no prazo, depois os atrasos cada vez maiores;
+    //    em cada volta, primeiro as vendas que estão na lista da DIMO e depois as que só o sistema tem
+    for (const dias of [5, 12, 20, 45]) for (const so of [false, true]) itens.filter(it => !it.receb && (it.origem === 'sistema') === so).forEach(it => {
+        const t = ted.filter(x => cabe(it, x, dias) && difere(it, x) <= 0.009).sort((a, b) => longe(it, a) - longe(it, b))[0]; if (t) pagar(it, t); });
+    // 2) valor quase igual (até R$ 5: venda lançada com outro valor), o par mais parecido primeiro
+    itens.filter(it => !it.receb).flatMap(it => ted.filter(t => cabe(it, t, 20) && difere(it, t) <= 5).map(t => ({ it, t, x: difere(it, t) })))
+        .sort((a, b) => a.x - b.x || longe(a.it, a.t) - longe(b.it, b.t)).forEach(p => { if (!p.it.receb && livre(p.t)) pagar(p.it, p.t); });
+    // 3) pagamentos juntos: o dia de cada venda é o do TED que completou o valor até ela
+    let grupos = 0; const c100 = v => Math.round(v * 100);
+    const juntar = (vs, ts) => {
+        const g = { n: ++grupos, total: cent(ts.reduce((s, t) => s + t.v, 0)), vendas: vs.length, teds: ts.length }; let i = 0, resta = ts[0].v;
+        vs.forEach((it, k) => { let falta = it.v;
+            while (falta > 0.009) {
+                if (resta <= 0.009) { if (i === ts.length - 1) break; resta = ts[++i].v; }
+                const x = Math.min(falta, resta); falta = cent(falta - x); resta = cent(resta - x); ts[i].partes.push({ loja: it.loja, v: cent(x), q: falta > 0.009 ? 0 : 1 });
+            }
+            it.receb = ts[i].d; it.vReceb = it.v; it.junto = g; });
+    };
+    //    a) um TED igual à soma de vendas vencidas; b) uma venda igual à soma de TEDs
+    ted.forEach(t => { if (!livre(t)) return; const vs = abertas().filter(it => it.prev <= t.d && cabe(it, t, 45)), r = somaExata(vs.map(it => c100(it.v)), c100(t.v)); if (r) juntar(r.map(i => vs[i]).sort((a, b) => a.prev.localeCompare(b.prev)), [t]); });
+    abertas().filter(it => it.prev <= extratoAte).forEach(it => { const ts = ted.filter(t => cabe(it, t, 45)), r = somaExata(ts.map(t => c100(t.v)), c100(it.v)); if (r) juntar([it], r.map(i => ts[i]).sort((a, b) => a.d.localeCompare(b.d))); });
+    //    c) acumulado: de um dia até outro, o que devia ter caído = o que caiu
+    for (let achou = true; achou;) {
+        achou = false; const V = abertas(), T = ted.filter(livre), inicios = [...new Set(V.map(it => it.prev))].reverse(), soma = l => l.reduce((s, x) => s + x.v, 0);
+        busca: for (const t of T) for (const ini of inicios) {
+            if (ini > t.d) continue;
+            const vs = V.filter(it => it.prev >= ini && it.prev <= t.d), ts = T.filter(x => x.d >= ini && x.d <= t.d);
+            if (Math.abs(soma(vs) - soma(ts)) <= 0.05) { juntar(vs, ts); achou = true; break busca; }
+        }
+    }
+
     itens.forEach(it => {
-        if (!it.receb && it.pagoCC) { it.receb = dataDe(it.pagoCC); it.recebPor = 'sistema'; }
+        // baixa no sistema sem o dinheiro no extrato só vale para os dias que o extrato guardado não mostra
+        if (!it.receb && it.pagoCC) { const p = dataDe(it.pagoCC); if (iniB && it.prev >= iniB && extratoAte > it.prev) it.baixaSemBanco = p; else { it.receb = p; it.recebPor = 'sistema'; } }
         it.difSistema = it.vSistema !== null && Math.abs(it.vSistema - it.v) > 0.009 ? cent(it.v - it.vSistema) : 0;
         if (it.receb) { it.situacao = 'recebido'; it.atraso = Math.max(0, diasUteis(it.prev, it.receb)); }
         else if (extratoAte && extratoAte > it.prev) { it.situacao = 'atrasado'; it.atraso = diasUteis(it.prev, extratoAte < hojeYmd ? hojeYmd : extratoAte); }
         else it.situacao = 'areceber';
     });
     const soma = f => cent(itens.filter(f).reduce((t, x) => t + x.v, 0));
-    return { itens, total: { areceber: soma(x => x.situacao === 'areceber'), atrasado: soma(x => x.situacao === 'atrasado'),
+    // acumulado do mês do extrato: o que devia ter caído até o último dia guardado × o que caiu
+    const mes1 = (extratoAte || '').slice(0, 7) + '-01', deAc = mes1 < iniB ? iniB : mes1, noMes = d => d >= deAc && d <= extratoAte;
+    const acumulado = { de: deAc, ate: extratoAte || '', devia: soma(x => noMes(x.prev)), caiu: cent(ted.filter(t => noMes(t.d)).reduce((s, t) => s + t.v, 0)) };
+    return { itens, teds: ted, semVenda: ted.filter(livre), acumulado, total: { areceber: soma(x => x.situacao === 'areceber'), atrasado: soma(x => x.situacao === 'atrasado'),
         nAtrasado: itens.filter(x => x.situacao === 'atrasado').length, nDif: itens.filter(x => x.difSistema).length,
         nSoDimo: itens.filter(x => x.origem === 'dimo').length, nNaoLido: itens.filter(x => x.origem === 'naolido').length, nSoSistema: itens.filter(x => x.origem === 'sistema').length } };
 }
@@ -406,7 +500,7 @@ function dimoPorLoja(itens) {
 function diasUteis(a, b) { let n = 0, d = a; if (!a || !b || b <= a) return 0; while (d < b) { d = maisDias(d, 1); if (util(d)) n++; } return n; }
 
 const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
-    quebrasDeSaldo, tipo, conferirSaidas, conferirBaixas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
+    quebrasDeSaldo, tipo, conferirSaidas, conferirBaixas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, acertarFinanceiras, vendasDoSistema, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
 
@@ -447,10 +541,12 @@ async function garantirMeses(meses, forcar) {
 }
 const mesesEntre = (de, ate) => { const l = []; let m = de.slice(0, 7); while (m <= ate.slice(0, 7)) { l.push(m); const [a, b] = m.split('-').map(Number); m = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, '0')}`; } return l; };
 const linhasEntre = (de, ate) => mesesEntre(de, ate).flatMap(m => EX.meses[m] || []).filter(l => l.d >= de && l.d <= ate);
-async function carregarBase(forcar) {
-    if (!sb || EX.carregando) return;
-    EX.carregando = true;
-    try {
+/** Quem pedir enquanto está carregando espera o mesmo carregamento (antes a segunda aba aberta ficava vazia). */
+function carregarBase(forcar) {
+    if (!sb) return Promise.resolve();
+    return EX.carregando = EX.carregando || carregarBase_(forcar).finally(() => { EX.carregando = null; });
+}
+async function carregarBase_(forcar) {
         await carregarLista();
         const ultimo = EX.lista[EX.lista.length - 1] || mesHoje();
         if (!EX.mes) EX.mes = EX.lista.includes(mesHoje()) ? mesHoje() : ultimo;
@@ -463,7 +559,6 @@ async function carregarBase(forcar) {
         if (cs && cs.updated_at !== EX.contasEm) { const c = await ler('robo_semana_contas'); EX.contas = c ? linhasSistema(c.value) : []; EX.contasEm = cs.updated_at; EX.contasInfo = c && c.value; }
         if (rs && (!EX.resultado || rs.updated_at !== EX.resultadoEm)) { const r = await ler('conc_resultado'); EX.resultado = r && r.value; EX.resultadoEm = rs.updated_at; }
         try { const rb = await ler('robo_baixas_extrato_resultado'); EX.baixasResultado = rb && rb.value; } catch (e) { /* sem resultado de baixa ainda */ }
-    } finally { EX.carregando = false; }
 }
 function linhasSistema(d) { const c = (d && d.colunas) || []; return ((d && d.linhas) || []).map(a => { const o = {}; c.forEach((k, i) => { o[k] = a[i]; }); return o; }); }
 
@@ -499,6 +594,7 @@ async function importarExtrato(files) {
         const txt = add ? `✅ Extrato salvo (${periodo}): ${add} linha(s) nova(s). As repetidas foram ignoradas.` : `Nada novo: todas as ${total} linhas desse extrato (${periodo}) já estavam guardadas.`;
         st.textContent = txt; EX.mes = ds[ds.length - 1].slice(0, 7);
         if (add) notificar('ok', 'Extrato do banco salvo', `${periodo}: ${add} linha(s) nova(s)${resumo.length > 1 ? ' (' + resumo.join('; ') + ')' : ''}.`);
+        const fin = await acertarFin(); if (fin && fin.entraram.length) st.textContent += ` ${fin.entraram.length} recebimento(s) da DIMO/Parcelex entraram sozinhos no Painel Financeiro.`;
         if (add) pedirLeituraSistema(ds[0], ds[ds.length - 1]).then(t => { if (t) st.textContent += ' ' + t; });
         renderExtrato(true);
     } catch (e) { st.textContent = '❌ Não consegui ler o extrato: ' + e.message; }
@@ -776,21 +872,81 @@ raiz.exDepSalvar = i => {
     notificar('ok', 'Depósito com loja', `${loja}: ${R(l.v)} de ${X.dmy(data)} entrou no caixa do painel.`);
     renderDepConf(); if (typeof renderFluxo === 'function' && currentAba === 'fluxo') renderFluxo();
 };
+/** DIMO e Parcelex entram sozinhas pelo extrato (pedido do usuário em 24/12/2026: sem aprovar, sem repetir). Roda ao abrir as
+ *  abas do extrato e logo depois de subir o extrato ou a planilha da conciliação. Grava na lista "recebimentos_manuais", que o
+ *  robô de baixas também lê; o que estava repetido vai para "recebimentos_repetidos" (cópia: nada se perde). */
+let acertando = null;
+function acertarFin() {
+    return acertando = acertando || acertarFin_().then(r => { EX.finErro = ''; return r; }, e => { console.warn('DIMO/Parcelex pelo extrato', e); EX.finErro = e.message || String(e); return null; }).finally(() => { acertando = null; });
+}
+async function acertarFin_() {
+    if (!sb) return null;
+    if (!EX.lista.length) await carregarLista();
+    if (!EX.lista.length) return null;
+    await garantirMeses(EX.lista.slice(-3));
+    // lê de novo do banco de dados: outro aparelho pode ter mudado a lista
+    const [a, b] = await Promise.all([sb.from('app_state').select('key,value').in('key', ['recebimentos_manuais', 'metas_financeiras', 'vendas_dimo', 'vendas_parcelex', 'extrato_marcas']),
+        sb.from('app_state').select('key,value').like('key', 'aba:6.%')]);
+    if (a.error || b.error) throw new Error((a.error || b.error).message);
+    const v = {}; (a.data || []).forEach(r => { v[r.key] = r.value; });
+    EX.marcas = v.extrato_marcas || {};
+    const guard = { metas_financeiras: v.metas_financeiras || {}, vendas_dimo: v.vendas_dimo || {}, vendas_parcelex: v.vendas_parcelex || {} }, metas = guard.metas_financeiras;
+    const r = EX.fin = X.acertarFinanceiras(Object.values(EX.meses).flat(), ((b.data || [])[0] || {}).value || [], v.recebimentos_manuais || [], EX.marcas, metas);
+    if (!r.mudou) return r;
+    if (r.repetidos.length) {
+        const c = await ler('recebimentos_repetidos'), em = new Date().toISOString();
+        await gravar('recebimentos_repetidos', ((c && c.value) || []).concat(r.repetidos.map(x => ({ ...x.m, meta: metas['m_' + x.m.id] || null, tirado_em: em }))));
+    }
+    // a loja, o mês e as vendas escolhidas à mão acompanham o recebimento para a chave em que ele ficou
+    const mudou = new Set(), pagas = new Set(typeof bxPagas === 'function' ? bxPagas().map(i => String(i.id || '')) : []);
+    r.trocados.concat(r.repetidos).forEach(x => {
+        const de = 'm_' + x.m.id;
+        Object.entries(guard).forEach(([k, o]) => {
+            if (o[de] === undefined) return;
+            const vale = k !== 'metas_financeiras' || o[de].loja || (o[de].mesRef && o[de].mesRef !== String(x.m.data).slice(0, 7));
+            if (x.para && x.para !== de && vale && o[x.para] === undefined) o[x.para] = o[de];
+            delete o[de]; mudou.add(k);
+        });
+        if (x.para && pagas.has(de)) { metas[x.para] = { ...(metas[x.para] || {}), antes: de }; mudou.add('metas_financeiras'); }   // já tinha baixa do robô: continua verde
+    });
+    await gravar('recebimentos_manuais', r.lista);
+    for (const k of mudou) await gravar(k, guard[k]);
+    Object.entries({ recebimentos_manuais: r.lista, ...guard }).forEach(([k, x]) => { STATE[k].set(x); store.set(k, JSON.stringify(x)); });
+    const soma = l => R(l.reduce((t, x) => t + (+x.valor || 0), 0));
+    if (r.entraram.length) await notificar('ok', 'DIMO e Parcelex pelo extrato', `${r.entraram.length} recebimento(s) do banco entraram sozinhos no Painel Financeiro: ${soma(r.entraram)}.`);
+    if (r.repetidos.length) await notificar('info', 'Recebimentos repetidos retirados', `${r.repetidos.length} lançamento(s) à mão repetiam um TED que já estava no Painel Financeiro (${soma(r.repetidos.map(x => x.m))}). Ficou guardada uma cópia.`);
+    if (currentAba === 'fin' && typeof renderFinanceiras === 'function') renderFinanceiras();
+    return r;
+}
+raiz.exAcertarFin = acertarFin;
 function renderFinConf() {
     if (!$q('#exFinBox')) return;
-    if (!EX.lista.length) { $q('#exFinConteudo').innerHTML = '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para conferir os recebimentos da DIMO e da Parcelex.</p>'; return; }
-    const ate = ultimaData(), de = X.maisDias(ate, -60);
-    garantirMeses(mesesEntre(de, ate).filter(m => EX.lista.includes(m) && !EX.meses[m])).then(() => {
-        const c = conferencia(de, ate).fin; EX.finFora = c.fora;
-        $q('#exFinConteudo').innerHTML = c.fora.length ? `<p class="robo-meta">Caíram no banco e não estão no painel. Toque em Incluir para lançar o recebimento com a loja. Depois dê a baixa pela aba <b>Baixas do Robô</b>.</p><table class="ex-tab"><tbody>${c.fora.map((l, i) =>
-            `<tr><td>${X.dmy(l.d)}</td><td>${X.tipo(l) === 'dimo' ? 'DIMO' : 'PARCELEX'}</td><td class="num ok">${R(l.v)}</td><td class="ex-acoes"><button class="pri" onclick="exFinIncluir(${i})">Incluir</button><button onclick="exIgnorar('${esc(X.chaveLinha(l))}',true)">Ignorar</button></td></tr>`).join('')}</tbody></table>`
-            : '<p class="robo-meta">✅ Todos os recebimentos da DIMO e da Parcelex dos últimos 60 dias que caíram no banco estão no painel.</p>';
-    });
+    const el = $q('#exFinConteudo'), r = EX.fin, p = t => `<p class="robo-meta">${t}</p>`;
+    if (!EX.lista.length) { el.innerHTML = p('Suba o extrato do banco na aba <b>Extrato</b>: os recebimentos da DIMO e da Parcelex entram aqui sozinhos.'); return; }
+    if (!r) { el.innerHTML = p(EX.finErro ? 'Não consegui conferir com o extrato agora: ' + esc(EX.finErro) : 'Conferindo com o extrato…'); return; }
+    const soma = l => R(l.reduce((t, x) => t + (+x.valor || x.v || 0), 0)), nomeFin = l => X.tipo(l) === 'dimo' ? 'DIMO' : 'PARCELEX';
+    const tab = l => `<table class="ex-tab"><tbody>${l.join('')}</tbody></table>`, lin = (d, f, v, acao) => `<tr><td>${X.dmy(d)}</td><td>${f}</td><td class="num">${R(v)}</td><td class="ex-acoes">${acao}</td></tr>`;
+    el.innerHTML = p(`✅ Tudo o que caiu no banco está no painel, uma vez só: <b>${r.banco.n} recebimento(s), ${R(r.banco.v)}</b>, no extrato de ${X.dmy(r.banco.de)} a ${X.dmy(r.banco.ate)}. Quando você sobe o extrato, eles entram sozinhos: não precisa aprovar nem lançar à mão.`)
+        + (r.entraram.length ? p(`➕ Entraram agora: ${r.entraram.length} recebimento(s), ${soma(r.entraram)}.`) : '')
+        + (r.repetidos.length ? p(`🧹 Tirei agora ${r.repetidos.length} lançamento(s) à mão que repetiam o mesmo TED (${soma(r.repetidos.map(x => x.m))}). Ficou guardada uma cópia.`) : '')
+        + (r.semBanco.length ? '<h4>Lançados à mão que não estão no extrato</h4>' + tab(r.semBanco.map(m => lin(m.data, esc(m.financeira), +m.valor, `<button onclick="removerRecebimento('${esc(m.id)}')">Excluir</button>`))) : '')
+        + (r.sobraPlanilha.length ? '<h4>Na planilha da conciliação, mas não no extrato</h4>' + tab(r.sobraPlanilha.map(x => lin(x.d, x.f.toUpperCase(), x.v, ''))) : '')
+        + (r.ignorados.length ? `<details class="ex-dias"><summary>${r.ignorados.length} que você mandou ignorar (${soma(r.ignorados)})</summary>${tab(r.ignorados.map((l, i) => lin(l.d, nomeFin(l), l.v, `<button onclick="exFinVoltar(${i})">Voltar para o painel</button>`)))}</details>` : '');
 }
-raiz.exFinIncluir = i => {
-    const l = (EX.finFora || [])[i]; if (!l || typeof abrirRecebimento !== 'function') return;
-    abrirRecebimento(); $q('#rcData').value = l.d; $q('#rcMesRef').value = l.d.slice(0, 7); $q('#rcFin').value = X.tipo(l) === 'dimo' ? 'DIMO' : 'PARCELEX'; $q('#rcValor').value = cent(l.v).toFixed(2);
-    if ($q('#rcFin').onchange) $q('#rcFin').onchange();
+/** Tirar do painel um recebimento que está no extrato: a linha do banco fica marcada como ignorada (dá para voltar). */
+raiz.exFinTirar = async id => {
+    const m = recebManuais.find(x => x.id === id); if (!m) return;
+    const l = Object.values(EX.meses).flat().find(x => x.d === m.data && X.tipo(x) === String(m.financeira).toLowerCase() && cent(x.v) === cent(m.valor) && !EX.marcas[X.chaveLinha(x)]);
+    if (!l) return alert('Ainda estou lendo o extrato guardado. Tente de novo em alguns segundos.');
+    const motivo = prompt(`Este recebimento de ${R(m.valor)} está no extrato do banco. Por que tirar do painel?`, ''); if (motivo === null) return;
+    await marcar(X.chaveLinha(l), { acao: 'ignorar', motivo }); await acertarFin(); renderTudo();
+};
+raiz.exFinVoltar = async i => { const l = EX.fin && EX.fin.ignorados[i]; if (!l) return; await marcar(X.chaveLinha(l), null); await acertarFin(); renderTudo(); };
+/** Lançamento à mão: diz se o TED já está no extrato ('tem'), se o usuário mandou ignorar ('ignorado') ou se o extrato daquele dia não tem esse valor ('nao'). */
+raiz.exFinNoExtrato = (d, fin, valor) => {
+    const l = Object.values(EX.meses).flat(), iguais = l.filter(x => x.d === d && X.tipo(x) === fin.toLowerCase() && cent(x.v) === cent(valor));
+    if (iguais.length) return iguais.every(x => (EX.marcas[X.chaveLinha(x)] || {}).acao === 'ignorar') ? 'ignorado' : 'tem';
+    return l.some(x => x.d === d) && l.some(x => x.d > d) ? 'nao' : '';
 };
 
 // ===================== CONTROLE DIMO (aba Painel Financeiro) =====================
@@ -812,11 +968,14 @@ async function renderDimo() {
     EX.dimo = r;
     const f = $q('#exDimoFiltro').value, vis = r.itens.filter(x => !f || (f === 'dif' ? x.difSistema || x.origem === 'dimo' || x.difBanco : x.situacao === f)).slice().reverse();
     const orig = x => x.origem === 'dimo' ? '<br><small class="ba">não está no sistema</small>' : x.origem === 'sistema' ? '<br><small>não veio na lista da DIMO</small>' : x.origem === 'naolido' ? '<br><small>sistema ainda não lido</small>' : '';
+    const junto = x => !x.junto ? '' : `<br><small>${x.junto.vendas > 1 ? `pago junto: ${x.junto.vendas} vendas, ${R(x.junto.total)}` : 'pago'}${x.junto.teds > 1 ? ` em ${x.junto.teds} TEDs` : ''}</small>`;
     $q('#exDimoConteudo').innerHTML = `<div class="ex-cards">
         <div><small>Atrasado</small><b class="${r.total.nAtrasado ? 'ba' : 'ok'}">${R(r.total.atrasado)}</b><span>${r.total.nAtrasado} venda(s) já deviam ter caído</span></div>
         <div><small>A receber</small><b>${R(r.total.areceber)}</b><span>ainda no prazo</span></div>
+        ${(() => { const ac = r.acumulado, falta = cent(ac.devia - ac.caiu); return ac.ate ? `<div><small>Caiu de ${X.dmy(ac.de).slice(0, 5)} a ${X.dmy(ac.ate).slice(0, 5)}</small><b class="${falta > 0.05 ? 'ba' : 'ok'}">${R(ac.caiu)}</b><span>devia ter caído ${R(ac.devia)}${Math.abs(falta) <= 0.05 ? ' · bate' : falta > 0 ? ' · falta ' + R(falta) : ' · ' + R(-falta) + ' a mais'}</span></div>` : ''; })()}
         <div><small>Sistema × DIMO</small><b class="${r.total.nDif + r.total.nSoDimo ? 'ba' : 'ok'}">${r.total.nDif + r.total.nSoDimo}</b><span>${r.total.nDif} com valor diferente · ${r.total.nSoDimo} sem lançamento no sistema</span></div></div>
-      <p class="robo-meta">Vendas da DIMO lidas em ${d.dvEm ? dataHoraRobo(d.dvEm) : '—'} · Controle Celular lido até ${X.dmy(d.ccAte) || '—'}, em ${d.ccEm ? dataHoraRobo(d.ccEm) : '—'} (atualiza quando o robô de baixas roda) · banco até ${X.dmy(ate) || '—'}. Previsto = assinatura + 4 dias, no próximo dia útil.</p>
+      <p class="robo-meta">Vendas da DIMO lidas em ${d.dvEm ? dataHoraRobo(d.dvEm) : '—'} · Controle Celular lido até ${X.dmy(d.ccAte) || '—'}, em ${d.ccEm ? dataHoraRobo(d.ccEm) : '—'} (atualiza quando o robô de baixas roda) · banco até ${X.dmy(ate) || '—'}. Previsto = assinatura + 4 dias, no próximo dia útil. A baixa sai só pelo extrato: se a DIMO paga depois ou junta vendas e o valor acumulado bate, todas ficam recebidas com o dia em que o dinheiro entrou.</p>
+      ${r.semVenda.length ? `<p class="ex-alerta">⚠️ Caiu da DIMO e não achei a venda: ${r.semVenda.map(t => `${X.dmy(t.d)} ${R(t.v)}`).join('; ')}.</p>` : ''}
       ${(() => { const pl = X.dimoPorLoja(r.itens.filter(x => x.origem !== 'antigo')); return pl.length ? `<h4 style="margin:12px 0 6px">Por loja</h4><div class="wrap"><table class="ex-tab"><thead><tr><th>Loja</th><th class="num">Lançado no sistema</th><th class="num">Ticket médio</th><th class="num">Recebido</th><th class="num">Falta receber</th><th>Situação</th></tr></thead><tbody>${pl.map(o => `<tr>
         <td>${esc(o.loja)}</td><td class="num">${o.qSis} · ${R(o.vSis)}</td><td class="num">${R(o.ticket)}</td><td class="num ok">${o.qRec} · ${R(o.vRec)}</td>
         <td class="num ${o.qFalta ? 'ba' : 'ok'}">${o.qFalta ? o.qFalta + ' · ' + R(o.vFalta) : '✅'}</td>
@@ -825,16 +984,20 @@ async function renderDimo() {
       <table class="ex-tab"><thead><tr><th>Venda</th><th>Loja</th><th>Atend.</th><th class="num">DIMO paga</th><th class="num">No sistema</th><th>Previsto</th><th>Recebido</th><th>Situação</th></tr></thead><tbody>${vis.map(x => `<tr>
         <td>${X.dmy(x.data)}</td><td>${esc(x.loja)}${orig(x)}</td><td>${esc(x.os || '—')}</td><td class="num">${x.origem === 'sistema' || x.origem === 'antigo' ? '—' : R(x.v)}</td>
         <td class="num ${x.difSistema ? 'ba' : ''}">${x.vSistema === null ? '—' : R(x.vSistema)}${x.difSistema ? `<br><small>${x.difSistema > 0 ? 'DIMO paga ' + R(x.difSistema) + ' a mais' : 'DIMO paga ' + R(-x.difSistema) + ' a menos'}</small>` : ''}</td>
-        <td>${X.dmy(x.prev)}</td><td>${x.receb ? X.dmy(x.receb) + (x.difBanco ? `<br><small class="ba">caiu ${R(x.vReceb)}</small>` : '') + (x.recebPor ? ' <small>(baixa no sistema)</small>' : '') + (x.atraso ? `<br><small>${x.atraso} dia(s) útil(eis) depois</small>` : '') : '—'}</td>
+        <td>${X.dmy(x.prev)}</td><td>${x.receb ? X.dmy(x.receb) + (x.difBanco ? `<br><small class="ba">caiu ${R(x.vReceb)}</small>` : '') + (x.recebPor ? ' <small>(baixa no sistema)</small>' : '') + (x.atraso ? `<br><small>${x.atraso} dia(s) útil(eis) depois</small>` : '') + junto(x) : '—' + (x.baixaSemBanco ? `<br><small class="ba">no sistema tem baixa em ${X.dmy(x.baixaSemBanco)}, mas não achei no extrato</small>` : '')}</td>
         <td class="${SIT[x.situacao][0]}">${SIT[x.situacao][1]}${x.situacao === 'areceber' && x.prev === sdHojeX() ? ' <small>(previsto para hoje)</small>' : ''}${x.situacao === 'atrasado' ? ` <small>(${x.atraso} dia(s) útil(eis))</small>` : ''}</td></tr>`).join('')}</tbody></table></details>`;
     $q('#exDimoCobrar').disabled = !r.total.nAtrasado;
     // o Detalhamento por filial usa estas lojas para os recebimentos sem loja ("Pendente")
-    if (!EX.dimoAntes && currentAba === 'fin' && typeof renderFinanceiras === 'function') { EX.dimoAntes = true; renderFinanceiras(); }
+    const sinal = JSON.stringify(r.teds);
+    if (EX.dimoSinal !== sinal && currentAba === 'fin' && typeof renderFinanceiras === 'function') { EX.dimoSinal = sinal; renderFinanceiras(); }
 }
-/** Loja de um recebimento da DIMO (dia e valor do banco), pelo Controle DIMO. */
-raiz.exLojaDimo = (ymd, valor) => {
-    const it = EX.dimo && EX.dimo.itens.find(x => x.receb === ymd && Math.abs((x.vReceb || x.v) - valor) < 0.01 && x.origem !== 'naolido');
-    return it ? it.loja : '';
+/** Loja(s) de um recebimento da DIMO (dia e valor do banco), pelo Controle DIMO: [{ loja, v, q }]. Um TED pode juntar vendas de
+ *  várias lojas. "n" = qual deles, quando há recebimentos iguais no mesmo dia. */
+raiz.exDimoPartes = (ymd, valor, n) => {
+    const ts = ((EX.dimo && EX.dimo.teds) || []).filter(t => t.d === ymd && Math.abs(t.v - valor) < 0.01 && t.partes.length), t = ts[Math.min(n || 0, ts.length - 1)];
+    if (!t) return null;
+    const p = {}; t.partes.forEach(x => { const o = p[x.loja] = p[x.loja] || { loja: x.loja, v: 0, q: 0 }; o.v = cent(o.v + x.v); o.q += x.q; });
+    return Object.values(p);
 };
 raiz.exDimoCobranca = async () => {
     const r = EX.dimo; if (!r) return; const a = r.itens.filter(x => x.situacao === 'atrasado');
@@ -860,7 +1023,7 @@ function renderNotif() {
         item(!p.pix, 'PIX sobrando na conta', p.pix ? `${p.pix} sem lançamento` : 'nenhum', 'pix'),
         item(!p.pixNr, 'PIX lançados e não recebidos', p.pixNr ? `${p.pixNr} para conferir` : 'nenhum', 'pix'),
         item(!p.dep, 'Depósitos sem loja', p.dep ? `${p.dep} esperando loja` : 'nenhum', 'fluxo'),
-        item(!p.fin, 'DIMO/Parcelex fora do painel', p.fin ? `${p.fin} para incluir` : 'nenhum', 'fin'),
+        item(!p.fin, 'DIMO/Parcelex fora do painel', p.fin ? `${p.fin} ainda sem entrar` : 'nenhum', 'fin'),
         ...(EX.dimo ? [item(!EX.dimo.total.nAtrasado, 'DIMO em atraso', EX.dimo.total.nAtrasado ? `${EX.dimo.total.nAtrasado} venda(s), ${R(EX.dimo.total.atrasado)}` : 'nenhuma', 'fin')] : []),
         item(!!r, 'Planilha da conciliação', r ? `${X.dmy(r.dia || '')} pronta` : 'ainda não gerada', 'robo')].join('')
         : '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para ver o placar do dia.</p>';
@@ -900,6 +1063,7 @@ function renderTudo() {
 raiz.exAbriu = async aba => {
     if (!sb) return;
     try { await carregarBase(); } catch (e) { console.warn('extrato', e); }
+    const fin = acertarFin(); if (aba === 'fin' || aba === 'notif') await fin;
     try { const s = await ler('conc_status'); if (s) sdr.conc_status = s.value; } catch (e) { /* sem status ainda */ }
     if (aba === currentAba) renderTudo();
 };
