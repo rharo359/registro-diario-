@@ -183,6 +183,37 @@ function conferirSaidas(linhas, contas, painel, marcas) {
     });
     return { achadas, faltam };
 }
+/** Saídas do banco que ainda estão EM ABERTO no sistema (não pagas) e poderiam receber baixa. Entram as linhas do
+ *  banco que não casaram com nenhuma conta já paga (as "faltam" de conferirSaidas). Pedido do usuário (24/12/2026).
+ *  - "certeza": UMA única conta aberta SANTANDER, valor exato, vencimento perto da data do banco (de 2 dias antes a 5
+ *    depois) e sem outra linha do banco disputando a mesma conta → o robô pode dar baixa sozinho.
+ *  - "duvida": mais de uma conta assim, ou valor só perto (centavos), ou data longe do vencimento → o usuário confirma.
+ *  Só compara, não dá baixa: a baixa é feita pelo robô, com o comando do painel. */
+function conferirBaixas(faltam, contas, marcas) {
+    const abertas = (contas || []).filter(c => !String(c.pago || '').trim() && /SANTANDER/i.test(c.conta || '') && c.venc && cent(c.valor) > 0);
+    const linhas = (faltam || []).filter(l => { const m = marcas && marcas[chaveLinha(l)]; return !(m && m.acao === 'ignorar'); });
+    const dv = (c, l) => Math.round((dia(l.d) - dia(c.venc)) / 864e5);   // dias entre a data do banco e o vencimento
+    const usado = new Set(), achou = new Map();
+    const exato = (l, lo, hi) => abertas.filter(c => !usado.has(c) && cent(c.valor) === cent(-l.v) && dv(c, l) >= lo && dv(c, l) <= hi);
+    linhas.forEach(l => {   // 1ª volta: a certeza é 1 para 1
+        const cs = exato(l, -2, 5);
+        if (cs.length !== 1) return;
+        const c = cs[0], disputa = linhas.some(o => o !== l && cent(-o.v) === cent(c.valor) && dv(c, o) >= -2 && dv(c, o) <= 5);
+        if (!disputa) { usado.add(c); achou.set(l, { conta: c, tipo: 'certeza' }); }
+    });
+    linhas.forEach(l => {   // 2ª volta: dúvidas
+        if (achou.has(l)) return;
+        const varias = exato(l, -2, 5);
+        if (varias.length > 1) return achou.set(l, { conta: varias[0], tipo: 'duvida', motivo: 'multi' });
+        const longe = abertas.filter(c => !usado.has(c) && cent(c.valor) === cent(-l.v) && dv(c, l) >= -15 && dv(c, l) <= 30);
+        if (longe.length) return achou.set(l, { conta: longe.sort((a, b) => Math.abs(dv(a, l)) - Math.abs(dv(b, l)))[0], tipo: 'duvida', motivo: 'data' });
+        const centavos = abertas.filter(c => !usado.has(c) && Math.abs(cent(c.valor) + l.v) <= 0.1 && dv(c, l) >= -5 && dv(c, l) <= 10);
+        if (centavos.length) achou.set(l, { conta: centavos.sort((a, b) => Math.abs(cent(a.valor) + l.v) - Math.abs(cent(b.valor) + l.v))[0], tipo: 'duvida', motivo: 'centavos' });
+    });
+    const certezas = [], duvidas = [], ord = a => a.sort((x, y) => y.l.d.localeCompare(x.l.d));
+    achou.forEach((x, l) => (x.tipo === 'certeza' ? certezas : duvidas).push({ l, conta: x.conta, motivo: x.motivo || '' }));
+    return { certezas: ord(certezas), duvidas: ord(duvidas) };
+}
 /** Índices de itens que somam exatamente o alvo (em centavos), até 12 itens. */
 function somaExata(vals, alvo) {
     if (alvo <= 0 || vals.length < 2 || alvo > 5e7) return null;
@@ -360,7 +391,7 @@ function dimoPorLoja(itens) {
 function diasUteis(a, b) { let n = 0, d = a; if (!a || !b || b <= a) return 0; while (d < b) { d = maisDias(d, 1); if (util(d)) n++; } return n; }
 
 const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
-    quebrasDeSaldo, tipo, conferirSaidas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
+    quebrasDeSaldo, tipo, conferirSaidas, conferirBaixas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
 
@@ -596,6 +627,29 @@ function renderClaro() {
     });
 }
 
+// ===================== BAIXAS PELO EXTRATO (contas em aberto que o banco já pagou) =====================
+/** ETAPA 1 (pedido do usuário em 24/12/2026): só MOSTRA. Nenhuma baixa é dada aqui.
+ *  Quando o usuário confirmar que a detecção está certa, a Etapa 2 manda o robô dar a baixa (em teste primeiro). */
+function renderBaixas(b) {
+    const box = $q('#exBaixas'); if (!box) return;
+    if (!b.certezas.length && !b.duvidas.length) { box.innerHTML = ''; return; }
+    const porque = x => x.motivo === 'multi' ? 'há mais de uma conta em aberto com esse valor perto do vencimento'
+        : x.motivo === 'data' ? `valor igual, mas a data do banco está longe do vencimento (${X.dmy(x.conta.venc)})`
+        : x.motivo === 'centavos' ? `valor quase igual: no sistema ${R(x.conta.valor)} (diferença ${R(Math.abs(cent(x.conta.valor) + x.l.v))})`
+        : 'confira antes';
+    const conta = c => `${esc(c.hist || '')} · venc. ${X.dmy(c.venc)} · ${R(c.valor)}${c.rat ? ' · rateada' : c.local ? ' · ' + esc(c.local) : ''}`;
+    const linha = x => `<tr><td>${X.dmy(x.l.d)}</td><td>${esc(x.l.h)}</td><td class="num ba">${R(-x.l.v)}</td><td><small>${conta(x.conta)}</small></td>`;
+    const certo = b.certezas.length ? `<h4 class="ok">✅ Baixas que o robô pode dar (tenho certeza) — ${b.certezas.length}</h4>
+        <p class="robo-meta">Cada uma saiu do banco e tem <b>uma única</b> conta em aberto no sistema, com o mesmo valor e perto do vencimento. Por enquanto é só conferência: <b>nenhuma baixa foi dada</b>.</p>
+        <table class="ex-tab"><thead><tr><th>Data no banco</th><th>Histórico do banco</th><th class="num">Valor</th><th>Conta no sistema (em aberto)</th><th></th></tr></thead><tbody>${
+        b.certezas.map(x => linha(x) + `<td class="ex-acoes"><button onclick="exIgnorar('${esc(X.chaveLinha(x.l))}',true)" title="Não é essa conta / não é para baixar">Não é essa</button></td></tr>`).join('')}</tbody></table>` : '';
+    const duv = b.duvidas.length ? `<h4 class="ba">❓ Para você confirmar antes da baixa — ${b.duvidas.length}</h4>
+        <p class="robo-meta">Parece já ter sido paga, mas não tenho certeza. Confira: na Etapa 2, se for a mesma conta, você confirma e o robô dá a baixa.</p>
+        <table class="ex-tab"><thead><tr><th>Data no banco</th><th>Histórico do banco</th><th class="num">Valor</th><th>Conta parecida (em aberto)</th><th>Por que conferir</th><th></th></tr></thead><tbody>${
+        b.duvidas.map(x => linha(x) + `<td><small>${porque(x)}</small></td><td class="ex-acoes"><button onclick="exIgnorar('${esc(X.chaveLinha(x.l))}',true)">Não é essa</button></td></tr>`).join('')}</tbody></table>` : '';
+    box.innerHTML = `<div class="card" style="margin:0 0 12px;border-left:3px solid var(--ok,#2a9d4a)">${certo}${duv}</div>`;
+}
+
 // ===================== SAÍDAS NÃO LOCALIZADAS (aba Saídas) =====================
 function renderSaidasFaltam() {
     const box = $q('#exSaidasBox'); if (!box) return;
@@ -603,7 +657,11 @@ function renderSaidasFaltam() {
     const ate = $q('#exSdAte').value || ultimaData(), de = $q('#exSdDe').value || [X.maisDias(ate, -14), primeiraData()].sort()[1];
     if (!$q('#exSdDe').value) $q('#exSdDe').value = de; if (!$q('#exSdAte').value) $q('#exSdAte').value = ate;
     garantirMeses(mesesEntre(X.maisDias(de, -5), ate).filter(m => EX.lista.includes(m) && !EX.meses[m])).then(() => {
-        const c = conferencia(de, ate), f = c.saidas.faltam.slice().sort((a, b) => b.d.localeCompare(a.d) || a.o - b.o);
+        const c = conferencia(de, ate);
+        const baixas = X.conferirBaixas(c.saidas.faltam, EX.contas, EX.marcas);   // contas em aberto que o banco já pagou
+        const idBaixa = new Set([...baixas.certezas, ...baixas.duvidas].map(b => X.chaveLinha(b.l)));
+        renderBaixas(baixas);
+        const f = c.saidas.faltam.filter(l => !idBaixa.has(X.chaveLinha(l))).sort((a, b) => b.d.localeCompare(a.d) || a.o - b.o);
         const ign = c.linhas.filter(l => l.v < 0 && EX.marcas[X.chaveLinha(l)] && EX.marcas[X.chaveLinha(l)].acao === 'ignorar');
         const tot = f.reduce((t, l) => t - l.v, 0), sis = EX.contasInfo;
         $q('#exSdResumo').textContent = `${f.length} saída(s) do banco sem lançamento no Controle Celular de ${X.dmy(de)} a ${X.dmy(ate)}, total ${R(tot)}. ` +

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="versao" content="2026-12-24a">
+<meta name="versao" content="2026-12-24b">
 <title>Dashboard · Gestão Financeira</title>
 <meta name="theme-color" content="#1d4ed8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
 <link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
@@ -1135,6 +1135,7 @@ body.pro #msg{font-weight:500;font-size:12px}
     <div class="card" id="exSaidasBox">
       <div class="robo-card-head"><div><h3>🔎 Saídas não localizadas no Controle Celular</h3><div class="robo-meta" id="exSdResumo">Saídas que saíram do banco e não estão lançadas no sistema (pela data do pagamento; fim de semana e feriado caem no próximo dia útil).</div></div>
         <div class="ex-periodo"><input type="date" id="exSdDe" aria-label="De" onchange="exRender.saidas()"><input type="date" id="exSdAte" aria-label="Até" onchange="exRender.saidas()"><button onclick="exBaixarFaltam()">⬇️ Relatório</button></div></div>
+      <div id="exBaixas"></div>
       <p class="robo-meta">Toque em <b>Lançar</b>: abre a mesma tela do print, já com data, valor e conta. Escreva o histórico, confira e grave. O robô lança no sistema.</p>
       <div class="wrap" id="exSdDias"></div><div class="wrap" id="exSaidasLista"></div><div id="exSaidasIgn"></div>
     </div>
