@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="versao" content="2026-12-28b">
+<meta name="versao" content="2026-12-28c">
 <title>Dashboard · Gestão Financeira</title>
 <meta name="theme-color" content="#1d4ed8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
 <link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
@@ -3377,11 +3377,23 @@ async function carregarBaixas(){
 }
 // Verde no "Venda a venda": baixas feitas no Controle Celular (vendas iguais são contadas uma a uma)
 function bxChave(loja,data,valor,taxa){ return [String(loja).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase(),ymdDe(data),(+valor||0).toFixed(2),(+taxa||0).toFixed(2)].join('|'); }
+/* 28/12/2026: o robô calcula a taxa do débito e do PIX pela regra da previsão, e a planilha da Fiserv às vezes traz centavos
+   de diferença (0,72 × 0,71). Primeiro casa as iguais; as que sobram casam por loja, dia e valor com a taxa mais próxima
+   (até 5 centavos ou 0,1% do valor, o que não confunde débito com crédito). Cada baixa pinta uma venda só. */
+function bxCasar(chaves,pagas){
+    const conta={}, feito=chaves.map(()=>false), partes=k=>{ const p=String(k).split('|'); return {b:p.slice(0,3).join('|'),v:+p[2],t:+p[3]}; };
+    pagas.forEach(k=>{ conta[k]=(conta[k]||0)+1; });
+    chaves.forEach((k,i)=>{ if(conta[k]>0){ conta[k]--; feito[i]=true; } });
+    const sobra=Object.keys(conta).flatMap(k=>Array(conta[k]).fill(partes(k))), pares=[];
+    chaves.forEach((k,i)=>{ if(feito[i]) return; const c=partes(k); sobra.forEach((p,j)=>{ const d=Math.abs(p.t-c.t); if(p.b===c.b&&d<=Math.max(0.05,c.v*0.001)+1e-6) pares.push({i,j,d}); }); });
+    const usada=new Set(); pares.sort((a,b)=>a.d-b.d).forEach(x=>{ if(!feito[x.i]&&!usada.has(x.j)){ feito[x.i]=true; usada.add(x.j); } });
+    return feito;
+}
 function pintarBaixas(){
-    const conta={}; let n=0; const linhas=document.querySelectorAll('#tbodyVendas tr[data-bx]');
-    bxPagas().filter(i=>!['PIX chave','DIMO','PARCELEX'].includes(i.tipo)).forEach(i=>{ const k=bxChave(i.loja,i.data,i.valor,i.taxa); conta[k]=(conta[k]||0)+1; });
+    let n=0; const linhas=document.querySelectorAll('#tbodyVendas tr[data-bx]');
     const ids=new Set(bxPagas().map(i=>String(i.id||''))); document.querySelectorAll('tr[data-bxid]').forEach(tr=>tr.classList.toggle('bx-pago',ids.has(tr.dataset.bxid)||(!!tr.dataset.bxant&&ids.has(tr.dataset.bxant))));
-    linhas.forEach(tr=>{ const pago=conta[tr.dataset.bx]>0; if(pago){ conta[tr.dataset.bx]--; n++; } tr.classList.toggle('bx-pago',pago); });
+    const pago=bxCasar([...linhas].map(tr=>tr.dataset.bx),bxPagas().filter(i=>!['PIX chave','DIMO','PARCELEX'].includes(i.tipo)).map(i=>bxChave(i.loja,i.data,i.valor,i.taxa)));
+    linhas.forEach((tr,i)=>{ if(pago[i]) n++; tr.classList.toggle('bx-pago',pago[i]); });
     $('#bxLegenda').textContent=`Linha verde: já tem baixa no Controle Celular (${n} de ${linhas.length}).`;
 }
 /* 23/12/2026: o robô liga junto com o pedido. A Central de Robôs do PC lê "central_comando" e liga o robô;
