@@ -618,6 +618,63 @@ async function pedirLeituraSistema(de, ate) {
     } catch (e) { console.warn('leitura do sistema', e); return ''; }
 }
 
+/** Botão "Buscar saídas no Controle Celular" (pedido do usuário em 28/12/2026): o robô lê as saídas lançadas no sistema
+ *  (só leitura) e o extrato do mês é preenchido de novo com o que apareceu. Mostra o andamento e o que entrou. */
+const espera = ms => new Promise(r => setTimeout(r, ms));
+function extratoDoMes(mes) {
+    const l = EX.meses[mes] || []; if (!l.length) return [];
+    const ds = l.map(x => x.d).sort(); return X.extratoCompleto(l, conferencia(ds[0], ds[ds.length - 1]).saidas.achadas, EX.aprendizado);
+}
+const minutosDe = em => (Date.now() - Date.parse(em || 0)) / 6e4;
+raiz.exBuscarSistema = async () => {
+    if (!sb || EX.buscando) return;
+    const st = t => { $q('#exSistema').innerHTML = t; }, b = $q('#exBuscar'), mes = EX.mes;
+    EX.buscando = true; b.disabled = true;
+    try {
+        st('Pedindo ao robô…');
+        const hoje = sdHojeX(), ate = X.maisDias(hoje, 21); let de = X.maisDias(mes + '-01', -100);
+        if (de < X.maisDias(ate, -199)) de = X.maisDias(ate, -199);   // o robô lê até 200 dias de vencimento
+        if (de > X.maisDias(mes + '-01', -40)) return st(`Este botão só alcança os últimos meses. As saídas de ${nomeMes(mes)} já são antigas demais para o robô ler de uma vez.`);
+        // os dois robôs usam o Controle Celular: espera a baixa de cartões terminar antes de pedir (até 1 hora)
+        for (let n = 0; n < 240; n++) {
+            const bx = await ler('robo_baixa_status').catch(() => null), v = (bx && bx.value) || {};
+            if (v.estado !== 'rodando' || minutosDe(v.em) > 15) break;
+            st('⏳ O robô está dando baixa agora. Assim que terminar eu peço a leitura (deixe esta página aberta).'); await espera(15000);
+        }
+        const atual = await ler('robo_semana_comando'), ja = atual && atual.value, sit = await ler('robo_semana_status');
+        const emAndamento = ja && minutosDe(ja.em) < 10 && ja.de <= de && ja.ate >= hoje && !(sit && sit.value && sit.value.pedido === ja.em && sit.value.estado !== 'rodando');
+        const em = emAndamento ? ja.em : new Date().toISOString();
+        if (!emAndamento) {
+            await gravar('robo_semana_comando', { acao: 'buscar', de, ate, em, ligar: true, por: 'extrato' });
+            await ligarRobo('lancar_saidas');
+        }
+        const inicio = Date.now(), antes = new Map(extratoDoMes(mes).map(x => [X.chaveLinha(x.l), x]));
+        for (;;) {
+            await espera(8000);
+            let s, c;
+            try { s = await ler('robo_semana_status'); c = await ler('central_estado'); } catch (e) { continue; }   // internet piscou: tenta de novo
+            finally { if (Date.now() - inicio > 60 * 6e4) throw new Error('o robô não respondeu em 1 hora'); }
+            const v = (s && s.value) || {}, ce = (c && c.value) || {}, meu = v.pedido === em;
+            if (meu && v.estado === 'erro') throw new Error(v.texto);
+            if (meu && v.estado === 'pronto') break;
+            const semSinal = minutosDe(ce.em) > 2;
+            if (!meu && semSinal && minutosDe(em) > 9) throw new Error('o computador dos robôs está desligado ou sem internet. Ligue e aperte o botão de novo');
+            st(meu ? '🔄 Lendo as saídas no Controle Celular (só leitura, leva uns 2 minutos)…'
+                : semSinal ? '⚠️ O computador dos robôs está desligado ou sem internet. Se ele voltar em até 10 minutos, o pedido é atendido.'
+                : /^Esperando/.test(ce.resposta || '') ? '⏳ ' + esc(ce.resposta) : '⏳ Ligando o robô…');
+        }
+        await carregarBase();
+        const novas = extratoDoMes(mes).filter(x => { const a = antes.get(X.chaveLinha(x.l)); return x.l.v < 0 && x.origem === 'sistema' && (!a || a.origem !== 'sistema' || a.cat !== x.cat || a.hcc !== x.hcc || a.filial !== x.filial); });
+        const ds = (EX.meses[mes] || []).map(l => l.d).sort(), faltam = conferencia(ds[0], ds[ds.length - 1]).saidas.faltam.length;
+        renderTudo();
+        st(`✅ Controle Celular lido agora: ${(EX.contas || []).length} saídas. ` + (novas.length
+            ? `<b>${novas.length}</b> linha(s) do extrato foram preenchidas ou atualizadas.<details class="ex-dias"><summary>Ver o que entrou</summary><div class="wrap"><table class="ex-tab"><thead><tr><th>Data</th><th>Histórico do banco</th><th class="num">Valor</th><th>Categoria</th><th>Histórico no Controle Celular</th></tr></thead><tbody>${novas.map(x =>
+                `<tr><td>${X.dmy(x.l.d)}</td><td>${esc(x.l.h)}</td><td class="num ba">${R(x.l.v)}</td><td>${esc(x.cat)}</td><td>${esc(x.hcc)}</td></tr>`).join('')}</tbody></table></div></details>`
+            : 'Nada novo para este extrato.') + (faltam ? ` <span class="robo-meta">${faltam} saída(s) do banco ainda não foram achadas no sistema.</span>` : ''));
+    } catch (e) { st('❌ Não consegui buscar: ' + esc(e.message) + '.'); }
+    finally { EX.buscando = false; b.disabled = false; }
+};
+
 // ----- marcas (ignorar, justificar) -----
 async function marcar(chave, valor) {
     const atual = await ler('extrato_marcas'), m = (atual && atual.value) || {};
@@ -666,7 +723,9 @@ function renderExtrato() {
     const box = $q('#abaExtrato'); if (!box || box.classList.contains('hide')) return;
     const sel = $q('#exMes'), meses = [...new Set(EX.lista.concat([mesHoje()]))].sort().reverse();
     sel.innerHTML = meses.map(m => `<option value="${m}"${m === EX.mes ? ' selected' : ''}>${nomeMes(m)}</option>`).join('');
-    const linhas = EX.meses[EX.mes] || [];
+    const linhas = EX.meses[EX.mes] || [], lido = EX.contasInfo && EX.contasInfo.em;
+    $q('#exBuscar').disabled = !!EX.buscando || !linhas.length;
+    if (!EX.buscando && !$q('#exSistema').innerHTML && lido) $q('#exSistema').textContent = 'Saídas do Controle Celular lidas em ' + new Date(lido).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '.';
     if (!linhas.length) {
         $q('#exResumo').innerHTML = `<p class="robo-meta">Nenhum extrato guardado em ${nomeMes(EX.mes)}. Toque em <b>Enviar extrato</b> e escolha o arquivo do banco.</p>`;
         ['#exTabela', '#exClaro', '#exSaldo'].forEach(s => { $q(s).innerHTML = ''; }); $q('#exBaixar').disabled = true; return;

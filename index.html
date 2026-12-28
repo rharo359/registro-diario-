@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="versao" content="2026-12-28a">
+<meta name="versao" content="2026-12-28b">
 <title>Dashboard · Gestão Financeira</title>
 <meta name="theme-color" content="#1d4ed8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
 <link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
@@ -1204,8 +1204,10 @@ body.pro #msg{font-weight:500;font-size:12px}
     <div class="card">
       <div class="sp-linha"><label class="sp-arq pri" for="exArquivo">📥 Enviar extrato</label><input type="file" id="exArquivo" accept=".xlsx,.xls,.csv" multiple onchange="exImportar(this.files)">
         <select id="exMes" aria-label="Mês" style="max-width:220px" onchange="exMudarMes(this.value)"></select>
+        <button id="exBuscar" onclick="exBuscarSistema()" title="O robô lê as saídas lançadas no Controle Celular (não altera nada) e preenche o extrato" disabled>🔄 Buscar saídas no Controle Celular</button>
         <button id="exBaixar" onclick="exBaixarCompleto()" disabled>⬇️ Baixar Extrato Completo (Excel)</button><button onclick="exApagarMes()" title="Apaga o extrato guardado deste mês para subir de novo">🗑 Apagar este mês</button></div>
       <div id="exEstado" class="robo-comando-status" role="status"></div>
+      <div id="exSistema" class="robo-comando-status" role="status"></div>
       <div id="exResumo"></div><div id="exSaldo"></div>
     </div>
     <div class="card">
@@ -4290,7 +4292,7 @@ setInterval(()=>{ if(sb && !document.hidden && currentAba==='semana' && !$('dial
 <script src="saida-print-tela.js?v=1"></script>
 <script src="contas-semana.js?v=1"></script>
 <script src="extrato-excel.js?v=1"></script>
-<script src="extrato-mes.js?v=10"></script>
+<script src="extrato-mes.js?v=11"></script>
 <script src="relatorios.js?v=2"></script>
 <script src="previsao.js?v=2"></script>
 </body>
