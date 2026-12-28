@@ -147,7 +147,7 @@ body:not(#z) #balao{background:radial-gradient(circle at 32% 26%,#f0736d,var(--v
 body:not(#z) .ex-tab td{white-space:normal;overflow-wrap:anywhere}
 body:not(#z) .ex-tab :is(td.num,td:first-child){white-space:nowrap;overflow-wrap:normal}
 body:not(#z) .ex-acoes :is(input,select){width:auto;max-width:150px}
-body:not(#z) #bxFalhas :is(td,th):nth-child(3),body:not(#z) #bxDiverg :is(td,th):last-child{white-space:normal;text-align:left}
+body:not(#z) #bxDiverg :is(td,th):last-child{white-space:normal;text-align:left}
 body.tv:not(#z) main{border-radius:0;box-shadow:none}
 @media(min-width:761px){
 body:not(.pro):not(#z) header{flex-wrap:wrap}
@@ -171,3 +171,9 @@ body:not(#z) nav button.active .ico{color:var(--ac)}
 body:not(#z) main{border-radius:0;box-shadow:none}
 }
 body:not(#z) .ex-tab td.ex-acoes{white-space:nowrap}
+/* paradas do robô */
+.bx-parada{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;gap:6px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--bd)}
+.bx-parada small{display:block;margin-top:3px;font-size:12.5px;line-height:1.4;color:var(--mu)}
+.bx-parada b{font-weight:600}
+.bx-resumo{margin:10px 0 14px;font-weight:600}.bx-resumo.ok{color:var(--ok)}.bx-resumo.falta{color:var(--ba)}
+@media(max-width:760px){.bx-parada{grid-template-columns:minmax(0,1fr)}.bx-parada button{justify-self:start;min-height:40px}}

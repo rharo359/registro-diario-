@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="versao" content="2026-12-28f">
+<meta name="versao" content="2026-12-28g">
 <title>Dashboard · Gestão Financeira</title>
 <meta name="theme-color" content="#2b2d31"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
 <link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
@@ -669,7 +669,7 @@ body.pro #msg{font-weight:500;font-size:12px}
 .ex-pixdia{border:1px solid var(--bd);border-left:4px solid #f59e0b;border-radius:12px;margin:8px 0;padding:0 12px}.ex-pixdia.certo{border-left-color:#22c55e}.ex-pixdia summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:110px repeat(3,minmax(110px,1fr)) minmax(140px,auto);gap:10px;align-items:center;padding:10px 0}.ex-pixdia summary::-webkit-details-marker{display:none}.ex-pixdia summary span{display:flex;flex-direction:column}.ex-pixdia summary small{color:var(--mu);font-size:11px}.ex-pixdia summary .st{font-size:12px;font-weight:600;text-align:right}.ex-pixdia h5{margin:10px 0 4px;font-size:13px}.ex-pixdia[open]{padding-bottom:12px}.ex-pixdia .ex-tab{min-width:0}.ex-pixdia .ex-tab td{white-space:normal;overflow-wrap:anywhere}.ex-pixdia .ex-tab .num{white-space:nowrap}.ex-pixdia .ex-tab .ex-acoes{width:1%;white-space:nowrap;overflow-wrap:normal}@media(max-width:700px){.ex-pixdia summary{grid-template-columns:1fr 1fr}.ex-pixdia summary .dt{grid-column:1}.ex-pixdia summary .st{grid-column:2;grid-row:1}.ex-pixdia .ex-tab td{padding:6px 4px}.ex-pixdia .ex-acoes button{display:block;width:100%;margin:0 0 4px;white-space:nowrap}}
 #exFinBox h4,#exPixBox h4{margin:14px 0 6px;font-size:14px}
 </style>
-<link rel="stylesheet" href="visual.css?v=1">
+<link rel="stylesheet" href="visual.css?v=2">
 <script>
 /* Atualização sozinha (23/12/2026): o app do celular fica aberto em segundo plano com a versão velha.
    Ao voltar para o app (e a cada 5 min), confere se o site mudou e recarrega, se nada estiver aberto para editar. */
@@ -1056,7 +1056,7 @@ body.pro #msg{font-weight:500;font-size:12px}
       <div class="robo-status vazio" id="bxStatus">O robô ainda não enviou um status.</div>
     </div>
     <div class="card"><h3>Dias processados</h3><div class="wrap" id="bxDias"></div></div>
-    <div class="card"><h3>Paradas e erros do robô</h3><p class="robo-meta">Por que ele parou ou precisou recomeçar.</p><div class="wrap" id="bxFalhas"></div></div>
+    <div class="card"><h3>Paradas e erros do robô</h3><p class="robo-meta">O motivo de cada parada e se o que ficou faltando já foi lançado depois.</p><div id="bxFalhas"></div></div>
     <div class="card"><h3>Divergências</h3><div class="wrap" id="bxDiverg"></div></div>
     <div class="card"><h3>Bandeira ou tipo lançado errado</h3><p class="robo-meta">A baixa é feita mesmo assim. A lista mostra qual loja mais erra.</p><div class="wrap" id="bxRank"></div><div class="wrap" id="bxErros" style="margin-top:14px"></div></div>
   </div>
@@ -3380,7 +3380,7 @@ async function rodarRoboAgora(){
 }
 
 // ===== BAIXAS DE CARTÃO (robô do PC) =====
-const BX_CHAVES=['robo_baixa_status','robo_baixa_sinal','robo_baixa_registro','robo_baixa_visto','robo_baixa_comando','robo_baixa_falhas','robo_baixa_lojas'];
+const BX_CHAVES=['robo_baixa_status','robo_baixa_sinal','robo_baixa_registro','robo_baixa_visto','robo_baixa_comando','robo_baixa_falhas','robo_baixa_falhas_vistas','robo_baixa_lojas'];
 let bx={},bxBuscando=false;
 function receberBaixas(linhas){
     (linhas||[]).forEach(r=>{ if(BX_CHAVES.includes(r.key)) bx[r.key]=r.value||{}; });
@@ -3439,6 +3439,59 @@ async function bxVisto(){
     if(error) return msg('❌ Não foi possível salvar: '+error.message);
     bx.robo_baixa_visto=v; renderAvisoBaixas();
 }
+/* 28/12/2026 (pedido do usuário): paradas do robô só com o motivo, com "apagar" (o painel só esconde; guarda em
+   robo_baixa_falhas_vistas) e dizendo se o que ficou parado já foi lançado depois. O robô anota em cada parada os dias que
+   faltavam (dias) e o que ia baixar (oque), e em registro.feitos quando cada dia foi até o fim. Nas paradas antigas, sem
+   essa anotação, vale o dia da parada (ou o do texto) e a hora em que esse dia foi refeito. */
+const BX_PARTES={tudo:['cartao','contas'],cartao:['cartao'],contas:['contas']};
+let bxVerApagadas=false;
+function bxMotivo(texto){
+    const t=String(texto||'').trim(), at=(t.match(/atendimento (\d+)/)||[])[1];
+    const m=t.match(/^O robô foi desligado no meio do trabalho\.\s*Último passo:\s*(.*)$/s);
+    if(m) return {motivo:'O robô foi desligado no meio do trabalho.',onde:m[1]};
+    if(/supabase|HTTPSConnection|ConnectionError/i.test(t)) return {motivo:'A internet caiu e o robô ficou sem contato com o painel.',onde:''};
+    if(/socket error|error on data|connection|gone away|conex[aã]o|getaddrinfo/i.test(t)) return {motivo:'A conexão com o Controle Celular caiu'+(at?` ao gravar o atendimento ${at}`:'')+'.',onde:''};
+    return {motivo:t||'Motivo não informado.',onde:''};
+}
+function bxParada(f,reg,extra){
+    const quando=new Date(f.em).getTime(), br=(String(f.motivo).match(/(\d{2})\/(\d{2})\/(\d{4})/)||[]).slice(1);
+    const dia=((extra||{}).dias||{})[f.em]||f.dia||(br.length?`${br[2]}-${br[1]}-${br[0]}`:'');
+    const dias=(f.dias&&f.dias.length)?f.dias:dia?[dia]:[], depois=x=>new Date(x||0).getTime()>quando;
+    const feitoEm=d=>{
+        const fe=((reg||{}).feitos||{})[d]||{}, partes=BX_PARTES[f.oque]||BX_PARTES.tudo;
+        if(partes.every(p=>depois(fe[p]))) return partes.map(p=>fe[p]).sort().pop();
+        const r=f.oque?null:((reg||{}).dias||{})[d]; // só as paradas antigas usam a hora do dia inteiro
+        return r&&!r.simulacao&&!r.interrompido&&depois(r.em)?r.em:'';
+    };
+    const feitos=dias.map(feitoEm), faltam=dias.filter((d,i)=>!feitos[i]);
+    return {...f,...bxMotivo(f.motivo),cru:String(f.motivo||''),dias,faltam,refeito:feitos.filter(Boolean).sort().pop()||'',situacao:f.simular?'simulacao':!dias.length?'semdia':faltam.length?'falta':'feito'};
+}
+function renderParadas(){
+    const extra=bx.robo_baixa_falhas_vistas||{}, vistas=extra.vistas||{}, reg=bx.robo_baixa_registro||{};
+    const todas=(Array.isArray(bx.robo_baixa_falhas)?bx.robo_baixa_falhas:[]).slice().reverse().map(f=>bxParada(f,reg,extra));
+    const abertas=todas.filter(f=>!vistas[f.em]), apagadas=todas.filter(f=>vistas[f.em]);
+    const semDia=abertas.filter(f=>f.situacao==='semdia').length, faltam=[...new Set(todas.filter(f=>f.situacao==='falta').flatMap(f=>f.faltam))].sort(), lista=l=>l.map(d=>esc(dmyDe(d))).join(', ');
+    const div=d=>(((reg.dias||{})[d]||{}).divergencias||[]).length;
+    const linha=(f,apagada)=>{
+        const sit={feito:['s','Já lançado'],falta:['n','Ainda não lançado'],simulacao:['m','Era só simulação'],semdia:['m','Dia não anotado']}[f.situacao], n=f.dias.reduce((s,d)=>s+div(d),0);
+        const det=f.situacao==='feito'?`O robô voltou e foi até o fim em ${esc(dataHoraRobo(f.refeito))}.${n?` ${n===1?'1 ficou':n+' ficaram'} em Divergências, para conferir.`:''}`:f.situacao==='falta'?`Falta o recebimento de ${lista(f.faltam)}. Para lançar, use "Dar baixa" nesse período.`:f.situacao==='semdia'?'O robô não anotou o dia desta parada. Confira em Dias processados.':'';
+        return `<div class="bx-parada"><div><b title="${esc(f.cru)}">${esc(f.motivo)}</b><small>Parou em ${esc(dataHoraRobo(f.em))}${f.dias.length?` · recebimento de ${lista(f.dias)}`:''}${f.depois&&f.depois!=='parou'?` · ${esc(f.depois)}`:''}</small>${f.onde?`<small>Estava em: ${esc(f.onde)}</small>`:''}</div><div class="bx-sit"><span class="tag ${sit[0]}">${sit[1]}</span><small>${det}</small></div><button class="mini" onclick="bxApagarParada('${esc(f.em)}',${!apagada})">${apagada?'Voltar':'Já vi, apagar'}</button></div>`;
+    };
+    $('#bxFalhas').innerHTML=(todas.length&&(faltam.length||!semDia)?`<p class="bx-resumo ${faltam.length?'falta':'ok'}">${faltam.length?`Ainda não foi lançado: recebimento de ${lista(faltam)}.`:'Tudo o que ficou parado já foi lançado depois.'}</p>`:'')
+        +(abertas.length?abertas.map(f=>linha(f,false)).join(''):`<p class="robo-meta">${todas.length?'Nenhuma parada para ver.':'Nenhuma parada registrada.'}</p>`)
+        +(apagadas.length?`<button class="linkbtn" onclick="bxVerApagadas=!bxVerApagadas;renderParadas()">${bxVerApagadas?'Esconder':'Ver'} as apagadas (${apagadas.length})</button>${bxVerApagadas?apagadas.map(f=>linha(f,true)).join(''):''}`:'');
+}
+async function bxApagarParada(em,apagar){
+    if(!sb) return;
+    const {data,error:e1}=await sb.from('app_state').select('value').eq('key','robo_baixa_falhas_vistas').maybeSingle();
+    if(e1) return msg('❌ Não foi possível salvar: '+e1.message);
+    const atual=(data&&data.value)||{}, vistas={...(atual.vistas||{})};
+    if(apagar) vistas[em]=new Date().toISOString(); else delete vistas[em];
+    const valor={...atual,vistas};
+    const {error}=await sb.from('app_state').upsert({key:'robo_baixa_falhas_vistas',value:valor,updated_at:new Date().toISOString()});
+    if(error) return msg('❌ Não foi possível salvar: '+error.message);
+    bx.robo_baixa_falhas_vistas=valor; renderParadas();
+}
 function renderBaixas(){
     const on=bxLigado(),st=bx.robo_baixa_status||{},dias=bxDias(),rodando=on&&st.estado==='rodando';
     if(!$('#bxDia').value){ const h=new Date(); $('#bxDia').value=`${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,'0')}-${String(h.getDate()).padStart(2,'0')}`; }
@@ -3454,8 +3507,7 @@ function renderBaixas(){
         `${+d.baixadas||0} de ${+d.total||0}`,+d.ja_baixadas||0,brl(d.valor),brl(d.taxa),(d.divergencias||[]).length]),'Nenhum dia processado ainda.');
     $('#bxDiverg').innerHTML=bxTabela(['Recebimento','Loja','Data','Valor','Tipo','Atend.','Motivo'],dias.flatMap(d=>(d.divergencias||[]).map(x=>[
         esc(dmyDe(d.dia))+(d.simulacao?' (simulação)':''),esc(x.loja),esc(x.data),brl(x.valor),esc(x.bandeira),esc(x.os||'—'),esc(x.motivo)])),'Nenhuma divergência.');
-    const falhas=Array.isArray(bx.robo_baixa_falhas)?bx.robo_baixa_falhas:[];
-    $('#bxFalhas').innerHTML=bxTabela(['Quando','Recebimento','O que aconteceu','Depois'],falhas.slice(-20).reverse().map(f=>[esc(dataHoraRobo(f.em)),esc(f.dia?dmyDe(f.dia):'—'),esc(f.motivo),f.depois==='parou'?'<span class="tag n">Parou</span>':'<span class="tag m">Reabriu e continuou</span>']),'Nenhuma parada registrada.');
+    renderParadas();
     const erros=(bx.robo_baixa_registro||{}).erros||[],conta={};
     erros.forEach(e=>{ conta[e.loja]=(conta[e.loja]||0)+1; });
     $('#bxRank').innerHTML=bxTabela(['Loja','Erros'],Object.entries(conta).sort((a,b)=>b[1]-a[1]).map(([l,n])=>[esc(l),n]),'Nenhum erro registrado.');
