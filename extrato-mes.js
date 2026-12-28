@@ -257,6 +257,18 @@ function conferirPix(linhas, listaPix, marcas, de, ate) {
         .map(x => { const m = marcas && marcas['pix:' + x.p.id]; return { p: x.p, esperado: x.esp, justificado: !!m, motivo: m && m.motivo || '' }; });
     return { achados, sobrando, naoRecebidos };
 }
+/** PIX por dia do banco (pedido do usuário em 28/12/2026): o que caiu no dia × o que foi lançado para cair nesse dia. */
+function pixPorDia(c) {
+    const D = {}, d = k => D[k] = D[k] || { dia: k, sabe: [], falta: [], justificados: [], naoCaiu: [], naoCaiuOk: [] };
+    c.achados.forEach(x => d(x.l.d).sabe.push(x));
+    c.sobrando.forEach(x => d(x.l.d)[x.ignorado ? 'justificados' : 'falta'].push(x));
+    c.naoRecebidos.forEach(x => d(x.esperado)[x.justificado ? 'naoCaiuOk' : 'naoCaiu'].push(x));
+    const banco = l => l.reduce((t, x) => t + x.l.v, 0), painel = l => l.reduce((t, x) => t + cent(x.p.valor), 0);
+    return Object.values(D).sort((a, b) => b.dia.localeCompare(a.dia)).map(x => ({ ...x,
+        n: x.sabe.length + x.falta.length + x.justificados.length, nLancado: x.sabe.length + x.naoCaiu.length + x.naoCaiuOk.length,
+        recebido: cent(banco(x.sabe) + banco(x.falta) + banco(x.justificados)), lancado: cent(painel(x.sabe) + painel(x.naoCaiu) + painel(x.naoCaiuOk)),
+        pendentes: x.falta.length + x.naoCaiu.length }));
+}
 /** Depósitos em dinheiro no banco × depósitos registrados no painel (mesmo valor, até 5 dias antes). */
 function conferirDepositos(linhas, depositos, marcas) {
     const usado = new Set(), ok = [], semLoja = [];
@@ -501,7 +513,7 @@ function dimoPorLoja(itens) {
 function diasUteis(a, b) { let n = 0, d = a; if (!a || !b || b <= a) return 0; while (d < b) { d = maisDias(d, 1); if (util(d)) n++; } return n; }
 
 const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
-    quebrasDeSaldo, tipo, conferirSaidas, conferirBaixas, somaExata, conferirPix, conferirDepositos, conferirFinanceiras, acertarDimo, vendasDoSistema, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
+    quebrasDeSaldo, tipo, conferirSaidas, conferirBaixas, somaExata, conferirPix, pixPorDia, conferirDepositos, conferirFinanceiras, acertarDimo, vendasDoSistema, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
 
@@ -901,22 +913,44 @@ raiz.exLancarSaida = i => {
 };
 
 // ===================== PIX (aba Lançamentos Manuais) =====================
+const pixAbertos = new Set();   // dias abertos continuam abertos depois de justificar
+function pixDia(d) {
+    const hora = p => { const h = String(p.dataHora || '').slice(11, 16); return X.dmy(X.dataDe(p.dataHora || p.dataVenda)) + (h ? ' ' + h : ''); };
+    const semana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(d.dia + 'T12:00:00').getDay()], dif = cent(d.recebido - d.lancado);
+    const bloco = (titulo, l, linha) => l.length ? `<h5>${titulo} (${l.length})</h5><div class="wrap"><table class="ex-tab"><tbody>${l.map(linha).join('')}</tbody></table></div>` : '';
+    const chave = x => esc(X.chaveLinha(x.l));
+    return `<details class="ex-pixdia${d.pendentes ? '' : ' certo'}" data-dia="${d.dia}"${pixAbertos.has(d.dia) ? ' open' : ''}><summary>
+        <span class="dt"><b>${X.dmy(d.dia)}</b><small>${semana}</small></span>
+        <span><small>Recebido no banco</small><b class="ok">${R(d.recebido)}</b><small>${d.n} PIX</small></span>
+        <span><small>Lançado</small><b>${R(d.lancado)}</b><small>${d.nLancado} PIX</small></span>
+        <span><small>Diferença</small><b class="${Math.abs(dif) < 0.01 ? 'ok' : 'ba'}">${R(dif)}</b></span>
+        <span class="st ${d.pendentes ? 'ba' : 'ok'}">${d.pendentes ? '⚠️ ' + d.pendentes + ' para justificar' : '✅ tudo explicado'}</span></summary>
+        ${bloco('⚠️ Caiu e não foi lançado', d.falta, x => `<tr><td>${esc(x.l.h)}</td><td class="num ok">${R(x.l.v)}</td><td class="ex-acoes"><button class="pri" onclick="exJustificarBanco('${chave(x)}')">Justificar</button></td></tr>`)}
+        ${bloco('⚠️ Lançado e não caiu no banco', d.naoCaiu, x => `<tr><td>${esc(x.p.loja || '—')} <small>${hora(x.p)}</small></td><td class="num ba">${R(x.p.valor)}</td><td class="ex-acoes"><button onclick="exEditarPix(${esc(JSON.stringify(x.p.id))})">Loja/data</button><button class="pri" onclick="exJustificarPix(${esc(JSON.stringify(String(x.p.id)))})">Justificar</button></td></tr>`)}
+        ${bloco('✅ Já sabemos: caiu e está lançado', d.sabe, x => `<tr><td>${esc(x.p.loja || 'Sem loja')} <small>${hora(x.p)}</small></td><td><small>${esc(x.l.h)}</small></td><td class="num ok">${R(x.l.v)}</td></tr>`)}
+        ${bloco('📝 Justificados', d.justificados.concat(d.naoCaiuOk), x => `<tr><td>${x.l ? esc(x.l.h) : esc(x.p.loja || '—') + ' <small>não caiu no banco</small>'}</td><td><small>${esc(x.motivo || 'sem motivo escrito')}</small></td><td class="num">${R(x.l ? x.l.v : x.p.valor)}</td><td class="ex-acoes"><button onclick="exDesfazer('${x.l ? chave(x) : 'pix:' + esc(String(x.p.id))}')">Voltar</button></td></tr>`)}
+    </details>`;
+}
+raiz.exJustificarBanco = async k => {
+    const motivo = prompt('O que é este PIX? (ex.: reembolso, transferência do chefe, cliente da loja tal)', '');
+    if (motivo === null) return;
+    if (!motivo.trim()) return alert('Escreva a justificativa para poder salvar.');
+    await marcar(k, { acao: 'ignorar', motivo: motivo.trim() }); renderTudo();
+};
 function renderPixConf() {
     if (!$q('#exPixBox')) return;
     if (!EX.lista.length) { $q('#exPixConteudo').innerHTML = '<p class="robo-meta">Suba o extrato do banco na aba <b>Extrato</b> para conferir os PIX.</p>'; return; }
     const ate = $q('#exPixAte').value || ultimaData(), de = $q('#exPixDe').value || (ate.slice(0, 7) + '-01');
     if (!$q('#exPixDe').value) $q('#exPixDe').value = de; if (!$q('#exPixAte').value) $q('#exPixAte').value = ate;
     garantirMeses(mesesEntre(de, ate).filter(m => EX.lista.includes(m) && !EX.meses[m])).then(() => {
-        const c = conferencia(de, ate).pix, sob = c.sobrando.filter(x => !x.ignorado), ign = c.sobrando.filter(x => x.ignorado);
-        const nr = c.naoRecebidos.filter(x => !x.justificado), just = c.naoRecebidos.filter(x => x.justificado);
+        const c = conferencia(de, ate).pix, sob = c.sobrando.filter(x => !x.ignorado);
+        const nr = c.naoRecebidos.filter(x => !x.justificado);
         const tS = sob.reduce((t, x) => t + x.l.v, 0), tN = nr.reduce((t, x) => t + cent(x.p.valor), 0);
         $q('#exPixConteudo').innerHTML = `<div class="ex-cards"><div><small>Batem com o lançado</small><b class="ok">${c.achados.length}</b><span>PIX</span></div>
             <div><small>Sobrando na conta</small><b class="${sob.length ? 'ba' : 'ok'}">${R(tS)}</b><span>${sob.length} PIX sem lançamento</span></div>
             <div><small>Lançados e não recebidos</small><b class="${nr.length ? 'ba' : 'ok'}">${R(tN)}</b><span>${nr.length} PIX</span></div></div>
-        <h4>💰 Sobrando na conta (caiu e não tem lançamento manual)</h4>${sob.length ? `<table class="ex-tab"><tbody>${sob.map(x => `<tr><td>${X.dmy(x.l.d)}</td><td>${esc(x.l.h)}</td><td class="num ok">${R(x.l.v)}</td><td class="ex-acoes"><button onclick="exIgnorar('${esc(X.chaveLinha(x.l))}',true)">Ignorar</button></td></tr>`).join('')}</tbody></table>` : '<p class="robo-meta">Nenhum.</p>'}
-        ${ign.length ? `<details class="sm-grupo"><summary>Ignorados (${ign.length}, ${R(ign.reduce((t, x) => t + x.l.v, 0))})</summary>${ign.map(x => `<div class="sm-ja"><span>${X.dmy(x.l.d)} · ${esc(x.l.h)} <small>${R(x.l.v)} ${esc(x.motivo)}</small></span><button onclick="exDesfazer('${esc(X.chaveLinha(x.l))}')">Voltar</button></div>`).join('')}</details>` : ''}
-        <h4>⚠️ Divergentes: lançados e não recebidos no banco</h4>${nr.length ? `<table class="ex-tab"><tbody>${nr.map(x => `<tr><td>${X.dmy(X.dataDe(x.p.dataHora || x.p.dataVenda))}</td><td>${esc(x.p.loja || '—')}</td><td class="num ba">${R(x.p.valor)}</td><td><small>esperado no banco em ${X.dmy(x.esperado)}</small></td><td class="ex-acoes"><button onclick="exEditarPix(${JSON.stringify(x.p.id)})">Loja/data</button><button onclick="exJustificarPix(${JSON.stringify(String(x.p.id))})">Justificar</button></td></tr>`).join('')}</tbody></table>` : '<p class="robo-meta">Nenhum.</p>'}
-        ${just.length ? `<details class="sm-grupo"><summary>Justificados (${just.length})</summary>${just.map(x => `<div class="sm-ja"><span>${esc(x.p.loja || '')} · ${R(x.p.valor)} <small>${esc(x.motivo)}</small></span><button onclick="exDesfazer('pix:${esc(String(x.p.id))}')">Voltar</button></div>`).join('')}</details>` : ''}`;
+        <h4>Dia a dia</h4><p class="robo-meta">Toque no dia para ver as transações e justificar cada uma.</p>${X.pixPorDia(c).map(pixDia).join('') || '<p class="robo-meta">Nenhum PIX neste período.</p>'}`;
+        $q('#exPixConteudo').querySelectorAll('details[data-dia]').forEach(e => { e.ontoggle = () => { e.open ? pixAbertos.add(e.dataset.dia) : pixAbertos.delete(e.dataset.dia); }; });
     });
 }
 
