@@ -699,7 +699,14 @@ function renderExtrato() {
     renderClaro();
     renderResultadoConc();
 }
-function baixarCompleto() {
+async function baixarCompleto() {
+    if (!EX.completo || !EX.completo.length) return;
+    const b = $q('#exBaixar'), rotulo = b.textContent; b.disabled = true; b.textContent = 'Montando o Excel…';
+    try { await raiz.extratoExcel.baixar(EX.completo, EX.mes, nomeMes(EX.mes)); }
+    catch (e) { console.error(e); baixarSimples(); } // sem a biblioteca do Excel bonito, baixa o modelo antigo
+    finally { b.disabled = false; b.textContent = rotulo; }
+}
+function baixarSimples() {
     if (!EX.completo || !EX.completo.length) return;
     const ent = cent(EX.completo.filter(x => x.l.v > 0).reduce((t, x) => t + x.l.v, 0)), sai = cent(EX.completo.filter(x => x.l.v < 0).reduce((t, x) => t - x.l.v, 0));
     const linhas = [['DATA', ' HISTÓRICO DO BANCO', 'VALOR ', 'CATEGORIA MÃE ', 'CATEGORIA', 'Coluna1', ' HISTÓRICO DO CONTROLE CELULAR', 'FILIAIS ', '', '', '']];
