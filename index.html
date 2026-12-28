@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="versao" content="2026-12-28e">
+<meta name="versao" content="2026-12-28f">
 <title>Dashboard · Gestão Financeira</title>
-<meta name="theme-color" content="#1d4ed8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
+<meta name="theme-color" content="#2b2d31"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão">
 <link rel="icon" id="appIcon"><link rel="apple-touch-icon" id="appTouch"><link rel="manifest" id="appManifest">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -669,6 +669,7 @@ body.pro #msg{font-weight:500;font-size:12px}
 .ex-pixdia{border:1px solid var(--bd);border-left:4px solid #f59e0b;border-radius:12px;margin:8px 0;padding:0 12px}.ex-pixdia.certo{border-left-color:#22c55e}.ex-pixdia summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:110px repeat(3,minmax(110px,1fr)) minmax(140px,auto);gap:10px;align-items:center;padding:10px 0}.ex-pixdia summary::-webkit-details-marker{display:none}.ex-pixdia summary span{display:flex;flex-direction:column}.ex-pixdia summary small{color:var(--mu);font-size:11px}.ex-pixdia summary .st{font-size:12px;font-weight:600;text-align:right}.ex-pixdia h5{margin:10px 0 4px;font-size:13px}.ex-pixdia[open]{padding-bottom:12px}.ex-pixdia .ex-tab{min-width:0}.ex-pixdia .ex-tab td{white-space:normal;overflow-wrap:anywhere}.ex-pixdia .ex-tab .num{white-space:nowrap}.ex-pixdia .ex-tab .ex-acoes{width:1%;white-space:nowrap;overflow-wrap:normal}@media(max-width:700px){.ex-pixdia summary{grid-template-columns:1fr 1fr}.ex-pixdia summary .dt{grid-column:1}.ex-pixdia summary .st{grid-column:2;grid-row:1}.ex-pixdia .ex-tab td{padding:6px 4px}.ex-pixdia .ex-acoes button{display:block;width:100%;margin:0 0 4px;white-space:nowrap}}
 #exFinBox h4,#exPixBox h4{margin:14px 0 6px;font-size:14px}
 </style>
+<link rel="stylesheet" href="visual.css?v=1">
 <script>
 /* Atualização sozinha (23/12/2026): o app do celular fica aberto em segundo plano com a versão velha.
    Ao voltar para o app (e a cada 5 min), confere se o site mudou e recarrega, se nada estiver aberto para editar. */
@@ -684,7 +685,7 @@ body.pro #msg{font-weight:500;font-size:12px}
       const ocupado=document.querySelector('dialog[open]')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
       if(!ocupado){ location.reload(); return; }
       if(!aviso){ aviso=true; const b=document.createElement('div');
-        b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:10px;font:14px sans-serif;box-shadow:0 4px 14px #0004;cursor:pointer';
+        b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;background:#17181a;color:#fff;padding:10px 16px;border-radius:10px;font:14px sans-serif;box-shadow:0 4px 14px #0004;cursor:pointer';
         b.textContent='🔄 Há uma versão nova do painel. Toque aqui para atualizar.'; b.onclick=()=>location.reload(); document.body.appendChild(b); }
     }catch(e){/* sem internet: tenta depois */}
   }
@@ -836,9 +837,9 @@ body.pro #msg{font-weight:500;font-size:12px}
                     <div class="mix-p" id="mixP" style="width:0%"></div>
                 </div>
                 <div class="mix-legend" style="justify-content:center;">
-                    <span>🔵 Crédito <b id="pctC"></b></span>
-                    <span>🟢 Débito <b id="pctD"></b></span>
-                    <span>🟡 PIX <b id="pctP"></b></span>
+                    <span><i class="pt" style="background:var(--cC)"></i>Crédito <b id="pctC"></b></span>
+                    <span><i class="pt" style="background:var(--cD)"></i>Débito <b id="pctD"></b></span>
+                    <span><i class="pt" style="background:var(--cP)"></i>PIX <b id="pctP"></b></span>
                 </div>
             </div>
           </div>
@@ -1506,7 +1507,7 @@ const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"]/g,c=>(
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const pct=n=>(+n||0).toFixed(2).replace('.',',') + '%';
 const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-const COL=['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2'];
+const COL=matchMedia('(prefers-color-scheme:dark)').matches?['#7b838d','#d5d9de','#d63a37','#f0a19d','#a88f5a','#5f8f96']:['#9aa2ab','#3b3f45','#c62828','#eaa19d','#a88f5a','#4f7f86'];
 let D=null,charts={};
 let roboRecebido=null,roboPrevisao=null,roboStatus=null,roboHeartbeat=null,roboConexoes={},roboBanco={ok:false,detalhe:'Aguardando conexão com o banco.',em:null},roboParcelexSujo=false,roboSalvandoParcelex=false,roboBuscaEmAndamento=false;
 
@@ -2535,8 +2536,8 @@ function renderVisao(){
   ].map(k=>`<div class="card kpi"><small>${k[0]}</small><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
 
   const lojas=[...new Set(t3.map(r=>r[0]))].sort(),mods=[...new Set(t3.map(r=>r[4]))];
-  chart('#c1',{type:'bar',data:{labels:lojas,datasets:mods.map((m,i)=>({label:m,backgroundColor:COL[i%6],data:lojas.map(l=>t3.filter(r=>r[0]===l&&r[4]===m).reduce((s,r)=>s+N(r[6]),0))}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}});
-  chart('#c2',{type:'doughnut',data:{labels:mods,datasets:[{backgroundColor:COL,data:mods.map(m=>t3.filter(r=>r[4]===m).reduce((s,r)=>s+N(r[6]),0))}]}});
+  chart('#c1',{type:'bar',data:{labels:lojas,datasets:mods.map((m,i)=>({label:m,backgroundColor:COL[i%6],data:lojas.map(l=>t3.filter(r=>r[0]===l&&r[4]===m).reduce((s,r)=>s+N(r[6]),0))}))},options:{aspectRatio:1.75,datasets:{bar:{maxBarThickness:30,borderRadius:3}},plugins:{legend:{align:'start'}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,border:{display:false},ticks:{maxTicksLimit:5}}}}});
+  chart('#c2',{type:'doughnut',data:{labels:mods,datasets:[{backgroundColor:COL,data:mods.map(m=>t3.filter(r=>r[4]===m).reduce((s,r)=>s+N(r[6]),0))}]},options:{aspectRatio:innerWidth<1000?1.25:1.75,cutout:'79%',plugins:{legend:{position:innerWidth<1000?'bottom':'right',labels:{font:{size:13},generateLabels:c=>{const v=c.data.datasets[0].data,T=v.reduce((a,b)=>a+b,0)||1;return c.data.labels.map((l,i)=>({text:l+'  '+(v[i]/T*100).toFixed(1).replace('.',',')+'%',fillStyle:COL[i%6],strokeStyle:COL[i%6],fontColor:css('--tx'),index:i,hidden:!c.getDataVisibility(i),borderRadius:3}))}}}}},plugins:[{id:'meio',afterDraw(c){const arco=c.getDatasetMeta(0).data[0];if(!arco)return;const a=c.chartArea,x=(a.left+a.right)/2,y=(a.top+a.bottom)/2,g=c.ctx;g.save();g.textAlign='center';g.fillStyle=css('--mu');g.font='600 12px Archivo';g.fillText('Total bruto',x,y-12);g.fillStyle=css('--tx');g.font='700 '+Math.min(19,arco.innerRadius*.235)+'px Archivo';g.fillText(brl(c.data.datasets[0].data.reduce((s,v)=>s+v,0)),x,y+12);g.restore();}}]});
 
   const filtradosT1 = lojaSel ? t1.filter(r => r[1] === lojaSel) : t1;
 
@@ -3071,7 +3072,7 @@ async function importFile(files){
   } finally { importando = false; }
 }
 
-function chart(id,cfg){if(charts[id])charts[id].destroy();Chart.defaults.color=css('--mu');Chart.defaults.borderColor=css('--bd');charts[id]=new Chart($(id),cfg)}
+function chart(id,cfg){if(charts[id])charts[id].destroy();Chart.defaults.color=css('--mu');Chart.defaults.borderColor=css('--bd');Chart.defaults.font.family='Archivo, sans-serif';Object.assign(Chart.defaults.elements.arc,{borderColor:css('--card'),borderWidth:3,borderRadius:4});Object.assign(Chart.defaults.plugins.legend.labels,{boxWidth:10,boxHeight:10,useBorderRadius:true,borderRadius:3,padding:14});charts[id]=new Chart($(id),cfg)}
 
 // ===== PREVISÃO DO ROBÔ =====
 const roboNum=v=>{
@@ -3596,11 +3597,11 @@ conectarBanco();
 
 // ===== INSTALAR COMO APLICATIVO =====
 (function(){
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#1d4ed8"/><rect x="120" y="270" width="60" height="120" rx="12" fill="#fff"/><rect x="226" y="200" width="60" height="190" rx="12" fill="#fff"/><rect x="332" y="130" width="60" height="260" rx="12" fill="#fff"/></svg>';
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#c62828"/><rect x="120" y="270" width="60" height="120" rx="12" fill="#fff"/><rect x="226" y="200" width="60" height="190" rx="12" fill="#fff"/><rect x="332" y="130" width="60" height="260" rx="12" fill="#fff"/></svg>';
   const ic='data:image/svg+xml,'+encodeURIComponent(svg);
   $('#appIcon').href=ic; $('#appTouch').href=ic;
   const base=location.href.split('#')[0];
-  const man={name:'Gestão Financeira',short_name:'Gestão',start_url:base,scope:base.replace(/[^/]*$/,''),display:'standalone',background_color:'#ffffff',theme_color:'#1d4ed8',icons:[{src:ic,sizes:'any',type:'image/svg+xml',purpose:'any'}]};
+  const man={name:'Gestão Financeira',short_name:'Gestão',start_url:base,scope:base.replace(/[^/]*$/,''),display:'standalone',background_color:'#ffffff',theme_color:'#2b2d31',icons:[{src:ic,sizes:'any',type:'image/svg+xml',purpose:'any'}]};
   $('#appManifest').href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));
   const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if(instalado || localStorage.getItem('instNao')) return;
