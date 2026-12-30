@@ -117,8 +117,8 @@ function quebrasDeSaldo(linhas) {
 function tipo(l) {
     const h = semAcento(l.h), tem = c => h.replace(/\D/g, ' ').split(' ').includes(c) || h.includes(c);
     if (l.v < 0) return 'saida';
-    if (/FISERV/.test(h) && /ANTECIPACAO|CARTAO DE DEBITO|CREDENCIADORA/.test(h)) return 'maquininha';
-    if (tem(CNPJ.fiserv)) return 'pix_fiserv';
+    if (/FISERV/.test(h) && /ANTECIPACAO|CARTAO DE (DEBITO|CREDITO)|CREDENCIADORA/.test(h)) return 'maquininha';
+    if (tem(CNPJ.fiserv)) return l.inv ? 'investimento' : 'pix_fiserv';
     if (tem(CNPJ.dimo)) return 'dimo';
     if (tem(CNPJ.parcelex)) return 'parcelex';
     if (CNPJ.claro.some(tem)) return 'claro';
@@ -128,9 +128,22 @@ function tipo(l) {
     if (/PIX RECEBIDO|TED RECEBID|TRANSF/.test(h)) return 'pix';
     return 'entrada';
 }
+/** Dinheiro que volta da conta de investimento (regra do usuário, 30/12/2026): chega com o mesmo CNPJ dos PIX da maquininha,
+ *  mas não é venda. O banco lança primeiro o PIX da maquininha e depois o débito e o crédito; o que tem esse CNPJ e vem depois
+ *  do último cartão do dia é retorno de investimento. Em dia sem cartão, só o valor redondo (milhar exato).
+ *  Marca l.inv (não é gravado). Na ordem do extrato, 0 é o lançamento mais novo do dia. */
+function marcarInvestimento(linhas) {
+    const ultimo = {};
+    linhas.forEach(l => { if (l.v > 0 && tipo(l) === 'maquininha') ultimo[l.d] = Math.min(l.d in ultimo ? ultimo[l.d] : Infinity, l.o); });
+    linhas.forEach(l => {
+        if (!(l.v > 0) || !['pix_fiserv', 'investimento'].includes(tipo(l))) return;
+        l.inv = l.d in ultimo ? l.o < ultimo[l.d] : Math.round(l.v * 100) % 100000 === 0;
+    });
+    return linhas;
+}
 const NOME_TIPO = { maquininha: 'Cartão (maquininha Fiserv)', pix_fiserv: 'PIX pela maquininha', dimo: 'Financeira DIMO', parcelex: 'Financeira Parcelex',
     claro: 'Comissões Claro', deposito: 'Depósitos de caixa (dinheiro)', rendimento: 'Rendimento da aplicação', estorno: 'Estornos e devoluções',
-    pix: 'PIX e transferências recebidas', entrada: 'Outras entradas' };
+    pix: 'PIX e transferências recebidas', investimento: 'Retorno de investimento (não é venda)', entrada: 'Outras entradas' };
 /** Entrou × saiu do período: entradas por origem, saídas pela categoria mãe do Extrato Completo. */
 function entrouSaiu(comp) {
     const ent = {}, sai = {};
@@ -376,6 +389,7 @@ function classificar(l, achada, aprendizado) {
     if (t === 'deposito') return ['DEPÓSITO EM DINHEIRO – FECHAMENTO DE CAIXA', 'DEPÓSITO EM DINHEIRO – FECHAMENTO DE CAIXA', '', '', 'regra'];
     if (t === 'rendimento') return ['RENDIMENTO LIQUIDO DE CONTAMAX', 'RENDIMENTO LIQUIDO DE CONTAMAX', '', '', 'regra'];
     if (t === 'estorno') return ['RECEITA', 'ESTORNO DE PAGAMENTO', '', '', 'regra'];
+    if (t === 'investimento') return ['INVESTIMENTOS', 'RETORNO DE INVESTIMENTO', 'RETORNO DE INVESTIMENTO', '', 'regra'];
     if (l.v > 0) { const c = faixaVenda(l.v); return ['RECEITA', c, c, '', 'regra']; }
     if (achada && achada.contas.length) {
         const c = achada.contas[0].c, lojas = new Set(achada.contas.map(x => x.c.rat ? '*' : (x.c.local || '')));
@@ -513,7 +527,7 @@ function dimoPorLoja(itens) {
 function diasUteis(a, b) { let n = 0, d = a; if (!a || !b || b <= a) return 0; while (d < b) { d = maisDias(d, 1); if (util(d)) n++; } return n; }
 
 const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
-    quebrasDeSaldo, tipo, conferirSaidas, conferirBaixas, somaExata, conferirPix, pixPorDia, conferirDepositos, conferirFinanceiras, acertarDimo, vendasDoSistema, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
+    quebrasDeSaldo, tipo, marcarInvestimento, conferirSaidas, conferirBaixas, somaExata, conferirPix, pixPorDia, conferirDepositos, conferirFinanceiras, acertarDimo, vendasDoSistema, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
 
@@ -549,7 +563,7 @@ async function garantirMeses(meses, forcar) {
     for (const m of meses) {
         if (EX.meses[m] && !forcar) continue;
         const r = await ler('extrato:' + m);
-        EX.meses[m] = r && r.value && Array.isArray(r.value.linhas) ? r.value.linhas.map(X.linhaDe) : [];
+        EX.meses[m] = r && r.value && Array.isArray(r.value.linhas) ? X.marcarInvestimento(r.value.linhas.map(X.linhaDe)) : [];
     }
 }
 const mesesEntre = (de, ate) => { const l = []; let m = de.slice(0, 7); while (m <= ate.slice(0, 7)) { l.push(m); const [a, b] = m.split('-').map(Number); m = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, '0')}`; } return l; };
@@ -597,7 +611,7 @@ async function importarExtrato(files) {
             for (const m of Object.keys(porMes).sort()) {
                 if (!EX.meses[m] || !mudou.has(m)) await garantirMeses([m], !mudou.has(m));
                 const r = X.mesclar(EX.meses[m] || [], porMes[m], a.ref);
-                if (r.add || r.trocados || !EX.lista.includes(m)) { EX.meses[m] = r.linhas; mudou.add(m); if (!EX.lista.includes(m)) EX.lista.push(m); }
+                if (r.add || r.trocados || !EX.lista.includes(m)) { EX.meses[m] = X.marcarInvestimento(r.linhas); mudou.add(m); if (!EX.lista.includes(m)) EX.lista.push(m); }
                 add += r.add; porMesAdd[m] = (porMesAdd[m] || 0) + r.add; porMes[m].forEach(l => dias.add(l.d));
             }
         }
@@ -744,13 +758,14 @@ function renderExtrato() {
     }
     const ds = linhas.map(l => l.d).sort(), de = ds[0], ate = ds[ds.length - 1];
     const ent = linhas.filter(l => l.v > 0).reduce((t, l) => t + l.v, 0), sai = linhas.filter(l => l.v < 0).reduce((t, l) => t - l.v, 0);
+    const inv = linhas.filter(l => X.tipo(l) === 'investimento').reduce((t, l) => t + l.v, 0);
     const c = conferencia(de, ate), comp = X.extratoCompleto(linhas, c.saidas.achadas, EX.aprendizado);
     EX.completo = comp;
     const semClass = comp.filter(x => !x.cat).length, sug = comp.filter(x => x.origem === 'sugestao').length;
     const quebras = X.quebrasDeSaldo(linhas);
     $q('#exResumo').innerHTML = `<div class="ex-cards">
         <div><small>Período guardado</small><b>${X.dmy(de)} a ${X.dmy(ate)}</b><span>${linhas.length} lançamentos</span></div>
-        <div><small>Entradas</small><b class="ok">${R(ent)}</b><span>${linhas.filter(l => l.v > 0).length} linhas</span></div>
+        <div><small>Entradas</small><b class="ok">${R(ent)}</b><span>${linhas.filter(l => l.v > 0).length} linhas${inv ? ` · ${R(inv)} voltou de investimento, não é venda` : ''}</span></div>
         <div><small>Saídas</small><b class="ba">${R(sai)}</b><span>${linhas.filter(l => l.v < 0).length} linhas</span></div>
         <div><small>Resultado (entrou − saiu)</small><b class="${ent - sai >= 0 ? 'ok' : 'ba'}">${R(ent - sai)}</b><span>${ent - sai >= 0 ? 'sobrou dinheiro no período' : 'saiu mais do que entrou'}</span></div>
         <div><small>Classificação</small><b>${comp.length - semClass} de ${comp.length}</b><span>${semClass ? semClass + ' em branco' : 'todas preenchidas'}${sug ? ' · ' + sug + ' por sugestão' : ''}</span></div></div>`;
