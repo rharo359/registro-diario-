@@ -246,6 +246,15 @@ function conferirBaixas(faltam, contas, marcas) {
     achou.forEach((x, l) => (x.tipo === 'certeza' ? certezas : duvidas).push({ l, conta: x.conta, motivo: x.motivo || '' }));
     return { certezas: ord(certezas), duvidas: ord(duvidas) };
 }
+/** "Parece ser: …" ao lado do pagamento sem classificação. Só palpite bom: mesmo valor com data perto, ou o mesmo nome. */
+function pistasDeConta(faltam, contas, marcas) {
+    const b = conferirBaixas(faltam, contas, marcas), m = new Map();
+    b.certezas.concat(b.duvidas).forEach(({ l, conta, motivo }) => {
+        const dias = Math.abs(dia(l.d) - dia(conta.venc)) / 864e5;
+        if (motivo !== 'multi' && (motivo === 'data' || dias <= 7) && !/TARIFA/.test(semAc(l.h))) m.set(chaveLinha(l), conta);
+    });
+    return m;
+}
 /** Índices de itens que somam exatamente o alvo (em centavos), até 12 itens. */
 function somaExata(vals, alvo) {
     if (alvo <= 0 || vals.length < 2 || alvo > 5e7) return null;
@@ -530,7 +539,7 @@ function dimoPorLoja(itens) {
 /** Dias úteis de a (exclusive) até b (inclusive). */
 function diasUteis(a, b) { let n = 0, d = a; if (!a || !b || b <= a) return 0; while (d < b) { d = maisDias(d, 1); if (util(d)) n++; } return n; }
 
-const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, gruposDinheiro, SEM_CLASSE, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
+const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, gruposDinheiro, pistasDeConta, SEM_CLASSE, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
     quebrasDeSaldo, tipo, marcarInvestimento, conferirSaidas, conferirBaixas, somaExata, conferirPix, pixPorDia, conferirDepositos, conferirFinanceiras, acertarDimo, vendasDoSistema, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
@@ -774,8 +783,7 @@ function renderExtrato() {
         <div><small>Resultado (entrou − saiu)</small><b class="${ent - sai >= 0 ? 'ok' : 'ba'}">${R(ent - sai)}</b><span>${ent - sai >= 0 ? 'sobrou dinheiro no período' : 'saiu mais do que entrou'}</span></div>
         <div><small>Classificação</small><b>${comp.length - semClass} de ${comp.length}</b><span>${semClass ? semClass + ' em branco' : 'todas preenchidas'}${sug ? ' · ' + sug + ' por sugestão' : ''}</span></div></div>`;
     $q('#exResumo').innerHTML += '<div id="exDinheiro"></div>';
-    const pistas = X.conferirBaixas(c.saidas.faltam, EX.contas, EX.marcas);   // conta em aberto no sistema com o mesmo valor: ajuda a saber o que é
-    EX.dinheiro = { ...X.gruposDinheiro(comp), pistas: new Map(pistas.certezas.concat(pistas.duvidas).map(p => [X.chaveLinha(p.l), p.conta])) };
+    EX.dinheiro = { ...X.gruposDinheiro(comp), pistas: X.pistasDeConta(c.saidas.faltam, EX.contas, EX.marcas) };   // conta em aberto no sistema com o mesmo valor: ajuda a saber o que é
     renderDinheiro();
     $q('#exSaldo').innerHTML = quebras.length ? `<p class="ex-alerta">⚠️ O saldo não fecha em ${quebras.length} ponto(s): pode estar faltando um dia de extrato. ${quebras.slice(0, 5).map(q => `Entre ${X.dmy(q.de.d)} e ${X.dmy(q.ate.d)} (diferença ${R(q.falta)})`).join('; ')}.</p>`
         : linhas.some(l => l.s !== null) ? '<p class="robo-meta">✅ O saldo fecha linha a linha: não falta nenhum lançamento entre o primeiro e o último dia guardado.</p>' : '';
