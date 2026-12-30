@@ -177,3 +177,9 @@ body:not(#z) .ex-tab td.ex-acoes{white-space:nowrap}
 .bx-parada b{font-weight:600}
 .bx-resumo{margin:10px 0 14px;font-weight:600}.bx-resumo.ok{color:var(--ok)}.bx-resumo.falta{color:var(--ba)}
 @media(max-width:760px){.bx-parada{grid-template-columns:minmax(0,1fr)}.bx-parada button{justify-self:start;min-height:40px}}
+/* Extrato: "De onde veio e para onde foi o dinheiro", tocar na linha abre os lançamentos (30/12/2026) */
+.ex-grupo{cursor:pointer}.ex-grupo td:first-child::before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 2px 2px;border:solid var(--mu);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+.ex-grupo[aria-expanded="true"] td:first-child::before{transform:rotate(45deg)}.ex-grupo[aria-expanded="true"] td{font-weight:600}.ex-grupo:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+body:not(#z) #exDinheiro .ex-grupo td:first-child{white-space:normal}body:not(#z) #exDinheiro .ex-dentro>td{padding:0 0 12px 14px}
+body:not(#z) #exDinheiro .ex-dentro td td{padding:7px 8px}body:not(#z) #exDinheiro .ex-dentro td td:first-child{color:var(--mu);width:1%}
+@media(max-width:760px){body:not(#z) #exDinheiro :is(td,th){padding:9px 6px}body:not(#z) #exDinheiro .ex-dentro>td{padding:0 0 12px 6px}}

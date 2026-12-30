@@ -145,16 +145,19 @@ function marcarInvestimento(linhas) {
 const NOME_TIPO = { maquininha: 'Cartão (maquininha Fiserv)', pix_fiserv: 'PIX pela maquininha', dimo: 'Financeira DIMO', parcelex: 'Financeira Parcelex',
     claro: 'Comissões Claro', deposito: 'Depósitos de caixa (dinheiro)', rendimento: 'Rendimento da aplicação', estorno: 'Estornos e devoluções',
     pix: 'PIX e transferências recebidas', investimento: 'Retorno de investimento (não é venda)', entrada: 'Outras entradas' };
-/** Entrou × saiu do período: entradas por origem, saídas pela categoria mãe do Extrato Completo. */
-function entrouSaiu(comp) {
-    const ent = {}, sai = {};
+/** Entrou × saiu do período: entradas por origem, saídas pela categoria mãe do Extrato Completo. Cada grupo leva os lançamentos dele. */
+function gruposDinheiro(comp) {
+    const ent = new Map(), sai = new Map();
     comp.forEach(x => {
-        if (x.l.v > 0) { const k = NOME_TIPO[tipo(x.l)] || 'Outras entradas'; ent[k] = cent((ent[k] || 0) + x.l.v); }
-        else { const k = x.mae || x.cat || 'Sem classificação'; sai[k] = cent((sai[k] || 0) - x.l.v); }
+        const entrou = x.l.v > 0, lado = entrou ? ent : sai, nome = entrou ? NOME_TIPO[tipo(x.l)] || 'Outras entradas' : x.mae || x.cat || SEM_CLASSE;
+        const g = lado.get(nome) || { nome, v: 0, itens: [] };
+        g.v = cent(g.v + Math.abs(x.l.v)); g.itens.push(x); lado.set(nome, g);
     });
-    const ord = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
+    const ord = m => [...m.values()].sort((a, b) => b.v - a.v);
     return { ent: ord(ent), sai: ord(sai) };
 }
+const SEM_CLASSE = 'Sem classificação';
+function entrouSaiu(comp) { const g = gruposDinheiro(comp), par = l => l.map(x => [x.nome, x.v]); return { ent: par(g.ent), sai: par(g.sai) }; }
 const faixaVenda = v => v < 75 ? 'VENDA DE CHIP' : v < 399 ? 'VENDA DE ACESSÓRIO' : 'VENDA DE CELULAR';
 
 /** Saídas do banco × saídas pagas no Controle Celular (conta do banco, pelo dia do pagamento) e saídas do painel ainda não lançadas.
@@ -527,7 +530,7 @@ function dimoPorLoja(itens) {
 /** Dias úteis de a (exclusive) até b (inclusive). */
 function diasUteis(a, b) { let n = 0, d = a; if (!a || !b || b <= a) return 0; while (d < b) { d = maisDias(d, 1); if (util(d)) n++; } return n; }
 
-const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
+const NUCLEO = { dimoPorLoja, claroPrevisoes, entrouSaiu, gruposDinheiro, SEM_CLASSE, NOME_TIPO, conferirDimo, diasUteis, FERIADOS, CNPJ, cent, chaveSemSaldo, maisDias, util, proxUtil, numero, dataDe, dmy, chaveLinha, linhaDe, linhaPara, lerPlanilha, mesclar, cronologico,
     quebrasDeSaldo, tipo, marcarInvestimento, conferirSaidas, conferirBaixas, somaExata, conferirPix, pixPorDia, conferirDepositos, conferirFinanceiras, acertarDimo, vendasDoSistema, claro, classificar, extratoCompleto, chaveAprender, faixaVenda };
 if (typeof module !== 'undefined' && module.exports) { module.exports = NUCLEO; return; }
 raiz.ExtratoNucleo = NUCLEO;
@@ -770,10 +773,10 @@ function renderExtrato() {
         <div><small>Saídas</small><b class="ba">${R(sai)}</b><span>${linhas.filter(l => l.v < 0).length} linhas</span></div>
         <div><small>Resultado (entrou − saiu)</small><b class="${ent - sai >= 0 ? 'ok' : 'ba'}">${R(ent - sai)}</b><span>${ent - sai >= 0 ? 'sobrou dinheiro no período' : 'saiu mais do que entrou'}</span></div>
         <div><small>Classificação</small><b>${comp.length - semClass} de ${comp.length}</b><span>${semClass ? semClass + ' em branco' : 'todas preenchidas'}${sug ? ' · ' + sug + ' por sugestão' : ''}</span></div></div>`;
-    const es = X.entrouSaiu(comp), barra = (l, tot, cls) => l.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num ${cls}">${R(v)}</td><td class="num"><small>${tot ? (v / tot * 100).toFixed(1).replace('.', ',') : 0}%</small></td></tr>`).join('');
-    $q('#exResumo').innerHTML += `<details class="ex-dias"><summary>De onde veio e para onde foi o dinheiro</summary><div class="grid two">
-        <div class="wrap"><table class="ex-tab"><thead><tr><th>Entrou por</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>${barra(es.ent, ent, 'ok')}</tbody></table></div>
-        <div class="wrap"><table class="ex-tab"><thead><tr><th>Saiu para</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>${barra(es.sai, sai, 'ba')}</tbody></table></div></div></details>`;
+    $q('#exResumo').innerHTML += '<div id="exDinheiro"></div>';
+    const pistas = X.conferirBaixas(c.saidas.faltam, EX.contas, EX.marcas);   // conta em aberto no sistema com o mesmo valor: ajuda a saber o que é
+    EX.dinheiro = { ...X.gruposDinheiro(comp), pistas: new Map(pistas.certezas.concat(pistas.duvidas).map(p => [X.chaveLinha(p.l), p.conta])) };
+    renderDinheiro();
     $q('#exSaldo').innerHTML = quebras.length ? `<p class="ex-alerta">⚠️ O saldo não fecha em ${quebras.length} ponto(s): pode estar faltando um dia de extrato. ${quebras.slice(0, 5).map(q => `Entre ${X.dmy(q.de.d)} e ${X.dmy(q.ate.d)} (diferença ${R(q.falta)})`).join('; ')}.</p>`
         : linhas.some(l => l.s !== null) ? '<p class="robo-meta">✅ O saldo fecha linha a linha: não falta nenhum lançamento entre o primeiro e o último dia guardado.</p>' : '';
     $q('#exBaixar').disabled = false;
@@ -786,6 +789,37 @@ function renderExtrato() {
     renderClaro();
     renderResultadoConc();
 }
+/** "De onde veio e para onde foi o dinheiro": tocar numa linha abre os lançamentos que estão dentro dela (pedido do usuário, 30/12/2026). */
+const gruposAbertos = new Set();
+function renderDinheiro() {
+    const box = $q('#exDinheiro'), z = EX.dinheiro; if (!box || !z) return;
+    const linha = x => {
+        const conta = !x.cat && !x.mae && z.pistas.get(X.chaveLinha(x.l)), banco = x.l.h.replace(/\s+/g, ' ').trim(), nome = x.hcc && x.hcc !== x.cat ? x.hcc : '';
+        const obs = conta ? `Parece ser: ${conta.hist} (em aberto no sistema, vence ${X.dmy(conta.venc).slice(0, 5)})`
+            : [nome && banco, x.l.v < 0 && x.cat, x.origem === 'sugestao' && 'classificação sugerida'].filter(Boolean).join(' · ');
+        return `<tr><td>${X.dmy(x.l.d).slice(0, 5)}</td><td>${esc(nome || banco)}${obs ? `<br><small>${esc(obs)}</small>` : ''}</td><td class="num">${R(Math.abs(x.l.v))}</td></tr>`;
+    };
+    const tabela = (lado, titulo, cls) => {
+        const total = z[lado].reduce((t, g) => t + g.v, 0);
+        return `<div class="wrap"><table class="ex-tab"><thead><tr><th>${titulo}</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody>${z[lado].map(g => {
+            const k = lado + '|' + g.nome, ab = gruposAbertos.has(k);
+            return `<tr class="ex-grupo" role="button" tabindex="0" aria-expanded="${ab}" data-k="${esc(k)}" onclick="exAbrirGrupo(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();exAbrirGrupo(this)}">
+                <td>${esc(g.nome)} <small>(${g.itens.length})</small></td><td class="num ${cls}">${R(g.v)}</td><td class="num"><small>${total ? (g.v / total * 100).toFixed(1).replace('.', ',') : 0}%</small></td></tr>`
+                + (ab ? `<tr class="ex-dentro"><td colspan="3"><table class="ex-tab"><tbody>${g.itens.slice().sort((a, b) => Math.abs(b.l.v) - Math.abs(a.l.v)).map(linha).join('')}</tbody></table></td></tr>` : '');
+        }).join('')}</tbody></table></div>`;
+    };
+    box.innerHTML = `<details class="ex-dias"${EX.dinheiroAberto ? ' open' : ''} ontoggle="exDinheiroAbriu(this.open)"><summary>De onde veio e para onde foi o dinheiro</summary>
+        <p class="robo-meta">Toque em uma linha para ver os lançamentos que estão dentro dela, do maior para o menor.</p>
+        <div class="grid two">${tabela('ent', 'Entrou por', 'ok')}${tabela('sai', 'Saiu para', 'ba')}</div></details>`;
+}
+raiz.exDinheiroAbriu = aberto => { EX.dinheiroAberto = aberto; };
+raiz.exAbrirGrupo = tr => {
+    const k = tr.dataset.k, box = $q('#exDinheiro'), rolagem = [...box.querySelectorAll('.wrap')].map(w => w.scrollTop);
+    gruposAbertos.has(k) ? gruposAbertos.delete(k) : gruposAbertos.add(k);
+    renderDinheiro();
+    box.querySelectorAll('.wrap').forEach((w, i) => { w.scrollTop = rolagem[i] || 0; });   // a lista não pula ao abrir
+    const novo = [...box.querySelectorAll('.ex-grupo')].find(x => x.dataset.k === k); if (novo) novo.focus({ preventScroll: true });
+};
 async function baixarCompleto() {
     if (!EX.completo || !EX.completo.length) return;
     const b = $q('#exBaixar'), rotulo = b.textContent; b.disabled = true; b.textContent = 'Montando o Excel…';
