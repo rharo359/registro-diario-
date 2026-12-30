@@ -161,7 +161,7 @@ function entrouSaiu(comp) { const g = gruposDinheiro(comp), par = l => l.map(x =
 const faixaVenda = v => v < 75 ? 'VENDA DE CHIP' : v < 399 ? 'VENDA DE ACESSÓRIO' : 'VENDA DE CELULAR';
 
 /** Saídas do banco × saídas pagas no Controle Celular (conta do banco, pelo dia do pagamento) e saídas do painel ainda não lançadas.
- *  Primeiro valor igual no mesmo dia; depois uma linha do banco que paga várias contas juntas (soma). */
+ *  Primeiro valor igual no mesmo dia (antes, quem tem o mesmo nome); depois uma linha do banco que paga várias contas juntas (soma). */
 function conferirSaidas(linhas, contas, painel, marcas) {
     const cand = [];
     (contas || []).forEach((c, i) => {
@@ -173,10 +173,18 @@ function conferirSaidas(linhas, contas, painel, marcas) {
         cand.push({ id: 'p' + s.id, dias: [pg, proxUtil(pg)], v: cent(s.valorPago || s.valorVenc || s.valor), c: { hist: s.historico, cat: s.categoria, local: s.ratear ? '' : s.local, rat: s.ratear ? 1 : 0, pago: pg }, fonte: 'painel' });
     });
     const usado = new Set(), achadas = [], faltam = [];
-    const saidas = linhas.filter(l => l.v < 0);
-    const resto = [];
-    saidas.forEach(l => {
-        const m = marcas && marcas[chaveLinha(l)]; if (m && m.acao === 'ignorar') return;
+    const resto = linhas.filter(l => { const m = marcas && marcas[chaveLinha(l)]; return l.v < 0 && !(m && m.acao === 'ignorar'); });
+    // Primeiro quem tem o mesmo nome (30/12/2026): só pelo valor, um PIX de R$ 400 pegava 1 das 9 contas da contabilidade e o PIX dela ficava "sem classificação".
+    const comNome = (l, x) => x.dias.includes(l.d) && !usado.has(x.id) && nomeConfere(l, x.c);
+    resto.splice(0).forEach(l => {
+        const v = cent(-l.v), c = cand.find(x => x.v === v && comNome(l, x));
+        if (c) { usado.add(c.id); achadas.push({ l, contas: [c] }); } else resto.push(l);
+    });
+    resto.splice(0).forEach(l => {   // um pagamento só para várias contas do mesmo nome
+        const cs = cand.filter(x => comNome(l, x));
+        if (cs.length > 1 && cent(cs.reduce((t, x) => t + x.v, 0)) === cent(-l.v)) { cs.forEach(x => usado.add(x.id)); achadas.push({ l, contas: cs }); } else resto.push(l);
+    });
+    resto.splice(0).forEach(l => {
         const v = cent(-l.v), c = cand.find(x => !usado.has(x.id) && x.v === v && x.dias.includes(l.d));
         if (c) { usado.add(c.id); achadas.push({ l, contas: [c] }); } else resto.push(l);
     });
