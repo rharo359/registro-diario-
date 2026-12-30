@@ -600,10 +600,12 @@ async function carregarBase_(forcar) {
         if (!EX.mes) EX.mes = EX.lista.includes(mesHoje()) ? mesHoje() : ultimo;
         const ant = mesesEntre(X.maisDias(EX.mes + '-01', -40), EX.mes + '-01');
         await garantirMeses([...new Set(ant.concat([EX.mes]))].filter(m => EX.lista.includes(m)), forcar);
-        const [mc, ap, nt, cs, en, rs] = await Promise.all(['extrato_marcas', 'extrato_aprendizado', 'notificacoes', 'robo_semana_contas', 'robo_entradas_contas', 'conc_resultado']
+        const [mc, ap, nt, cs, en, rs, lc] = await Promise.all(['extrato_marcas', 'extrato_aprendizado', 'notificacoes', 'robo_semana_contas', 'robo_entradas_contas', 'conc_resultado', 'robo_saidas_lancadas']
             .map(k => k === 'robo_semana_contas' || k === 'conc_resultado' ? sb.from('app_state').select('updated_at').eq('key', k).maybeSingle().then(r => r.data) : ler(k)));
         EX.marcas = (mc && mc.value) || {}; EX.aprendizado = (ap && ap.value) || {}; EX.notif = Array.isArray(nt && nt.value) ? nt.value : [];
         EX.entradas = en && en.value ? linhasSistema(en.value) : [];
+        // sem isto, abrindo o Extrato antes da aba Saídas, a conta já lançada contava duas vezes (no sistema e no painel) e escondia uma que falta
+        if (lc && lc.value) sdr.robo_saidas_lancadas = lc.value;
         if (cs && cs.updated_at !== EX.contasEm) { const c = await ler('robo_semana_contas'); EX.contas = c ? linhasSistema(c.value) : []; EX.contasEm = cs.updated_at; EX.contasInfo = c && c.value; }
         if (rs && (!EX.resultado || rs.updated_at !== EX.resultadoEm)) { const r = await ler('conc_resultado'); EX.resultado = r && r.value; EX.resultadoEm = rs.updated_at; }
         try { const rb = await ler('robo_baixas_extrato_resultado'); EX.baixasResultado = rb && rb.value; } catch (e) { /* sem resultado de baixa ainda */ }
