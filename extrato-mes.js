@@ -129,15 +129,16 @@ function tipo(l) {
     return 'entrada';
 }
 /** Dinheiro que volta da conta de investimento (regra do usuário, 30/12/2026): chega com o mesmo CNPJ dos PIX da maquininha,
- *  mas não é venda. O banco lança primeiro o PIX da maquininha e depois o débito e o crédito; o que tem esse CNPJ e vem depois
- *  do último cartão do dia é retorno de investimento. Em dia sem cartão, só o valor redondo (milhar exato).
+ *  mas não é venda. O banco lança primeiro o PIX da maquininha e depois o débito e o crédito; o que tem esse CNPJ, vem depois
+ *  do último cartão do dia (ou em dia sem cartão) e é milhar exato é retorno de investimento: o usuário só manda e resgata valor
+ *  redondo. Valor quebrado é venda da maquininha, mesmo fora da ordem (resposta do usuário, 30/12/2026).
  *  Marca l.inv (não é gravado). Na ordem do extrato, 0 é o lançamento mais novo do dia. */
 function marcarInvestimento(linhas) {
     const ultimo = {};
     linhas.forEach(l => { if (l.v > 0 && tipo(l) === 'maquininha') ultimo[l.d] = Math.min(l.d in ultimo ? ultimo[l.d] : Infinity, l.o); });
     linhas.forEach(l => {
         if (!(l.v > 0) || !['pix_fiserv', 'investimento'].includes(tipo(l))) return;
-        l.inv = l.d in ultimo ? l.o < ultimo[l.d] : Math.round(l.v * 100) % 100000 === 0;
+        l.inv = Math.round(l.v * 100) % 100000 === 0 && (!(l.d in ultimo) || l.o < ultimo[l.d]);
     });
     return linhas;
 }
