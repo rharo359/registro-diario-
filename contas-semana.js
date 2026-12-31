@@ -254,6 +254,12 @@ function smRelatorioDados(rows, ini, fim) {
             itens: Object.values(c.itens).sort((a, b) => cmp(a.rotulo, b.rotulo)).map(i => ({ rotulo: i.rotulo, valor: smCent(i.valor), n: i.n })) })) }));
     return { ini, fim, total: smCent(lista.reduce((t, d) => t + d.total, 0)), dias: lista };
 }
+// período que já vem escolhido no detalhamento: salário vence no dia 5, então só o dia 5; as outras categorias, a semana toda
+function smPeriodoPadrao(cat, ini) {
+    const fim = smMaisDias(ini, 6);
+    if (smTexto(cat) === 'SALARIOS') for (let d = ini; d <= fim; d = smMaisDias(d, 1)) if (d.endsWith('-05')) return { de: d, ate: d };
+    return { de: ini, ate: fim };
+}
 function smDetalheDados(rows, ini, fim, cat) {
     const locais = {}, cmp = (a, b) => a.localeCompare(b, 'pt-BR');
     rows.forEach(r => {
@@ -471,8 +477,9 @@ function smOpcoesPagamentos(rel, soCat, hoje) {
                 : c.itens.length > SM_MAX_ITENS ? [{ tipo: 'nota', texto: `${c.n} contas · detalhamento à parte` }]
                 : c.itens.map(i => ({ tipo: 'item', texto: i.rotulo, valor: i.valor })))) })) };
 }
-function smOpcoesDetalhe(det, hoje) {
-    return { rotulo: smRotuloSemana(det.ini, det.fim, hoje), titulo: `Detalhamento - ${det.cat}`, sub: `${smDm(det.ini)} a ${smDm(det.fim)}`, total: det.total,
+function smOpcoesDetalhe(det, hoje, semana) {
+    const sab = semana || det.ini, sex = semana ? smMaisDias(semana, 6) : det.fim, dentro = det.ini >= sab && det.fim <= sex;
+    return { rotulo: dentro ? smRotuloSemana(sab, sex, hoje) : 'PERÍODO', titulo: `Detalhamento - ${det.cat}`, sub: det.ini === det.fim ? `Vencimento ${smDm(det.ini)}` : `${smDm(det.ini)} a ${smDm(det.fim)}`, total: det.total,
         rodape: `Total Geral ${smBrl(det.total)}`, corTitulo: '#6b21a8',
         cards: det.locais.map(l => ({ titulo: l.nome, total: l.total, linhas: l.itens.map(i => ({ tipo: 'item', texto: i.rotulo, valor: i.valor })) })) };
 }
@@ -769,6 +776,21 @@ function renderSmRelatorio(rows) {
     sel.innerHTML = ops.map(([k, v]) => `<option value="${esc(k)}">${esc(smTitulo(k))} (${v.n} · ${brl(v.t)})</option>`).join('');
     if (ops.some(([k]) => k === antes)) sel.value = antes;
     $('#smDetalhar').disabled = !ops.length;
+    smDetPeriodo();
+}
+// ao trocar de categoria ou de semana volta o período padrão; o que o usuário escolher fica
+function smDetPeriodo(mudou) {
+    const cat = $('#smDetCat').value, k = SM.ini + '|' + cat, de = $('#smDetDe'), ate = $('#smDetAte');
+    if (mudou) SM.detPer = { k, de: de.value, ate: ate.value };
+    else if (!SM.detPer || SM.detPer.k !== k) SM.detPer = Object.assign({ k }, smPeriodoPadrao(cat, SM.ini));
+    if (!mudou) { if (de.value !== SM.detPer.de) de.value = SM.detPer.de; if (ate.value !== SM.detPer.ate) ate.value = SM.detPer.ate; }
+    const p = SM.detPer, l = smDetLinhas(cat, p.de, p.ate), d = sdr.robo_semana_contas;
+    $('#smDetResumo').textContent = !cat ? '' : !p.de || !p.ate ? 'Escolha as duas datas.' : p.de > p.ate ? 'A data "De" está depois da data "Até".'
+        : `${l.length} conta(s) neste período, total ${brl(smCent(l.reduce((t, r) => t + r.valor, 0)))}.` + (d && d.de && (p.de < d.de || p.ate > d.ate) ? ` O sistema só foi lido de ${smDmy(d.de)} a ${smDmy(d.ate)}.` : '');
+}
+function smDetLinhas(cat, de, ate) {
+    const oc = Object.values(sdr.semana_ocultas || {}).filter(Array.isArray).flat();
+    return !de || !ate ? [] : (SM.todasRel || []).filter(r => r.venc >= de && r.venc <= ate && r.valor > 0 && smTexto(r.cat || 'Sem categoria') === smTexto(cat) && !smOculta(r, oc));
 }
 async function smGerarImagem() {
     if (!SM.rel || !SM.rel.dias.length) return;
@@ -778,10 +800,13 @@ async function smGerarImagem() {
 async function smGerarDetalhe() {
     const cat = $('#smDetCat').value;
     if (!cat) return;
-    const det = smDetalheDados(SM.linhasSemana, SM.ini, smMaisDias(SM.ini, 6), cat);
-    if (!det.locais.length) return;
-    const cv = await smImagem(smOpcoesDetalhe(det, sdHoje()));
-    smMostrar(cv, `${smTitulo(cat)} ${smDm(det.ini).replace('/', '-')} a ${smDm(det.fim).replace('/', '-')}.png`);
+    const { de, ate } = SM.detPer || {}, dm = s => smDm(s).replace('/', '-');
+    if (!de || !ate || de > ate) return alert('Confira as datas do período.');
+    const linhas = smDetLinhas(cat, de, ate).map(r => Object.assign({}, r, { cat: r.cat || cat }));
+    if (!linhas.length) return alert('Nenhuma conta desta categoria com vencimento nesse período.');
+    const det = smDetalheDados(linhas, de, ate, cat);
+    const cv = await smImagem(smOpcoesDetalhe(det, sdHoje(), SM.ini));
+    smMostrar(cv, `${smTitulo(cat)} ${dm(de)}${de === ate ? '' : ' a ' + dm(ate)}.png`);
 }
 function smMostrar(cv, nome) {
     cv.toBlob(blob => {
