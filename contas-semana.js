@@ -120,7 +120,7 @@ function smLinhasPainel(lista, lanc, lidoEm, situacao) {
         if (k === 'lancada') return !l.achada && Date.parse(l.em || '') > desde;
         return true;
     }).map(s => ({ fonte: 'painel', id: s.id, venc: s.vencimento, valor: smCent(s.valorVenc), hist: s.historico || '', cat: s.categoria || '', mae: s.categoriaMae || '',
-        conta: s.conta || '', local: s.ratear ? '' : (s.local || ''), rat: s.ratear ? 1 : 0, vend: s.vendedor || '', forn: s.pessoaNome || '', doc: s.data || '' }));
+        conta: s.conta || '', local: s.ratear ? '' : (s.local || ''), loja1: s.ratear ? (((s.rateio || [])[0] || {}).local || '') : '', rat: s.ratear ? 1 : 0, vend: s.vendedor || '', forn: s.pessoaNome || '', doc: s.data || '' }));
 }
 
 // ===== comparar com o mês passado =====
@@ -264,7 +264,7 @@ function smDetalheDados(rows, ini, fim, cat) {
     const locais = {}, cmp = (a, b) => a.localeCompare(b, 'pt-BR');
     rows.forEach(r => {
         if (!(r.venc >= ini && r.venc <= fim) || !(r.valor > 0) || smTexto(r.cat) !== smTexto(cat)) return;
-        const nome = (r.local || (r.rat ? 'Rateado' : 'Sem loja')).toUpperCase(), l = locais[nome] || (locais[nome] = { nome, total: 0, itens: {} });
+        const nome = (r.local || r.loja1 || (r.rat ? 'Rateado' : 'Sem loja')) /* rateada: fica inteira na primeira loja, como no sistema */.toUpperCase(), l = locais[nome] || (locais[nome] = { nome, total: 0, itens: {} });
         const rot = smLimpo(r.hist).toUpperCase() || nome, k = smTexto(rot), it = l.itens[k] || (l.itens[k] = { rotulo: rot, valor: 0 });
         it.valor += r.valor; l.total += r.valor;
     });
