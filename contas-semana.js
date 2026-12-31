@@ -200,8 +200,11 @@ function smCompetencia(r, venc, fixa) {
     const t = i >= 0 && +r.ca > 2000 ? new Date(+r.ca, i + (fixa ? 0 : 1), 1) : smData(venc);
     return { mes: t.getMonth() + 1, ano: t.getFullYear() };
 }
+// regra do usuário (31/12/2026): conta rateada de Rharo/Rharoick, Kelem, Suany e Leonardo vai nas 8 lojas, sem a Matriz; as outras
+// (Augusto, Gabriel…) vão nos 9 negócios
+const SM_OITO = /\b(RHARO|RHAROICK|KELEM|SUANN?Y|LEONARDO)\b/;
 function smRateio(hist, valor, locais, matriz) {
-    const nomes = /\b8\s*LOJAS\b/i.test(smSemAcento(hist)) ? locais.filter(l => l !== matriz) : locais.slice(); // "8 lojas" = todas menos a Matriz
+    const h = smSemAcento(hist), nomes = /\b8\s*LOJAS\b/i.test(h) || SM_OITO.test(h) ? locais.filter(l => l !== matriz) : locais.slice(); // "8 lojas" = todas menos a Matriz
     const n = nomes.length;
     if (!n) return [];
     const r = nomes.map(local => ({ local, perc: Math.round(10000 / n) / 100, valor: Math.floor(valor * 100 / n) / 100 }));
